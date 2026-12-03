@@ -309,6 +309,8 @@ and throws when it is missing. Enum objects (`Placement`, `ButtonState`, `Contro
 
 Change the marker match so the `type` line is optional, and add a `scripts/build-types.test.mjs` (Node `--test`) case for each form. Settle this in the `placement` PR (phase 1) so every later non-class module reuses it.
 
+**Done (T3.1, `ts/tilesource`):** a TS source may name the types of unconverted modules through its namespace import (`$.Viewer`, `$.ImageJob`); `readDeclarations` drops that qualifier from type references (AST-based, comments untouched), since the declarations are inlined into the namespace. Also fixed the diagnostics formatter (`getCanonicalFileName`). 9 cases in `build-types.test.mjs`; output for earlier modules unchanged.
+
 It also has to handle a module with several exports (§4.6). The loop replaces *every* alias pair with *all* top-level declarations of that source's `.d.ts`, so two aliases for one file (say `TileCache` and `CacheRecord`) would inline the same classes twice and fail the final duplicate-identifier check. Inline each source once and drop the remaining alias pairs for it.
 
 ### 2.5 Baselines (record them in the PR description)
@@ -480,7 +482,7 @@ Each row is one PR unless marked "group".
 ### Phase 3: tile sources (group order matters)
 | PR | Module | Notes |
 | --- | --- | --- |
-| T3.1 | `tilesource` | §4.1. Keep `$.TileSource.determineType` static. **Keep `test/modules/ajax-post-data.ts` green: it subclasses the way user plugins do.** Type `downloadTileStart(context: ImageJob)` with a local interface until `imageloader` is converted. |
+| T3.1 | `tilesource` | §4.1. Keep `$.TileSource.determineType` static. **Keep `test/modules/ajax-post-data.ts` green: it subclasses the way user plugins do.** Type `downloadTileStart(context: ImageJob)` with a local interface until `imageloader` is converted. **Done 2026-12-03, branch `ts/tilesource`:** `class TileSource extends EventSource<TileSourceEventMap>` + `keepEs5PrototypeShape`; fields `declare`d; `determineType` static and `@internal` (as before). References to unconverted modules are written `$.ImageJob`, `$.Viewer`, … (no local interface needed): build-types now drops the `$.` qualifier (§2.4). Public type changes: `getPixelRatio`/`getTileAtPoint` return `Point` (were declared `number`/`Tile`), `TileSourceOptions.success` receives the TileSource (was a DOM `Event`), `TileSourceOptions`/`ConfigureOptions` generated, `makeAjaxRequest` options widened (headers/responseType/postData optional, callbacks typed), `jsonp` declared. Runtime: `hasTransparency` returns a boolean (was the match array), `prototype.constructor` is `TileSource`. Shape test (apply-based subclass + `$.extend`) next to `ajax-post-data`, which stays green. Test-only members moved to a module augmentation of `src/tilesource`. `openseadragon.min.js` 369.53 kB (92.64 kB gzipped, +0.31). |
 | T3.2 | `tmstilesource`, `osmtilesource`, `zoomifytilesource`, `legacytilesource` (group) | Small, same shape. One PR is fine if the diff stays reviewable. |
 | T3.3 | `iristilesource`, `iiptilesource` | Each mixes in `EventSource` too: §4.4. |
 | T3.4 | `dzitilesource` | XML/JSON descriptor parsing; type the parsed shapes. |
@@ -780,7 +782,7 @@ Dependencies are shown as "after". TS and Rust PRs can run in parallel where the
 | 8 | T1.5 strings, T1.6 fullscreen (+tests) **— done, `ts/strings-fullscreen`** | 7 |
 | 9 | W0: Rust workspace, build script, loader, options, MIME, CI, size limits **— done, `wasm/w0-infrastructure` (no CI: workflows removed)** | 1 |
 | 10 | T2.1 eventsource **— done, `ts/eventsource`** | 3 |
-| 11–16 | T3.1 → T3.6 tile sources | 10 |
+| 11–16 | T3.1 → T3.6 tile sources **— T3.1 done, `ts/tilesource`** | 10 |
 | 17 | tests: tile → T4.1 tile | 11 |
 | 18 | T4.2 imageloader | 17 |
 | 19 | T4.3 datatypeconverter + TS worker (§4.7) | 18 |

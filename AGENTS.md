@@ -49,5 +49,6 @@ Constraints that are easy to break:
 - **Keep the bundle sloppy.** The existing sources have no `"use strict"`; `output.strict: false` preserves that.
 - A legacy file that already contains `import`/`export` is left alone by the bridge plugin; everything else in `src/*.js` except `openseadragon.js` gets the namespace import prepended.
 - **A class converted with `extends` must call `keepEs5PrototypeShape(Derived)`** (`src/internal/inherit.ts`) before `$.X = X;`: lowered `extends` inherits base methods instead of owning them and leaves an enumerable `constructor`, which breaks `$.extend`-based subclassing (it copies own properties only).
+- A TS module names the types of still-JavaScript modules through its namespace import (`$.Viewer`, `$.ImageJob`); `build-types.mjs` drops the `$.` in the published declarations.
 - Private namespace members that converted modules need (e.g. `$.console`) are declared in the `src/openseadragon.d.ts` bridge, not in `types/index.d.ts`, so they stay out of the published types.
-- `Mat3`, `Point`, `Rect`, `DisplayRect`, `Spring`, `PriorityQueue`, `Placement`, `strings` (`getString`/`setString`), `fullscreen`, `EventSource` are converted; everything else is still ES5.
+- `Mat3`, `Point`, `Rect`, `DisplayRect`, `Spring`, `PriorityQueue`, `Placement`, `strings` (`getString`/`setString`), `fullscreen`, `EventSource`, `TileSource` are converted; everything else is still ES5.
