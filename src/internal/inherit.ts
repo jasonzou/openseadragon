@@ -51,3 +51,32 @@
 export function callAsFunction<T>(Ctor: abstract new (...args: never[]) => unknown, self: T, args: unknown[] = []): void {
     (Ctor as unknown as (this: T, ...a: unknown[]) => void).apply(self, args);
 }
+
+/**
+ * @private
+ * Restores the prototype shape an ES5 subclass had, after
+ * `class Derived extends Base` has been lowered to ES5.
+ *
+ * ES5 subclasses copied the base prototype with `$.extend`, so the base methods
+ * were own properties of the subclass prototype, and `constructor` was not
+ * enumerable. The lowered `extends` (`__extends`) instead inherits the methods
+ * through the prototype chain and leaves an enumerable `constructor` behind.
+ * Code that copies prototypes with `$.extend`, as legacy sources and plugins
+ * do, then loses the inherited methods (`$.extend` skips inherited
+ * properties) and overwrites its own `constructor`.
+ *
+ * Copies every enumerable member found up the chain onto `Derived.prototype`
+ * unless it already has its own, and makes `constructor` non-enumerable. The
+ * prototype chain is left as is, so `instanceof Base` holds.
+ */
+export function keepEs5PrototypeShape(Derived: { prototype: object }): void {
+    const target = Derived.prototype;
+    for (let source = Object.getPrototypeOf(target); source && source !== Object.prototype; source = Object.getPrototypeOf(source)) {
+        for (const name of Object.keys(source)) {
+            if (!Object.prototype.hasOwnProperty.call(target, name)) {
+                Object.defineProperty(target, name, Object.getOwnPropertyDescriptor(source, name) as PropertyDescriptor);
+            }
+        }
+    }
+    Object.defineProperty(target, "constructor", { value: Derived, enumerable: false, writable: true, configurable: true });
+}

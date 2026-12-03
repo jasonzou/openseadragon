@@ -31,8 +31,9 @@
  * NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
-
-(function( $ ){
+import $ from "./openseadragon.js";
+import { Rect } from "./rectangle";
+import { keepEs5PrototypeShape } from "./internal/inherit";
 
 /**
  * @class DisplayRect
@@ -49,23 +50,29 @@
  * @param {Number} minLevel The lowest zoom level supported.
  * @param {Number} maxLevel The highest zoom level supported.
  */
-$.DisplayRect = function( x, y, width, height, minLevel, maxLevel ) {
-    $.Rect.apply( this, [ x, y, width, height ] );
-
+export class DisplayRect extends Rect {
     /**
      * The lowest zoom level supported.
      * @member {Number} minLevel
      * @memberof OpenSeadragon.DisplayRect#
      */
-    this.minLevel = minLevel;
+    minLevel: number;
     /**
      * The highest zoom level supported.
      * @member {Number} maxLevel
      * @memberof OpenSeadragon.DisplayRect#
      */
-    this.maxLevel = maxLevel;
-};
+    maxLevel: number;
 
-$.extend( $.DisplayRect.prototype, $.Rect.prototype );
+    constructor(x: number, y: number, width: number, height: number, minLevel: number, maxLevel: number) {
+        super(x, y, width, height);
+        this.minLevel = minLevel;
+        this.maxLevel = maxLevel;
+    }
+}
 
-}( OpenSeadragon ));
+// Rect's methods stay own properties of DisplayRect.prototype, as in the ES5
+// version, for code that copies it with $.extend.
+keepEs5PrototypeShape(DisplayRect);
+
+$.DisplayRect = DisplayRect;

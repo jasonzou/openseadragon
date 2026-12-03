@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { callAsFunction } from "../../src/internal/inherit";
+import { callAsFunction, keepEs5PrototypeShape } from "../../src/internal/inherit";
 
 // callAsFunction runs a base constructor on an object that does not inherit
 // from it, the way ES5 mixins use `$.EventSource.call(this)`.
@@ -45,5 +45,33 @@ describe('Inherit', function() {
         // @ts-expect-error -- a plain function has no construct signature
         callAsFunction(plainFunction, {});
         expect(true).toBe(true);
+    });
+
+    test('keepEs5PrototypeShape copies inherited members and hides constructor', function() {
+        class Base {
+            base() { return 'base'; }
+            shared() { return 'base'; }
+        }
+        class Middle extends Base {
+            middle() { return 'middle'; }
+        }
+        class Leaf extends Middle {
+            override shared() { return 'leaf'; }
+        }
+        // Test files are not lowered to ES5: give these classes the shape the
+        // lowering produces (enumerable methods, enumerable constructor).
+        for (const [proto, names] of [[Base.prototype, ['base', 'shared']], [Middle.prototype, ['middle']], [Leaf.prototype, ['shared']]] as const) {
+            for (const name of names) {
+                Object.defineProperty(proto, name, { enumerable: true });
+            }
+        }
+        Object.defineProperty(Leaf.prototype, 'constructor', { value: Leaf, enumerable: true, writable: true, configurable: true });
+
+        keepEs5PrototypeShape(Leaf);
+
+        expect(Object.keys(Leaf.prototype).sort(), 'own enumerable members').toStrictEqual(['base', 'middle', 'shared']);
+        expect(new Leaf().shared(), 'own override is kept').toBe('leaf');
+        expect(Object.getOwnPropertyDescriptor(Leaf.prototype, 'constructor').enumerable, 'constructor not enumerable').toBe(false);
+        expect(new Leaf() instanceof Base, 'prototype chain unchanged').toBe(true);
     });
 });

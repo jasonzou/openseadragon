@@ -28,7 +28,7 @@ describe('DisplayRect', function() {
     });
 
     test('omitted zoom levels remain optional', function () {
-        // @ts-expect-error -- types/index.d.ts: DisplayRect minLevel/maxLevel are optional
+        // @ts-expect-error -- minLevel/maxLevel are typed as required (unchanged from the former hand-written declaration)
         const rect = new DisplayRect(0, 0, 1, 1);
 
         expect(rect.minLevel, 'missing minLevel is undefined').toBe(undefined);
@@ -56,5 +56,34 @@ describe('DisplayRect', function() {
         expect(first.maxLevel, 'first maximum is writable').toBe(5);
         expect(second.minLevel, 'second minimum is independent').toBe(3);
         expect(second.maxLevel, 'second maximum is independent').toBe(9);
+    });
+
+    test('is a Rect: instanceof, equals and Rect-only call sites accept it', function () {
+        const rect = new DisplayRect(1, 2, 3, 4, 0, 5);
+
+        expect(rect instanceof OpenSeadragon.Rect, 'instanceof Rect').toBe(true);
+        expect(rect instanceof DisplayRect, 'instanceof DisplayRect').toBe(true);
+        expect(new OpenSeadragon.Rect(1, 2, 3, 4).equals(rect), 'Rect.equals compares the geometry').toBe(true);
+        const clone = rect.clone();
+        expect(clone instanceof DisplayRect, 'clone() returns a plain Rect').toBe(false);
+        expect([clone.x, clone.y, clone.width, clone.height], 'clone keeps the geometry').toStrictEqual([1, 2, 3, 4]);
+    });
+
+    test('keeps the ES5 runtime shape legacy code and plugins rely on', function () {
+        expect(typeof DisplayRect, 'a constructor function').toBe('function');
+
+        // callable without new, as `$.DisplayRect.apply(this, args)` in a plugin
+        const self = {} as Record<string, unknown>;
+        expect(() => (DisplayRect as unknown as (...args: number[]) => void).apply(self, [1, 2, 3, 4, 0, 5]), 'apply on a plain object').not.toThrow();
+        expect([self.x, self.y, self.width, self.height, self.minLevel, self.maxLevel], 'fields set through apply').toStrictEqual([1, 2, 3, 4, 0, 5]);
+
+        // $.extend copies own enumerable properties only: Rect's methods must
+        // stay own properties of DisplayRect.prototype, as in the ES5 version
+        expect(Object.keys(DisplayRect.prototype).sort(), 'own enumerable prototype members are exactly Rect\'s')
+            .toStrictEqual(Object.keys(OpenSeadragon.Rect.prototype).sort());
+        function Sub() {}
+        OpenSeadragon.extend(Sub.prototype, DisplayRect.prototype);
+        expect(Sub.prototype.constructor, 'an $.extend copy keeps its own constructor').toBe(Sub);
+        expect(typeof Sub.prototype.getCenter, 'an $.extend copy gets the Rect methods').toBe('function');
     });
 });

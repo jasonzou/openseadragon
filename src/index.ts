@@ -40,7 +40,7 @@ import "./button.js";
 import "./buttongroup.js";
 import "./rectangle";
 import "./referencestrip.js";
-import "./displayrectangle.js";
+import "./displayrectangle";
 import "./spring.js";
 import "./imageloader.js";
 import "./tile.js";

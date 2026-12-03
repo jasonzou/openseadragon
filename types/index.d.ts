@@ -4,6 +4,7 @@
 import { Mat3 as TS$Mat3 } from "../src/matrix3";
 import { Point as TS$Point } from "../src/point";
 import { Rect as TS$Rect } from "../src/rectangle";
+import { DisplayRect as TS$DisplayRect } from "../src/displayrectangle";
 
 declare namespace OpenSeadragon {
     class Browser {
@@ -709,19 +710,8 @@ declare namespace OpenSeadragon {
 
     const converter: DataTypeConverter;
 
-    class DisplayRect extends Rect {
-        minLevel: number;
-        maxLevel: number;
-
-        constructor(
-            x: number,
-            y: number,
-            width: number,
-            height: number,
-            minLevel: number,
-            maxLevel: number,
-        );
-    }
+    var DisplayRect: typeof TS$DisplayRect;
+    type DisplayRect = TS$DisplayRect;
 
     interface BaseDrawerOptions {
         usePrivateCache?: boolean;
