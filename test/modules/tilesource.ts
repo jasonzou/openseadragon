@@ -368,4 +368,42 @@ describe('TileSource', function() {
             // no-op for tests
         }
     }
+
+    test('keeps the ES5 shape subclasses and plugins rely on', function() {
+        const TileSource = OpenSeadragon.TileSource;
+        const own = Object.keys(TileSource.prototype);
+        for (const name of ['getTileUrl', 'configure', 'supports', 'downloadTileStart', 'getTileBounds',
+            'addHandler', 'raiseEvent', 'raiseEventAwaiting', 'removeHandler']) {
+            expect(own, name + ' is an own enumerable prototype member').toContain(name);
+        }
+        expect(own, 'constructor is not enumerable').not.toContain('constructor');
+        expect(typeof TileSource.determineType, 'the static stays').toBe('function');
+
+        // How the remaining ES5 subclasses (and plugins) inherit.
+        function Sub(this: any, options) {
+            (TileSource as unknown as (options: object) => void).apply(this, [options]);
+        }
+        OpenSeadragon.extend(Sub.prototype, TileSource.prototype, {
+            getTileUrl: (level, x, y) => level + "/" + x + "_" + y
+        });
+        const source = new Sub({ width: 1000, height: 500, tileSize: 256 });
+        expect([source.ready, source.dimensions.x, source.dimensions.y, source.getTileWidth(0), source.maxLevel],
+            'configured through apply').toStrictEqual([true, 1000, 500, 256, 10]);
+        expect(source.getTileUrl(3, 1, 2), 'own override').toBe('3/1_2');
+        expect(source.getNumTiles(10).x, 'inherited method').toBe(4);
+        const seen = [];
+        source.addHandler('ping', event => seen.push(event.eventSource === source));
+        source.raiseEvent('ping', {});
+        expect(seen, 'events work on the subclass').toStrictEqual([true]);
+        expect(testLog.warn.contains('Could not copy inherited property'), 'nothing inherited').toBe(false);
+    });
+
+    test('getPixelRatio and getTileAtPoint return points', function() {
+        const source = new OpenSeadragon.TileSource({ width: 1000, height: 1000, tileSize: 256 });
+        expect(source.getPixelRatio(10) instanceof OpenSeadragon.Point, 'getPixelRatio').toBe(true);
+        expect(source.getTileAtPoint(10, new OpenSeadragon.Point(0.5, 0.5)), 'getTileAtPoint')
+            .toStrictEqual(new OpenSeadragon.Point(1, 1));
+        expect(source.hasTransparency(null, 'a.png', {}, null), 'png: a boolean').toBe(true);
+        expect(source.hasTransparency(null, 'a.jpg', {}, null), 'jpg').toBe(false);
+    });
 });

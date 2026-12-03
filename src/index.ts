@@ -24,7 +24,7 @@ import "./viewer.js";
 import "./navigator.js";
 import "./strings";
 import "./point";
-import "./tilesource.js";
+import "./tilesource";
 import "./dzitilesource.js";
 import "./iiiftilesource.js";
 import "./iiptilesource.js";

@@ -178,10 +178,10 @@ expectType<number>(dziSource.getTileWidth(0));
 expectType<OpenSeadragon.Rect>(dziSource.getTileBounds(0, 0, 0));
 expectAssignable<string | (() => string)>(dziSource.getTileUrl(0, 0, 0));
 expectType<boolean>(dziSource.tileExists(0, 0, 0));
-expectType<OpenSeadragon.Tile>(dziSource.getTileAtPoint(0, new OpenSeadragon.Point(0.5, 0.5)));
+expectType<OpenSeadragon.Point>(dziSource.getTileAtPoint(0, new OpenSeadragon.Point(0.5, 0.5)));
 expectType<number>(dziSource.getClosestLevel());
 expectType<OpenSeadragon.Point>(dziSource.getNumTiles(0));
-expectType<number>(dziSource.getPixelRatio(0));
+expectType<OpenSeadragon.Point>(dziSource.getPixelRatio(0));
 
 const iiifSource = new OpenSeadragon.IIIFTileSource({ width: 1000, height: 800, tileSize: 256 });
 const imgSource = new OpenSeadragon.ImageTileSource({ url: "image.jpg" });
@@ -191,6 +191,26 @@ const zoomifySource = new OpenSeadragon.ZoomifyTileSource({
     tileSize: 256,
     tilesUrl: "/tiles/",
 });
+
+// TileSource base
+const baseSource = new OpenSeadragon.TileSource({
+    width: 1000, height: 800, tileSize: 256,
+    success: (source) => { expectType<OpenSeadragon.TileSource>(source); }
+});
+expectType<OpenSeadragon.TileSource>(new OpenSeadragon.TileSource("/info.json"));
+expectType<OpenSeadragon.Point>(baseSource.getPixelRatio(3));
+expectType<OpenSeadragon.Point>(baseSource.getTileAtPoint(3, new OpenSeadragon.Point(0.5, 0.5)));
+expectType<OpenSeadragon.Point>(baseSource.dimensions);
+expectType<string | (() => string)>(baseSource.getTileUrl(1, 0, 0));
+expectType<boolean>(baseSource.addHandler("ready", (ev) => { expectType<OpenSeadragon.TileSource>(ev.eventSource); }));
+expectAssignable<OpenSeadragon.TileSourceOptions>({ url: "/info.json", ajaxHeaders: { "X-Test": "1" } });
+expectAssignable<OpenSeadragon.ConfigureOptions>({ anything: 1 });
+expectType<XMLHttpRequest>(OpenSeadragon.makeAjaxRequest({
+    url: "/info.json",
+    success: (request) => { expectType<XMLHttpRequest>(request); },
+    error: (request, exception) => { expectType<unknown>(exception); }
+}));
+expectType<void>(OpenSeadragon.jsonp({ url: "/info.js", callback: (data) => data }));
 
 // TmsTileSource
 const tmsSource = new OpenSeadragon.TmsTileSource({ width: 1000, height: 800, tileSize: 256, tilesUrl: "/tiles/" });

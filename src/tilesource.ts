@@ -32,8 +32,9 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-(function( $ ){
-
+import $ from "./openseadragon.js";
+import { EventSource } from "./eventsource";
+import { keepEs5PrototypeShape } from "./internal/inherit";
 
 /**
  * @typedef {Object} OpenSeadragon.TileSourceOptions
@@ -81,6 +82,36 @@
  *        - do not use Tiled Image's getImageInfo, implement it separately
  *        - call getImageInfo as perviously, by default just call raiseEvent('ready', { tileSource: this })
  */
+export interface TileSourceOptions {
+    url?: string;
+    referenceStripThumbnailUrl?: string;
+    /** Called with the tile source once it is ready. */
+    success?: (tileSource: TileSource) => void;
+    ajaxWithCredentials?: string | boolean;
+    ajaxHeaders?: object;
+    splitHashDataForPost?: boolean;
+    width?: number;
+    height?: number;
+    tileSize?: number;
+    tileWidth?: number;
+    tileHeight?: number;
+    tileOverlap?: number;
+    minLevel?: number;
+    maxLevel?: number;
+    ready?: boolean;
+}
+
+/** What {@link OpenSeadragon.TileSource#configure} returns: the options for the subclass constructor. */
+export interface ConfigureOptions {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the published type, unchanged
+    [key: string]: any;
+}
+
+/**
+ * The fields the constructor reads from its options, wherever they come from
+ * (the options object, or `this` once the options were merged into it).
+ */
+type SourceFields = TileSourceOptions & { success?: (tileSource: TileSource) => void };
 
 /**
  * @class TileSource
@@ -107,13 +138,11 @@
  *      For the latter, the construction is assumed to occur through
  *      the extending classes implementation of 'configure'.
  */
-$.TileSource = function( options ) {
-
-    // NOTE! Manually rewriting this to a class syntax is problematic, since apply(...) would have to be overridden
-    //   static apply( target, args ) {...}
-    // and check if target inherits TileSource and if not, copy all props to the __proto__ of the target
-    $.EventSource.apply( this );
-
+export class TileSource extends EventSource<$.TileSourceEventMap> {
+    // The constructor merges its options into the instance ($.extend), and
+    // subclasses (and plugins) call it with `$.TileSource.apply(this, [options])`,
+    // so it stays a plain ES5 constructor function (§4.1 of myviewer.md):
+    // no accessors, no private fields.
 
     /**
      * The URL of the image to be loaded. Can be undefined if the configuration happened
@@ -121,136 +150,165 @@ $.TileSource = function( options ) {
      * @member {String} url
      * @memberof OpenSeadragon.TileSource#
      */
-    this.url = null;
+    declare url: string | null;
     /**
      * Ratio of width to height
      * @member {Number} aspectRatio
      * @memberof OpenSeadragon.TileSource#
      */
+    declare aspectRatio: number;
     /**
      * Vector storing x and y dimensions ( width and height respectively ).
      * @member {OpenSeadragon.Point} dimensions
      * @memberof OpenSeadragon.TileSource#
      */
+    declare dimensions: $.Point;
     /**
      * The overlap in pixels each tile shares with its adjacent neighbors.
      * @member {Number} tileOverlap
      * @memberof OpenSeadragon.TileSource#
      */
+    declare tileOverlap: number;
     /**
      * The minimum pyramid level this tile source supports or should attempt to load.
      * @member {Number} minLevel
      * @memberof OpenSeadragon.TileSource#
      */
+    declare minLevel: number;
     /**
      * The maximum pyramid level this tile source supports or should attempt to load.
      * @member {Number} maxLevel
      * @memberof OpenSeadragon.TileSource#
      */
+    declare maxLevel: number;
     /**
      *
      * @member {Boolean} ready
      * @memberof OpenSeadragon.TileSource#
      */
+    declare ready: boolean;
     /**
      * Discard levels until reaching in-between accepted level below the downsample ratio. Overrides
      * the global option value.
      * @member {Number} [discardLevelsBelowDownsampleRatio=undefined]
      * @memberof OpenSeadragon.TileSource#
      */
+    declare discardLevelsBelowDownsampleRatio?: number;
 
-    this.addHandler('ready', e => {
-        const source = e.tileSource;
-        //explicit configuration via positional args in constructor
-        //or the more idiomatic 'options' object
-        this.ready       = true;
-        this.aspectRatio = (source.width && source.height) ?
-            (source.width / source.height) : 1;
-        this.dimensions  = new $.Point( source.width, source.height );
+    /** @internal */
+    declare _tileWidth: number;
+    /** @internal */
+    declare _tileHeight: number;
+    /** @internal */
+    declare _uniqueIdentifier: string;
+    /** @internal Option merged into the instance. */
+    declare ajaxWithCredentials?: string | boolean;
+    /** @internal Option merged into the instance. */
+    declare ajaxHeaders?: object;
+    /** @internal Option merged into the instance. */
+    declare splitHashDataForPost?: boolean;
 
-        if ( source.tileSize ){
-            this._tileWidth = this._tileHeight = source.tileSize;
-            delete this.tileSize;
-        } else {
-            if( source.tileWidth ){
-                // We were passed tileWidth in options, but we want to rename it
-                // with a leading underscore to make clear that it is not safe to directly modify it
-                this._tileWidth = source.tileWidth;
-                delete this.tileWidth;
+    constructor( options: TileSourceOptions | string ) {
+        // NOTE! Manually rewriting this to a class syntax is problematic, since apply(...) would have to be overridden
+        //   static apply( target, args ) {...}
+        // and check if target inherits TileSource and if not, copy all props to the __proto__ of the target
+        // (Lowered to ES5, `super()` is `EventSource.call(this)`, so apply() keeps working.)
+        super();
+
+        this.url = null;
+
+        this.addHandler('ready', e => {
+            const source = e.tileSource as unknown as SourceFields;
+            const self = this as unknown as Record<string, unknown>;
+            //explicit configuration via positional args in constructor
+            //or the more idiomatic 'options' object
+            this.ready       = true;
+            this.aspectRatio = (source.width && source.height) ?
+                (source.width / source.height) : 1;
+            this.dimensions  = new $.Point( source.width as number, source.height as number );
+
+            if ( source.tileSize ){
+                this._tileWidth = this._tileHeight = source.tileSize;
+                delete self.tileSize;
             } else {
-                this._tileWidth = 0;
+                if( source.tileWidth ){
+                    // We were passed tileWidth in options, but we want to rename it
+                    // with a leading underscore to make clear that it is not safe to directly modify it
+                    this._tileWidth = source.tileWidth;
+                    delete self.tileWidth;
+                } else {
+                    this._tileWidth = 0;
+                }
+
+                if( source.tileHeight ){
+                    // See note above about renaming this.tileWidth
+                    this._tileHeight = source.tileHeight;
+                    delete self.tileHeight;
+                } else {
+                    this._tileHeight = 0;
+                }
             }
 
-            if( source.tileHeight ){
-                // See note above about renaming this.tileWidth
-                this._tileHeight = source.tileHeight;
-                delete this.tileHeight;
+            this.tileOverlap = source.tileOverlap ? source.tileOverlap : 0;
+            this.minLevel    = source.minLevel ? source.minLevel : 0;
+            this.maxLevel    = ( undefined !== source.maxLevel && null !== source.maxLevel ) ?
+                source.maxLevel : (
+                    ( source.width && source.height ) ? Math.ceil(
+                        Math.log( Math.max( source.width, source.height ) ) /
+                        Math.log( 2 )
+                    ) : 0
+                );
+            if( source.success && $.isFunction( source.success ) ){
+                source.success( this );
+            }
+        }, undefined, Infinity); // important! go first to finish initialization
+
+        if( 'string' === $.type( options ) ){
+            this.url = options as string;
+        } else {
+            //we allow options to override anything we don't treat as
+            //required via idiomatic options or which is functionally
+            //set depending on the state of the readiness of this tile
+            //source
+            $.extend( true, this, options );
+        }
+
+        if (this.url && !this.ready) {
+            //in case the getImageInfo method is overridden and/or implies an
+            //async mechanism set some safe defaults first
+            this.aspectRatio = 1;
+            this.dimensions  = new $.Point( 10, 10 );
+            this._tileWidth  = 0;
+            this._tileHeight = 0;
+            this.tileOverlap = 0;
+            this.minLevel    = 0;
+            this.maxLevel    = 0;
+            this.ready       = false;
+            this._uniqueIdentifier = this.url;
+            //configuration via url implies the extending class
+            //implements and 'configure'
+            setTimeout(() => this.getImageInfo(this.url as string)); //needs async in case someone exits immediately
+        } else {
+            this._uniqueIdentifier = Math.floor(Math.random() * 1e10).toString(36);
+            // by default it used to fire immediately, so make the ready default
+            if (this.ready || this.ready === undefined) {
+                this.raiseEvent('ready', { tileSource: this });
             } else {
-                this._tileHeight = 0;
+                setTimeout(() => this.raiseEvent('ready', { tileSource: this }));
             }
         }
-
-        this.tileOverlap = source.tileOverlap ? source.tileOverlap : 0;
-        this.minLevel    = source.minLevel ? source.minLevel : 0;
-        this.maxLevel    = ( undefined !== source.maxLevel && null !== source.maxLevel ) ?
-            source.maxLevel : (
-                ( source.width && source.height ) ? Math.ceil(
-                    Math.log( Math.max( source.width, source.height ) ) /
-                    Math.log( 2 )
-                ) : 0
-            );
-        if( source.success && $.isFunction( source.success ) ){
-            source.success( this );
-        }
-    }, null, Infinity); // important! go first to finish initialization
-
-    if( 'string' === $.type( options ) ){
-        this.url = options;
-    } else {
-        //we allow options to override anything we don't treat as
-        //required via idiomatic options or which is functionally
-        //set depending on the state of the readiness of this tile
-        //source
-        $.extend( true, this, options );
     }
 
-    if (this.url && !this.ready) {
-        //in case the getImageInfo method is overridden and/or implies an
-        //async mechanism set some safe defaults first
-        this.aspectRatio = 1;
-        this.dimensions  = new $.Point( 10, 10 );
-        this._tileWidth  = 0;
-        this._tileHeight = 0;
-        this.tileOverlap = 0;
-        this.minLevel    = 0;
-        this.maxLevel    = 0;
-        this.ready       = false;
-        this._uniqueIdentifier = this.url;
-        //configuration via url implies the extending class
-        //implements and 'configure'
-        setTimeout(() => this.getImageInfo(this.url)); //needs async in case someone exits immediately
-    } else {
-        this._uniqueIdentifier = Math.floor(Math.random() * 1e10).toString(36);
-        // by default it used to fire immediately, so make the ready default
-        if (this.ready || this.ready === undefined) {
-            this.raiseEvent('ready', { tileSource: this });
-        } else {
-            setTimeout(() => this.raiseEvent('ready', { tileSource: this }));
-        }
-    }
-    return this;
-};
-
-/** @lends OpenSeadragon.TileSource.prototype */
-$.TileSource.prototype = {
-
-    getTileSize: function( level ) {
+    /**
+     * @deprecated Use getTileWidth() and getTileHeight() instead.
+     */
+    getTileSize( level: number ): number {
         $.console.error(
             "[TileSource.getTileSize] is deprecated. " +
             "Use TileSource.getTileWidth() and TileSource.getTileHeight() instead"
         );
         return this._tileWidth;
-    },
+    }
 
     /**
      * Return the tileWidth for a given level.
@@ -260,12 +318,12 @@ $.TileSource.prototype = {
      * @function
      * @param {Number} level
      */
-    getTileWidth: function( level ) {
+    getTileWidth( level: number ): number {
         if (!this._tileWidth) {
             return this.getTileSize(level);
         }
         return this._tileWidth;
-    },
+    }
 
     /**
      * Return the tileHeight for a given level.
@@ -275,12 +333,12 @@ $.TileSource.prototype = {
      * @function
      * @param {Number} level
      */
-    getTileHeight: function( level ) {
+    getTileHeight( level: number ): number {
         if (!this._tileHeight) {
             return this.getTileSize(level);
         }
         return this._tileHeight;
-    },
+    }
 
     /**
      * Set the maxLevel to the given level, and perform the memoization of
@@ -290,28 +348,28 @@ $.TileSource.prototype = {
      * @function
      * @param {Number} level
      */
-    setMaxLevel: function( level ) {
+    setMaxLevel( level: number ): void {
         this.maxLevel = level;
         this._memoizeLevelScale();
-    },
+    }
 
     /**
      * @function
      * @param {Number} level
      */
-    getLevelScale: function( level ) {
+    getLevelScale( level: number ): number {
         // if getLevelScale is not memoized, we generate the memoized version
         // at the first call and return the result
         this._memoizeLevelScale();
         return this.getLevelScale( level );
-    },
+    }
 
-    // private
-    _memoizeLevelScale: function() {
+    /** @internal */
+    _memoizeLevelScale(): void {
         // see https://github.com/openseadragon/openseadragon/issues/22
         // we use the tilesources implementation of getLevelScale to generate
         // a memoized re-implementation
-        const levelScaleCache = {};
+        const levelScaleCache: Record<number, number> = {};
         let i;
         for( i = 0; i <= this.maxLevel; i++ ){
             levelScaleCache[ i ] = 1 / Math.pow(2, this.maxLevel - i);
@@ -319,38 +377,39 @@ $.TileSource.prototype = {
         this.getLevelScale = function( _level ){
             return levelScaleCache[ _level ];
         };
-    },
+    }
 
     /**
      * @function
      * @param {Number} level
      */
-    getNumTiles: function( level ) {
+    getNumTiles( level: number ): $.Point {
         const scale = this.getLevelScale( level );
         const x = Math.ceil( scale * this.dimensions.x / this.getTileWidth(level) );
         const y = Math.ceil( scale * this.dimensions.y / this.getTileHeight(level) );
 
         return new $.Point( x, y );
-    },
+    }
 
     /**
      * @function
      * @param {Number} level
+     * @returns {OpenSeadragon.Point} The size of one image pixel at the level, in viewport units per device pixel.
      */
-    getPixelRatio: function( level ) {
+    getPixelRatio( level: number ): $.Point {
         const imageSizeScaled = this.dimensions.times( this.getLevelScale( level ) );
         const rx = 1.0 / imageSizeScaled.x * $.pixelDensityRatio;
         const ry = 1.0 / imageSizeScaled.y * $.pixelDensityRatio;
 
         return new $.Point(rx, ry);
-    },
+    }
 
 
     /**
      * @function
      * @returns {Number} The highest level in this tile source that can be contained in a single tile.
      */
-    getClosestLevel: function() {
+    getClosestLevel(): number {
         let i;
         let tiles;
 
@@ -362,14 +421,15 @@ $.TileSource.prototype = {
         }
 
         return i - 1;
-    },
+    }
 
     /**
      * @function
      * @param {Number} level
      * @param {OpenSeadragon.Point} point
+     * @returns {OpenSeadragon.Point} The column (x) and row (y) of the tile at the point.
      */
-    getTileAtPoint: function(level, point) {
+    getTileAtPoint( level: number, point: $.Point ): $.Point {
         const validPoint = point.x >= 0 && point.x <= 1 &&
             point.y >= 0 && point.y <= 1 / this.aspectRatio;
         $.console.assert(validPoint, "[TileSource.getTileAtPoint] must be called with a valid point.");
@@ -393,7 +453,7 @@ $.TileSource.prototype = {
         }
 
         return new $.Point(x, y);
-    },
+    }
 
     /**
      * @function
@@ -405,7 +465,7 @@ $.TileSource.prototype = {
      * portion of the tile to use as the source of the drawing operation (in pixels), depending on
      * the isSource parameter.
      */
-    getTileBounds: function( level, x, y, isSource ) {
+    getTileBounds( level: number, x: number, y: number, isSource?: boolean ): $.Rect {
         const dimensionsScaled = this.dimensions.times( this.getLevelScale( level ) );
         const tileWidth = this.getTileWidth(level);
         const tileHeight = this.getTileHeight(level);
@@ -423,7 +483,7 @@ $.TileSource.prototype = {
         }
 
         return new $.Rect( px * scale, py * scale, sx * scale, sy * scale );
-    },
+    }
 
 
     /**
@@ -443,12 +503,7 @@ $.TileSource.prototype = {
      * @param {String} url
      * @throws {Error}
      */
-    getImageInfo: function( url ) {
-        const _this = this;
-        let callbackName;
-        let callback;
-        let readySource;
-        let options;
+    getImageInfo( url: string ): void {
         let urlParts;
         let filename;
         let lastDot;
@@ -463,7 +518,7 @@ $.TileSource.prototype = {
             }
         }
 
-        let postData = null;
+        let postData: string | null = null;
         if (this.splitHashDataForPost) {
             const hashIdx = url.indexOf("#");
             if (hashIdx !== -1) {
@@ -472,11 +527,11 @@ $.TileSource.prototype = {
             }
         }
 
-        callback = function( data ){
+        const callback = ( data: unknown ) => {
             if( typeof (data) === "string" ) {
                 data = $.parseXml( data );
             }
-            const $TileSource = $.TileSource.determineType( _this, data, url );
+            const $TileSource = TileSource.determineType( this, data, url );
             if ( !$TileSource ) {
                 /**
                  * Raised when an error occurs loading a TileSource.
@@ -489,18 +544,18 @@ $.TileSource.prototype = {
                  * @property {String} source
                  * @property {?Object} userData - Arbitrary subscriber-defined object.
                  */
-                _this.raiseEvent( 'open-failed', { message: "Unable to load TileSource", source: url } );
+                this.raiseEvent( 'open-failed', { message: "Unable to load TileSource", source: url } );
                 return;
             }
 
-            options = $TileSource.prototype.configure.apply( _this, [ data, url, postData ]);
+            const options = $TileSource.prototype.configure.apply( this, [ data as object, url, postData as string ]);
             if (options.ajaxWithCredentials === undefined) {
-                options.ajaxWithCredentials = _this.ajaxWithCredentials;
+                options.ajaxWithCredentials = this.ajaxWithCredentials;
             }
 
             options.ready = true;  // force synchronous finish
-            readySource = new $TileSource( options );
-            _this.ready = true;
+            const readySource = new $TileSource( options );
+            this.ready = true;
             /**
              * Raised when a TileSource is opened and initialized.
              *
@@ -511,14 +566,14 @@ $.TileSource.prototype = {
              * @property {Object} tileSource
              * @property {?Object} userData - Arbitrary subscriber-defined object.
              */
-            _this.raiseEvent( 'ready', { tileSource: readySource } );
+            this.raiseEvent( 'ready', { tileSource: readySource } );
         };
 
         if( url.match(/\.js$/) ){
             //TODO: Its not very flexible to require tile sources to end jsonp
             //      request for info  with a url that ends with '.js' but for
             //      now it's the only way I see to distinguish uniformly.
-            callbackName = url.split('/').pop().replace('.js', '');
+            const callbackName = (url.split('/').pop() as string).replace('.js', '');
             $.jsonp({
                 url: url,
                 async: false,
@@ -530,13 +585,13 @@ $.TileSource.prototype = {
             $.makeAjaxRequest( {
                 url: url,
                 postData: postData,
-                withCredentials: this.ajaxWithCredentials,
+                withCredentials: this.ajaxWithCredentials as boolean,
                 headers: this.ajaxHeaders,
                 success: function( xhr ) {
                     const data = processResponse( xhr );
                     callback( data );
                 },
-                error: function ( xhr, exc ) {
+                error: ( xhr, exc ) => {
                     let msg;
                     let status;
 
@@ -550,10 +605,10 @@ $.TileSource.prototype = {
                         msg = "HTTP " + status + " attempting to load TileSource: " + url;
                     } catch ( e ) {
                         let formattedExc;
-                        if ( typeof ( exc ) === "undefined" || !exc.toString ) {
+                        if ( typeof ( exc ) === "undefined" || !(exc as { toString?: unknown }).toString ) {
                             formattedExc = "Unknown error";
                         } else {
-                            formattedExc = exc.toString();
+                            formattedExc = String(exc);
                         }
 
                         msg = formattedExc + " attempting to load TileSource: " + url;
@@ -575,7 +630,7 @@ $.TileSource.prototype = {
                      * @property {?Number} status - HTTP status code, if available.
                      * @property {?Object} userData - Arbitrary subscriber-defined object.
                      */
-                    _this.raiseEvent( 'open-failed', {
+                    this.raiseEvent( 'open-failed', {
                         message: msg,
                         source: url,
                         postData: postData,
@@ -585,7 +640,7 @@ $.TileSource.prototype = {
             });
         }
 
-    },
+    }
 
     /**
      * Responsible for determining if the particular TileSource supports the
@@ -601,9 +656,10 @@ $.TileSource.prototype = {
      *      from if any.
      * @returns {Boolean}
      */
-    supports: function( data, url ) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the published type, unchanged
+    supports( data: any, url?: string ): boolean {
         return false;
-    },
+    }
 
     /**
      * Check whether two tileSources are equal. This is used for example
@@ -612,17 +668,17 @@ $.TileSource.prototype = {
      * @param {OpenSeadragon.TileSource} otherSource
      * @returns {Boolean}
      */
-    equals: function (otherSource) {
+    equals( otherSource: TileSource ): boolean {
         return this === otherSource;
-    },
+    }
 
     /**
      * Determines if this tile source data can be batched.
      * @return {boolean}
      */
-    batchEnabled() {
+    batchEnabled(): boolean {
         return false;
-    },
+    }
 
     /**
      * Determines if a tile request from a source (even itself!) can be batched with this source.
@@ -630,26 +686,26 @@ $.TileSource.prototype = {
      * @param {OpenSeadragon.TileSource} otherSource
      * @return {boolean}
      */
-    batchCompatible(otherSource) {
+    batchCompatible( otherSource: TileSource ): boolean {
         return false;
-    },
+    }
 
     /**
      * Maximum batch size. Can, for example, be derived from (average) tile size of the source.
      * @return {number} integer, number of max jobs per batch
      */
-    batchMaxJobs() {
+    batchMaxJobs(): number {
         return -1;
-    },
+    }
 
     /**
      * How long to wait with a batch before processing. Big timeout means larger
      * batches with fewer requests, at the cost of slower loading.
      * @return {number} milliseconds to wait for tiles to be added to the batch before processing
      */
-    batchTimeout() {
+    batchTimeout(): number {
         return 5;
-    },
+    }
 
     /**
      * Responsible for parsing and configuring the
@@ -669,9 +725,14 @@ $.TileSource.prototype = {
      *      instantiate the TileSource subclass with - what _options_ object should contain).
      * @throws {Error}
      */
-    configure: function( data, url, postData ) {
+    configure(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the published type, unchanged
+        data: string | object | any[] | Document,
+        url?: string,
+        postData?: string
+    ): ConfigureOptions {
         throw new Error( "Method not implemented." );
-    },
+    }
 
     /**
      * Shall this source need to free some objects
@@ -679,9 +740,9 @@ $.TileSource.prototype = {
      * size must be set to 0 for safari to free.
      * @param {OpenSeadragon.Viewer} viewer
      */
-    destroy: function ( viewer ) {
+    destroy( viewer: $.Viewer ): void {
         //no-op
-    },
+    }
 
     /**
      * Responsible for retrieving the url which will return an image for the
@@ -697,9 +758,9 @@ $.TileSource.prototype = {
      * @returns {String|Function} url - A string for the url or a function that returns a url string.
      * @throws {Error}
      */
-    getTileUrl: function( level, x, y ) {
+    getTileUrl( level: number, x: number, y: number ): string | (() => string) {
         throw new Error( "Method not implemented." );
-    },
+    }
 
     /**
      * Must use AJAX in order to work, i.e. loadTilesWithAjax = true is set.
@@ -728,9 +789,10 @@ $.TileSource.prototype = {
      * @param {Number} y
      * @returns {*|null} post data to send with tile configuration request
      */
-    getTilePostData: function( level, x, y ) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the published type, unchanged
+    getTilePostData( level: number, x: number, y: number ): any | null {
         return null;
-    },
+    }
 
     /**
      * Responsible for retrieving the headers which will be attached to the image request for the
@@ -750,9 +812,9 @@ $.TileSource.prototype = {
      * @param {Number} y
      * @returns {Object}
      */
-    getTileAjaxHeaders: function( level, x, y ) {
+    getTileAjaxHeaders( level: number, x: number, y: number ): object {
         return {};
-    },
+    }
 
     /**
      * The tile cache object is uniquely determined by this key and used to lookup
@@ -775,8 +837,16 @@ $.TileSource.prototype = {
      *   without downloading any data for internal use: user has to define the cache contents manually, via
      *   the cache interface of this class.
      */
-    getTileHashKey: function(level, x, y, url, ajaxHeaders, postData) {
-        function withHeaders(hash) {
+    getTileHashKey(
+        level: number,
+        x: number,
+        y: number,
+        url: string,
+        ajaxHeaders: object,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the published type, unchanged
+        postData: any
+    ): string | null {
+        function withHeaders(hash: string) {
             return ajaxHeaders ? hash + "+" + JSON.stringify(ajaxHeaders) : hash;
         }
 
@@ -784,7 +854,7 @@ $.TileSource.prototype = {
             return withHeaders(this._uniqueIdentifier + ":" + level + "/" + x + "_" + y);
         }
         return withHeaders(url);
-    },
+    }
 
     /**
      * @function
@@ -792,7 +862,7 @@ $.TileSource.prototype = {
      * @param {Number} x
      * @param {Number} y
      */
-    tileExists: function( level, x, y ) {
+    tileExists( level: number, x: number, y: number ): boolean {
         const numTiles = this.getNumTiles( level );
         return level >= this.minLevel &&
             level <= this.maxLevel &&
@@ -800,7 +870,7 @@ $.TileSource.prototype = {
             y >= 0 &&
             x < numTiles.x &&
             y < numTiles.y;
-    },
+    }
 
     /**
      * Decide whether tiles have transparency: this is crucial for correct images blending.
@@ -811,9 +881,10 @@ $.TileSource.prototype = {
      * @param post tile.post value for given tile
      * @returns {boolean} true if the image has transparency
      */
-    hasTransparency: function(context2D, url, ajaxHeaders, post) {
-        return url.match('.png');
-    },
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the published type, unchanged
+    hasTransparency( context2D: any, url: string, ajaxHeaders: object, post: any ): boolean {
+        return !!url.match('.png');
+    }
 
     /**
      * Download tile data. The context attribute is the reference to the job object itself, which is extended
@@ -822,7 +893,7 @@ $.TileSource.prototype = {
      * Note that if you override this function, you should override also downloadTileAbort().
      * @param {OpenSeadragon.ImageJob} context job context that you have to call finish(...) on.
      */
-    downloadTileStart: function (context) {
+    downloadTileStart( context: $.ImageJob ): void {
         // Load the tile with an AJAX request if the loadWithAjax option is
         // set. Otherwise load the image by setting the source property of the image object.
 
@@ -838,27 +909,28 @@ $.TileSource.prototype = {
                 responseType: "arraybuffer",
                 postData: context.postData,
                 success: function(request) {
-                    let blb;
+                    let blb: Blob | undefined;
                     // Make the raw data into a blob.
                     // BlobBuilder fallback adapted from
                     // http://stackoverflow.com/questions/15293694/blob-constructor-browser-compatibility
                     try {
                         blb = new window.Blob([request.response]);
                     } catch (e) {
+                        const legacy = window as unknown as Record<string, (new () => LegacyBlobBuilder) | undefined>;
                         const BlobBuilder = (
-                            window.BlobBuilder ||
-                            window.WebKitBlobBuilder ||
-                            window.MozBlobBuilder ||
-                            window.MSBlobBuilder
+                            legacy.BlobBuilder ||
+                            legacy.WebKitBlobBuilder ||
+                            legacy.MozBlobBuilder ||
+                            legacy.MSBlobBuilder
                         );
-                        if (e.name === 'TypeError' && BlobBuilder) {
+                        if ((e as Error).name === 'TypeError' && BlobBuilder) {
                             const bb = new BlobBuilder();
                             bb.append(request.response);
                             blb = bb.getBlob();
                         }
                     }
                     // If the blob is empty for some reason consider the image load a failure.
-                    if (blb.size === 0) {
+                    if ((blb as Blob).size === 0) {
                         context.fail("[downloadTileStart] Empty image response.", request);
                     } else {
                         context.finish(blb, request, "rasterBlob");
@@ -889,7 +961,7 @@ $.TileSource.prototype = {
             }
             image.src = context.src;
         }
-    },
+    }
 
     /**
      * Provide means of aborting the execution.
@@ -899,7 +971,7 @@ $.TileSource.prototype = {
      * @param {OpenSeadragon.ImageJob} context job, the same object as with downloadTileStart(..)
      * @param {*} [context.userData] - Empty object to attach (and mainly read) your own data.
      */
-    downloadTileAbort: function (context) {
+    downloadTileAbort( context: $.ImageJob ): void {
         if (context.userData.request) {
             context.userData.request.abort();
         }
@@ -908,7 +980,7 @@ $.TileSource.prototype = {
             image.onload = image.onerror = image.onabort = null;
             image.src = "";
         }
-    },
+    }
 
     /**
      * Handles the fetching of multiple tiles in a single operation.
@@ -920,23 +992,23 @@ $.TileSource.prototype = {
      *
      * @param {OpenSeadragon.BatchImageJob} batchJob - The batch job containing .jobs array
      */
-    downloadTileBatchStart(batchJob) {
+    downloadTileBatchStart( batchJob: $.BatchImageJob ): void {
         // Fallback default implementation: process individually.
         // Real implementations (e.g. for sprite sheets) should override this and use true batched approach.
         for (let i = 0; i < batchJob.jobs.length; i++) {
             this.downloadTileStart(batchJob.jobs[i]);
         }
-    },
+    }
 
     /**
      * Handles abortion of the fetching of multiple tiles.
      * @param {OpenSeadragon.BatchImageJob} batchJob
      */
-    downloadTileBatchAbort(batchJob) {
+    downloadTileBatchAbort( batchJob: $.BatchImageJob ): void {
         for (let i = 0; i < batchJob.jobs.length; i++) {
             this.downloadTileAbort(batchJob.jobs[i]);
         }
-    },
+    }
 
     /**
      * Create cache object from the result of the download process. The
@@ -952,10 +1024,11 @@ $.TileSource.prototype = {
      * @param {OpenSeadragon.Tile} tile instance the cache was created with
      * @deprecated
      */
-    createTileCache: function(cacheObject, data, tile) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the published type, unchanged
+    createTileCache( cacheObject: $.CacheRecord, data: any, tile: $.Tile ): void {
         $.console.error("[TileSource.createTileCache] has been deprecated. Use cache API of a tile instead.");
         //no-op, we create the cache automatically
-    },
+    }
 
     /**
      * Cache object destructor, unset all properties you created to allow GC collection.
@@ -966,10 +1039,10 @@ $.TileSource.prototype = {
      * @param {OpenSeadragon.CacheRecord} cacheObject context cache object
      * @deprecated
      */
-    destroyTileCache: function (cacheObject) {
+    destroyTileCache( cacheObject: $.CacheRecord ): void {
         $.console.error("[TileSource.destroyTileCache] has been deprecated. Use cache API of a tile instead.");
         //no-op, handled internally
-    },
+    }
 
     /**
      * Raw data getter, should return anything that is compatible with the system, or undefined
@@ -978,10 +1051,11 @@ $.TileSource.prototype = {
      * @returns {OpenSeadragon.Promise<?>} cache data
      * @deprecated
      */
-    getTileCacheData: function(cacheObject) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the published type, unchanged
+    getTileCacheData( cacheObject: $.CacheRecord ): Promise<any> {
         $.console.error("[TileSource.getTileCacheData] has been deprecated. Use cache API of a tile instead.");
         return cacheObject.getDataAs(undefined, false);
-    },
+    }
 
     /**
      * Compatibility image element getter
@@ -993,10 +1067,10 @@ $.TileSource.prototype = {
      *  @returns {Image} cache data as an Image
      *  @deprecated
      */
-    getTileCacheDataAsImage: function(cacheObject) {
+    getTileCacheDataAsImage( cacheObject: $.CacheRecord ): HTMLImageElement {
         $.console.error("[TileSource.getTileCacheDataAsImage] has been deprecated. Use cache API of a tile instead.");
         return cacheObject.getImage();
-    },
+    }
 
     /**
      * Compatibility context 2D getter
@@ -1007,15 +1081,48 @@ $.TileSource.prototype = {
      * @returns {CanvasRenderingContext2D} context of the canvas representation of the cache data
      * @deprecated
      */
-    getTileCacheDataAsContext2D: function(cacheObject) {
+    getTileCacheDataAsContext2D( cacheObject: $.CacheRecord ): CanvasRenderingContext2D {
         $.console.error("[TileSource.getTileCacheDataAsContext2D] has been deprecated. Use cache API of a tile instead.");
         return cacheObject.getRenderedContext();
     }
-};
 
+    /**
+     * Determines the TileSource Implementation by introspection of OpenSeadragon
+     * namespace, calling each TileSource implementation of 'isType'
+     * @private
+     * @inner
+     * @function
+     * @param {OpenSeadragon.TileSource} tileSource - the tile source the data is for
+     * @param {Object|Array|Document} data - the tile source configuration object
+     * @param {String} url - the url where the tile source configuration object was
+     *      loaded from, if any.
+     * @returns {?Function} The TileSource subclass that supports the data, or null.
+     * @internal
+     */
+    static determineType( tileSource: TileSource, data: unknown, url?: string ): typeof TileSource | null {
+        const namespace = $ as unknown as Record<string, unknown>;
+        for( const property in namespace ){
+            const candidate = namespace[ property ] as typeof TileSource;
+            if( property.match(/.+TileSource$/) &&
+                $.isFunction( candidate ) &&
+                $.isFunction( candidate.prototype.supports ) &&
+                candidate.prototype.supports.call( tileSource, data, url )
+            ){
+                return candidate;
+            }
+        }
 
-$.extend( true, $.TileSource.prototype, $.EventSource.prototype );
+        $.console.error( "No TileSource was able to open %s %s", url, data );
 
+        return null;
+    }
+}
+
+/** The BlobBuilder of old browsers, the fallback where `new Blob()` throws. */
+interface LegacyBlobBuilder {
+    append(data: unknown): void;
+    getBlob(): Blob;
+}
 
 /**
  * Decides whether to try to process the response as xml, json, or hand back
@@ -1025,7 +1132,7 @@ $.extend( true, $.TileSource.prototype, $.EventSource.prototype );
  * @function
  * @param {XMLHttpRequest} xhr - the completed network request
  */
-function processResponse( xhr ){
+function processResponse( xhr: XMLHttpRequest ): unknown {
     const responseText = xhr.responseText;
     let status;
     let statusText;
@@ -1061,32 +1168,9 @@ function processResponse( xhr ){
     return data;
 }
 
+// The EventSource methods become own, enumerable members of the prototype, as
+// `$.extend( true, $.TileSource.prototype, $.EventSource.prototype )` made
+// them: subclasses copy this prototype with $.extend.
+keepEs5PrototypeShape(TileSource);
 
-/**
- * Determines the TileSource Implementation by introspection of OpenSeadragon
- * namespace, calling each TileSource implementation of 'isType'
- * @private
- * @inner
- * @function
- * @param {Object|Array|Document} data - the tile source configuration object
- * @param {String} url - the url where the tile source configuration object was
- *      loaded from, if any.
- */
-$.TileSource.determineType = function( tileSource, data, url ){
-    for( const property in OpenSeadragon ){
-        if( property.match(/.+TileSource$/) &&
-            $.isFunction( OpenSeadragon[ property ] ) &&
-            $.isFunction( OpenSeadragon[ property ].prototype.supports ) &&
-            OpenSeadragon[ property ].prototype.supports.call( tileSource, data, url )
-        ){
-            return OpenSeadragon[ property ];
-        }
-    }
-
-    $.console.error( "No TileSource was able to open %s %s", url, data );
-
-    return null;
-};
-
-
-}( OpenSeadragon ));
+$.TileSource = TileSource;

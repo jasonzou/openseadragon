@@ -10,6 +10,7 @@ import { PriorityQueue as TS$PriorityQueue } from "../src/priorityqueue";
 import { Placement as TS$Placement, PlacementProperties as TS$PlacementProperties } from "../src/placement";
 import { getString as TS$getString, setString as TS$setString } from "../src/strings";
 import { EventSource as TS$EventSource, EventHandler as TS$EventHandler, AsyncEventHandler as TS$AsyncEventHandler } from "../src/eventsource";
+import { TileSource as TS$TileSource, TileSourceOptions as TS$TileSourceOptions, ConfigureOptions as TS$ConfigureOptions } from "../src/tilesource";
 import { wasmStatus as TS$wasmStatus, WasmStatus as TS$WasmStatus, WasmModuleStatus as TS$WasmModuleStatus, WasmMode as TS$WasmMode } from "../src/wasm/loader";
 import { fullScreenApi as TS$fullScreenApi, FullScreenApi as TS$FullScreenApi, supportsFullScreen as TS$supportsFullScreen, isFullScreen as TS$isFullScreen, getFullScreenElement as TS$getFullScreenElement, requestFullScreen as TS$requestFullScreen, exitFullScreen as TS$exitFullScreen, cancelFullScreen as TS$cancelFullScreen, fullScreenEventName as TS$fullScreenEventName, fullScreenErrorEventName as TS$fullScreenErrorEventName } from "../src/fullscreen";
 
@@ -179,13 +180,25 @@ declare namespace OpenSeadragon {
 
     function makeAjaxRequest(options: {
         url: string;
-        success: (obj: object) => void;
-        error: (obj: object) => void;
-        headers: object;
-        responseType: string;
-        postData: string;
+        success: (request: XMLHttpRequest) => void;
+        error: (request: XMLHttpRequest, exception?: unknown) => void;
+        headers?: object;
+        responseType?: XMLHttpRequestResponseType;
+        /** POST data (GET when null or missing), e.g. from TileSource#getTilePostData. */
+        postData?: unknown;
         withCredentials?: boolean;
     }): XMLHttpRequest;
+
+    /** Loads a script that calls back with JSONP data (from jQuery 1.6.1). */
+    function jsonp(options: {
+        url: string;
+        callback: (data: any) => void;
+        /** The URL parameter that names the callback; default "callback". */
+        param?: string;
+        callbackName?: string;
+        async?: boolean;
+        scriptCharset?: string;
+    }): void;
 
     function makeCenteredNode(element: Element | string): Element;
 
@@ -505,23 +518,7 @@ declare namespace OpenSeadragon {
         callTileLoadedWithCachedData?: boolean;
     }
 
-    interface TileSourceOptions {
-        url?: string;
-        referenceStripThumbnailUrl?: string;
-        success?: (event: Event) => void;
-        ajaxWithCredentials?: string | boolean;
-        ajaxHeaders?: object;
-        splitHashDataForPost?: boolean;
-        width?: number;
-        height?: number;
-        tileSize?: number;
-        tileWidth?: number;
-        tileHeight?: number;
-        tileOverlap?: number;
-        minLevel?: number;
-        maxLevel?: number;
-        ready?: boolean;
-    }
+    type TileSourceOptions = TS$TileSourceOptions;
 
     interface ButtonOptions {
         userData?: object;
@@ -1512,90 +1509,10 @@ declare namespace OpenSeadragon {
         getWorldBounds(): Rect;
     }
 
-    interface ConfigureOptions {
-        [key: string]: any;
-    }
+    type ConfigureOptions = TS$ConfigureOptions;
 
-    class TileSource extends EventSource<TileSourceEventMap> {
-        constructor(options: TileSourceOptions | string);
-
-        aspectRatio: number;
-        dimensions: Point;
-        maxLevel: number;
-        minLevel: number;
-        ready: boolean;
-        tileOverlap: number;
-        url: string | null;
-
-        batchCompatible(otherSource: TileSource): boolean;
-        batchEnabled(): boolean;
-        batchMaxJobs(): number;
-        batchTimeout(): number;
-        configure(
-            data: string | object | any[] | Document,
-            url?: string,
-            postData?: string,
-        ): ConfigureOptions;
-        destroy(viewer: Viewer): void;
-        downloadTileBatchAbort(batchJob: BatchImageJob): void;
-        downloadTileBatchStart(batchJob: BatchImageJob): void;
-        downloadTileAbort(context: ImageJob): void;
-        downloadTileStart(context: ImageJob): void;
-        equals(otherSource: TileSource): boolean;
-        getClosestLevel(): number;
-        getImageInfo(url: string): void;
-        getLevelScale(level: number): number;
-        getNumTiles(level: number): Point;
-        getPixelRatio(level: number): number;
-        getTileAjaxHeaders(level: number, x: number, y: number): object;
-        getTileAtPoint(level: number, point: Point): Tile;
-        getTileBounds(
-            level: number,
-            x: number,
-            y: number,
-            isSource?: boolean,
-        ): Rect;
-        getTileHashKey(
-            level: number,
-            x: number,
-            y: number,
-            url: string,
-            ajaxHeaders: object,
-            postData: any,
-        ): string | null;
-        getTileHeight(level: number): number;
-        getTilePostData(level: number, x: number, y: number): any | null;
-        getTileUrl(
-            level: number,
-            x: number,
-            y: number,
-        ): string | (() => string);
-        getTileWidth(level: number): number;
-        hasTransparency(
-            context2D: any,
-            url: string,
-            ajaxHeaders: object,
-            post: any,
-        ): boolean;
-        setMaxLevel(level: number): void;
-        supports(data: any, url?: string): boolean;
-        tileExists(level: number, x: number, y: number): boolean;
-
-        /** @deprecated */
-        createTileCache(cacheObject: CacheRecord, data: any, tile: Tile): void;
-        /** @deprecated */
-        destroyTileCache(cacheObject: CacheRecord): void;
-        /** @deprecated */
-        getTileCacheData(cacheObject: CacheRecord): Promise<any>;
-        /** @deprecated */
-        getTileCacheDataAsContext2D(
-            cacheObject: CacheRecord,
-        ): CanvasRenderingContext2D;
-        /** @deprecated */
-        getTileCacheDataAsImage(cacheObject: CacheRecord): HTMLImageElement;
-        /** @deprecated */
-        getTileSize(level: number): number;
-    }
+    var TileSource: typeof TS$TileSource;
+    type TileSource = TS$TileSource;
 
     interface TmsTileSourceOptions extends TileSourceOptions {
         tilesUrl: string;

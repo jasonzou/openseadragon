@@ -94,18 +94,6 @@ declare module "../../types/index" {
         _getLevelOpacity(level: number): number;
     }
 
-    interface TileSource {
-        width: number;
-        height: number;
-        levels: any[];
-        tileSize: number;
-        tileWidth: number;
-        tileHeight: number;
-        tilesUrl: string;
-        _tileWidth: number;
-        _tileHeight: number;
-    }
-
     interface IIIFTileSource {
         emulateLegacyImagePyramid: boolean;
         __testonly__: {
@@ -116,5 +104,20 @@ declare module "../../types/index" {
 
     interface ImageTileSource {
         _createContext2D(data?: HTMLImageElement | HTMLCanvasElement, w?: number, h?: number): CanvasRenderingContext2D;
+    }
+}
+
+// TileSource is a TypeScript class now: test-only members are merged into the
+// class where it is defined. (Options the constructor merges into the
+// instance, and fields of the subclasses the tests read.)
+declare module "../../src/tilesource" {
+    interface TileSource {
+        width: number;
+        height: number;
+        levels: any[];
+        tileSize: number;
+        tileWidth: number;
+        tileHeight: number;
+        tilesUrl: string;
     }
 }
