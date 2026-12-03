@@ -358,7 +358,7 @@ This is a TS-only import with no side effects, so it doesn't need a line in `src
     ```
 8. **Runtime-shape checks** (manually or in a test):
    - `typeof $.X === "function"` and `$.X.apply({}, [...])` doesn't throw, for any class that legacy code or plugins inherit via `apply`;
-   - `Object.keys($.X.prototype)` still contains the public methods, for any class that is `$.extend`-copied;
+   - `Object.keys($.X.prototype)` still contains the public methods, for any class that is `$.extend`-copied; for a class converted with `extends`, exactly the keys it had before (see §4.2, `keepEs5PrototypeShape`), and `$.extend(Sub.prototype, $.X.prototype)` leaves `Sub.prototype.constructor === Sub`;
    - enum objects are still frozen and have the same keys.
 9. PR description: baseline vs after for bundle size and test count, and any public type changes (a stricter type is a breaking change for TS users, so call it out for the changelog).
 
@@ -396,6 +396,8 @@ With ES5 output this is `function TileSource(options) {…}` with prototype meth
 export class DziTileSource extends TileSource { … }
 ```
 This becomes `__extends(DziTileSource, _super)` + `_super.call(this, …)`. It is valid only when the base is an ES5 function. **A base that is still a native `class` must be converted first** (the `DrawerBase` rule, §5 phase 5).
+
+**Every `extends` conversion must also call `keepEs5PrototypeShape(Derived)`** (`src/internal/inherit.ts`, found in T1.1). The lowered `__extends` inherits the base methods through the prototype chain and leaves an *enumerable* `constructor` on `Derived.prototype`, whereas the ES5 subclass had the base methods as own properties (copied with `$.extend`) and a non-enumerable `constructor`. `$.extend` copies own properties only (it warns "Could not copy inherited property" and skips the rest), so a plugin doing `$.extend(Mine.prototype, $.DziTileSource.prototype)` would lose every `TileSource` method and get `DziTileSource` as its `constructor`. The helper copies the enumerable members found up the chain (without overriding the subclass's own) and hides `constructor`; the chain stays, so `instanceof Base` becomes true where it used to be false. Call it right after the class, before `$.X = X;`.
 
 ### 4.3 Enum-like frozen object (Placement, ButtonState, ControlAnchor, OverlayPlacement, OverlayRotationMode)
 
@@ -453,7 +455,7 @@ Each row is one PR unless marked "group".
 ### Phase 1: patterns and small modules
 | PR | Module | Specific notes |
 | --- | --- | --- |
-| T1.1 | `displayrectangle` | `class DisplayRect extends Rect`. Rect is already TS/ES5, so this is the first TS→TS subclass. |
+| T1.1 | `displayrectangle` | `class DisplayRect extends Rect`. Rect is already TS/ES5, so this is the first TS→TS subclass. **Done 2026-12-03, branch `ts/displayrectangle`:** generated declaration identical to the hand-written one; found and fixed the `extends` prototype-shape problem (§4.2); a DisplayRect is now `instanceof Rect` (changelog). Clean-worktree `npm test`: 46 files, 526 tests; `openseadragon.min.js` 364,927 → 366,184 B (91.01 → 91.52 kB gzipped), mostly the inline `__extends` helper, which every `extends` module will repeat — re-measure `importHelpers` (§2.1) when the tile sources start. |
 | T1.2 | `spring` | Used by `Viewport` (`centerSpringX/Y`, `zoomSpring`). Pure math; add tests for `update()` with fixed timestamps if coverage is thin. |
 | T1.3 | `priorityqueue` | Native classes → TS. No dedicated test file: **add `test/modules/priorityqueue.ts`** first (used by the converter's shortest-path search). |
 | T1.4 | `placement` | First enum (§4.3) and the `build-types.mjs` extension (§2.4). |
@@ -749,7 +751,7 @@ Dependencies are shown as "after". TS and Rust PRs can run in parallel where the
 | 1 | P0: `downlevelIteration` + `ES5Lowering` test (§2.1; `importHelpers` measured and deferred) **— done, `ts/p0-downlevel-iteration`** | – |
 | 2 | P0: ESLint TS rules (§2.2) | – |
 | 3 | P0: `inherit.ts` helper (§2.6), baselines recorded (§2.5) **— done, `ts/p0-inherit-baselines` (perf pages still manual)** | 1 |
-| 4 | T1.1 displayrectangle | 1 |
+| 4 | T1.1 displayrectangle **— done, `ts/displayrectangle`** | 1 |
 | 5 | T1.2 spring | 1 |
 | 6 | tests: priorityqueue → T1.3 priorityqueue | 1 |
 | 7 | T1.4 placement + `build-types.mjs` enum/value aliases (§2.4) | 1 |

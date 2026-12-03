@@ -44,4 +44,5 @@ Constraints that are easy to break:
 - **Converted classes must stay ES5 constructor functions** (that is what the `osd:typescript-es5` plugin guarantees). Legacy code — and user plugins, see `test/modules/ajax-post-data.ts` — inherit with `$.Base.apply(this, args)` and `$.extend(Sub.prototype, Base.prototype)`, which only works for functions that are callable without `new` and have enumerable prototype methods. A native `class` is neither (this broke `DisplayRect` when tried). Don't change the TS target to ES2015+ without converting every such inheritance site (16 in `src/`).
 - **Keep the bundle sloppy.** The existing sources have no `"use strict"`; `output.strict: false` preserves that.
 - A legacy file that already contains `import`/`export` is left alone by the bridge plugin; everything else in `src/*.js` except `openseadragon.js` gets the namespace import prepended.
-- `Mat3`, `Point`, `Rect` are converted; everything else is still ES5.
+- **A class converted with `extends` must call `keepEs5PrototypeShape(Derived)`** (`src/internal/inherit.ts`) before `$.X = X;`: lowered `extends` inherits base methods instead of owning them and leaves an enumerable `constructor`, which breaks `$.extend`-based subclassing (it copies own properties only).
+- `Mat3`, `Point`, `Rect`, `DisplayRect` are converted; everything else is still ES5.
