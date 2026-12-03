@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 describe('Iris', function() {
 
     const mockMetadata = {
@@ -170,5 +170,99 @@ describe('Iris', function() {
         var options = { test: 'value' };
         var result = OpenSeadragon.IrisTileSource.prototype.configure(options);
         expect(result, 'configure should return the options object').toBe(options);
+    });
+});
+
+describe('IrisMetadataRequest', function() {
+
+    const metadata = {
+        extent: {
+            width: 100,
+            height: 50,
+            layers: [
+                { x_tiles: 1, y_tiles: 1, scale: 1 },
+                { x_tiles: 2, y_tiles: 1, scale: 4 }
+            ]
+        }
+    };
+    const original = OpenSeadragon.makeAjaxRequest;
+    let requests;
+
+    beforeEach(function() {
+        testLog.reset();
+        requests = [];
+        OpenSeadragon.makeAjaxRequest = function(options) {
+            requests.push(options);
+            return null;
+        };
+    });
+
+    afterEach(function() {
+        OpenSeadragon.makeAjaxRequest = original;
+    });
+
+    function create() {
+        // @ts-expect-error -- types/index.d.ts: the constructor does not need options.type
+        return new OpenSeadragon.IrisTileSource({ serverUrl: "http://iris", slideId: "7" });
+    }
+
+    test('without metadata the constructor requests it asynchronously', function() {
+        const source = create();
+        expect(requests.length, 'one request').toBe(1);
+        expect([requests[0].url, requests[0].type, requests[0].async], 'request options')
+            .toStrictEqual(["http://iris/slides/7/metadata", "GET", true]);
+        expect(source.ready, 'not ready yet').toBe(false);
+    });
+
+    test('the answer configures the source and raises ready', function() {
+        const source = create();
+        const events = [];
+        source.addHandler('ready', event => events.push(event.tileSource === source));
+        requests[0].success({ responseText: JSON.stringify(metadata) });
+        expect(events, 'ready raised with the source').toStrictEqual([true]);
+        expect([source.ready, source.width, source.height, source.maxLevel, source.getTileWidth(1)], 'configured')
+            .toStrictEqual([true, 400, 200, 1, 256]);
+        expect(source.getTileUrl(1, 1, 0), 'tile URL').toBe("http://iris/slides/7/layers/1/tiles/1");
+    });
+
+    test('an unparsable answer raises open-failed', function() {
+        const source = create();
+        const failures = [];
+        source.addHandler('open-failed', event => failures.push([event.message.split(":")[0], event.source]));
+        requests[0].success({ responseText: "{}" });
+        expect(failures, 'parse error').toStrictEqual([["IrisTileSource", "http://iris/slides/7/metadata"]]);
+        expect(source.ready, 'not ready').toBe(false);
+        expect(testLog.error.some(entry => entry.includes("IrisTileSource: Error parsing metadata")), 'logged').toBe(true);
+    });
+
+    test('a failed request raises open-failed with the status', function() {
+        const source = create();
+        const failures = [];
+        source.addHandler('open-failed', event => failures.push([event.message, event.status]));
+        requests[0].error({ status: 500 });
+        expect(failures, 'request error').toStrictEqual([
+            ["IrisTileSource: Unable to get metadata from http://iris/slides/7/metadata", 500]
+        ]);
+    });
+
+    test('keeps the ES5 shape subclasses rely on', function() {
+        const Iris = OpenSeadragon.IrisTileSource;
+        const own = Object.keys(Iris.prototype);
+        for (const member of ['getTileUrl', 'configure', 'supports', 'parseMetadata', 'getImageInfo', 'getTileBounds',
+            'downloadTileStart', 'addHandler', 'raiseEvent']) {
+            expect(own, member + ' is an own enumerable prototype member').toContain(member);
+        }
+        expect(own, 'constructor is not enumerable').not.toContain('constructor');
+        expect(Iris.prototype.constructor, 'constructor').toBe(Iris);
+
+        function Sub(this: any, options) {
+            Iris.apply(this, [options]);
+        }
+        OpenSeadragon.extend(Sub.prototype, Iris.prototype);
+        const source = new Sub({ serverUrl: "http://iris", slideId: "8", metadata: metadata });
+        expect([source.ready, source.width], 'configured through apply').toStrictEqual([true, 400]);
+        expect(source.getTileUrl(1, 1, 0), 'inherited getTileUrl').toBe("http://iris/slides/8/layers/1/tiles/1");
+        expect(requests.length, 'no request with metadata').toBe(0);
+        expect(testLog.warn.contains('Could not copy inherited property'), 'nothing inherited').toBe(false);
     });
 });

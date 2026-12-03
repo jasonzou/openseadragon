@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 describe('IIP', function() {
 
     const metadata = `Max-size:8272 1712\r\nTile-size:256 256\r\nResolution-number:7\r\nResolutions:129 26,258 53,517 107,1034 214,2068 428,4136 856,8272 1712\r\n`;
@@ -159,4 +159,101 @@ describe('IIP', function() {
         expect(url.includes('ATL=0,0'), 'avif format should use ATL').toBeTruthy();
     });
 
+});
+
+describe('IIPMetadataRequest', function() {
+
+    const metadata = `Max-size:1000 500\r\nTile-size:256 256\r\nResolution-number:3\r\nResolutions:250 125,500 250,1000 500\r\n`;
+    const original = OpenSeadragon.makeAjaxRequest;
+    let requests;
+
+    beforeEach(function() {
+        testLog.reset();
+        requests = [];
+        // Keeps the request; the test answers it (IIP asks synchronously, async: false).
+        OpenSeadragon.makeAjaxRequest = function(options) {
+            requests.push(options);
+            return null;
+        };
+    });
+
+    afterEach(function() {
+        OpenSeadragon.makeAjaxRequest = original;
+    });
+
+    function create(extra = {}) {
+        return new OpenSeadragon.IIPTileSource({ iipsrv: "/iipsrv", image: "a.tif", ...extra });
+    }
+
+    test('the constructor requests the metadata with the configured credentials and headers', function() {
+        const source = create({ ajaxWithCredentials: true, ajaxHeaders: { "X-A": "1" } });
+        expect(requests.length, 'one request').toBe(1);
+        const request = requests[0];
+        expect(request.url, 'metadata URL').toBe(source.getMetadataUrl());
+        expect([request.type, request.async, request.withCredentials, request.headers], 'request options')
+            .toStrictEqual(["GET", false, true, { "X-A": "1" }]);
+        expect([source.ready, source.aspectRatio, source.maxLevel, source.dimensions.x], 'placeholders until answered')
+            .toStrictEqual([false, 1, 0, 10]);
+    });
+
+    test('a metadata answer configures the source and raises ready', function() {
+        const source = create();
+        const events = [];
+        source.addHandler('ready', event => events.push(event.tileSource === source));
+        requests[0].success({ responseText: metadata });
+        expect(events, 'ready raised with the source').toStrictEqual([true]);
+        expect([source.ready, source.width, source.height, source.maxLevel], 'configured')
+            .toStrictEqual([true, 1000, 500, 2]);
+        expect(source.getNumTiles(2), 'tiles at full size').toStrictEqual(new OpenSeadragon.Point(4, 2));
+    });
+
+    test('an unparsable answer raises open-failed', function() {
+        const source = create();
+        const failures = [];
+        source.addHandler('open-failed', event => failures.push([event.message, event.source]));
+        requests[0].success({ responseText: "nonsense" });
+        expect(failures, 'parse error').toStrictEqual([
+            ["IIPTileSource: Error parsing IIP metadata: No Max-size returned", requests[0].url]
+        ]);
+        expect(source.ready, 'not ready').toBe(false);
+    });
+
+    test('a failed request raises open-failed with the status', function() {
+        const source = create();
+        const failures = [];
+        source.addHandler('open-failed', event => failures.push([event.message, event.source, event.status]));
+        requests[0].error({ status: 404 });
+        expect(failures, 'request error').toStrictEqual([
+            ["IIPTileSource: Unable to get IIP metadata from " + requests[0].url, requests[0].url, 404]
+        ]);
+        expect(testLog.error.some(entry => entry.includes("Unable to get IIP metadata")), 'logged').toBe(true);
+    });
+
+    test('without iipsrv and image nothing is requested', function() {
+        // @ts-expect-error -- types/index.d.ts: tile source options are optional
+        const source = new OpenSeadragon.IIPTileSource();
+        expect(requests.length, 'no request').toBe(0);
+        expect(source.ready, 'not configured').toBeUndefined();
+    });
+
+    test('keeps the mixin shape: TileSource and EventSource methods are own, no TileSource constructor', function() {
+        const IIP = OpenSeadragon.IIPTileSource;
+        const own = Object.keys(IIP.prototype);
+        for (const member of ['getTileUrl', 'configure', 'supports', 'parseIIP', 'getImageInfo', 'getTileBounds',
+            'downloadTileStart', 'addHandler', 'raiseEvent']) {
+            expect(own, member + ' is an own enumerable prototype member').toContain(member);
+        }
+        expect(own, 'constructor is not enumerable').not.toContain('constructor');
+        expect(IIP.prototype.constructor, 'constructor').toBe(IIP);
+
+        function Sub(this: any, options) {
+            IIP.apply(this, [options]);
+        }
+        OpenSeadragon.extend(Sub.prototype, IIP.prototype);
+        const source = new Sub({ iipsrv: "/iipsrv", image: "b.tif" });
+        requests[0].success({ responseText: metadata });
+        expect([source.ready, source.width], 'configured through apply').toStrictEqual([true, 1000]);
+        expect(source.getTileUrl(2, 1, 1), 'inherited getTileUrl').toBe("/iipsrv?FIF=b.tif&JTL=2,5");
+        expect(testLog.warn.contains('Could not copy inherited property'), 'nothing inherited').toBe(false);
+    });
 });
