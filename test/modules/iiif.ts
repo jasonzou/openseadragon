@@ -387,3 +387,193 @@ describe('IIIF', function() {
     });
 
 });
+
+describe('IIIFTileSourceDetails', function() {
+
+    const id = "http://example.com/identifier";
+
+    function configure(data, url = id + "/info.json") {
+        return OpenSeadragon.IIIFTileSource.prototype.configure.apply(
+            new OpenSeadragon.TileSource({ width: 1, height: 1 }), [ data, url ]
+        );
+    }
+
+    function create(data) {
+        return new OpenSeadragon.IIIFTileSource(configure(data));
+    }
+
+    function v2(extra) {
+        return Object.assign({
+            "@context": "http://iiif.io/api/image/2/context.json",
+            "@id": id,
+            "protocol": "http://iiif.io/api/image",
+            "width": 2000,
+            "height": 1000,
+            "profile": ["http://iiif.io/api/image/2/level1.json"]
+        }, extra);
+    }
+
+    test('supports every IIIF version marker and nothing else', function() {
+        const supports = data => OpenSeadragon.IIIFTileSource.prototype.supports(data);
+        expect(supports({ protocol: "http://iiif.io/api/image" }), '2.0+ protocol').toBe(true);
+        expect(supports({ "@context": "http://library.stanford.edu/iiif/image-api/1.1/context.json" }), '1.1 context').toBe(true);
+        expect(supports({ "@context": "http://iiif.io/api/image/1/context.json" }), '1.1 iiif.io context').toBe(true);
+        expect(supports({ profile: "http://library.stanford.edu/iiif/image-api/compliance.html#level1" }), '1.0 profile').toBe(true);
+        expect(supports({ identifier: "x", width: 1, height: 1 }), 'identifier and size').toBe(true);
+        const xml = new DOMParser().parseFromString(
+            '<info xmlns="http://library.stanford.edu/iiif/image-api/ns/"><identifier>x</identifier></info>', 'text/xml');
+        expect(supports(xml), '1.0 XML').toBe(true);
+        expect(supports({ type: "image" }), 'not IIIF').toBe(false);
+    });
+
+    test('configure reads a 1.0 info.xml', function() {
+        const xml = new DOMParser().parseFromString(
+            '<info xmlns="http://library.stanford.edu/iiif/image-api/ns/">' +
+            '<identifier>' + id + '</identifier><width>6000</width><height>4000</height>' +
+            '<scale_factors><scale_factor>1</scale_factor><scale_factor>2</scale_factor><scale_factor>4</scale_factor></scale_factors>' +
+            '<profile>http://library.stanford.edu/iiif/image-api/compliance.html#level1</profile></info>', 'text/xml');
+        const options = configure(xml, id + "/info.xml");
+        expect([options["@context"], options["@id"], options.version], 'version 1')
+            .toStrictEqual(["http://iiif.io/api/image/1.0/context.json", id, 1]);
+        expect([options.identifier, options.width, options.height], 'values, numbers converted')
+            .toStrictEqual([id, 6000, 4000]);
+        expect(options.scale_factor, 'repeated elements become an array').toStrictEqual([1, 2, 4]);
+        const notInfo = new DOMParser().parseFromString('<other/>', 'text/xml');
+        expect(() => configure(notInfo, id + "/info.xml"), 'other root').toThrow(Error);
+    });
+
+    test('configure fills in or detects the version from @context', function() {
+        const noContext = configure({ identifier: "x", width: 10, height: 10 }, "http://example.com/a/info.json");
+        expect([noContext["@context"], noContext["@id"], noContext.version], 'no context: 1.0')
+            .toStrictEqual(["http://iiif.io/api/image/1.0/context.json", "http://example.com/a", 1]);
+
+        const inArray = configure(v2({ "@context": ["http://example.com/extension.json", "http://library.stanford.edu/iiif/image-api/1.1/context.json"] }));
+        expect(inArray.version, 'the IIIF entry of a context array').toBe(1);
+
+        testLog.reset();
+        const unknown = configure(v2({ "@context": "http://example.com/context.json" }));
+        expect(unknown.version, 'unknown context: no version').toBeUndefined();
+        expect(testLog.error.contains(JSON.stringify(["Data has a @context property which contains no known IIIF context URI."])),
+            'logged').toBe(true);
+    });
+
+    test('configure picks the first supported preferred format as tileFormat', function() {
+        const options = configure(v2({ tileFormat: "gif", preferredFormats: ["xyz", "png", "jpg"] }));
+        expect(options.tileFormat, 'first supported, over tileFormat').toBe("png");
+        const source = new OpenSeadragon.IIIFTileSource(options);
+        expect(String(source.getTileUrl(source.maxLevel, 0, 0)).endsWith("/default.png"), 'used in tile URLs').toBe(true);
+
+        const none = create(v2({ preferredFormats: ["xyz"] }));
+        expect(none.tileFormat, 'none supported: the default').toBe("jpg");
+    });
+
+    test('the constructor requires an id, a width and a height', function() {
+        expect(() => new OpenSeadragon.IIIFTileSource({ width: 10, height: 10 }), 'no id')
+            .toThrow('IIIF required parameters (width, height, or id) not provided.');
+        // @ts-expect-error -- types/index.d.ts: the id options and _id are not declared
+        expect(new OpenSeadragon.IIIFTileSource({ id: id, width: 10, height: 10 })._id, 'v3 id').toBe(id);
+        // @ts-expect-error -- types/index.d.ts: the id options and _id are not declared
+        expect(new OpenSeadragon.IIIFTileSource({ identifier: id, width: 10, height: 10 })._id, '1.0 identifier').toBe(id);
+    });
+
+    test('tile sizes from tile_width/tile_height (1.x)', function() {
+        const both = create({ "@context": "http://iiif.io/api/image/1/context.json", "@id": id, width: 2000, height: 1000,
+            tile_width: 512, tile_height: 256, profile: "http://library.stanford.edu/iiif/image-api/1.1/compliance.html#level1" });
+        expect([both.getTileWidth(3), both.getTileHeight(3)], 'both given').toStrictEqual([512, 256]);
+        const one = create({ "@context": "http://iiif.io/api/image/1/context.json", "@id": id, width: 2000, height: 1000,
+            tile_height: 300, profile: "http://library.stanford.edu/iiif/image-api/1.1/compliance.html#level1" });
+        expect([one.getTileWidth(3), one.getTileHeight(3)], 'one given: square').toStrictEqual([300, 300]);
+    });
+
+    test('tile sizes per scale factor (several tiles entries)', function() {
+        const source = create(v2({
+            width: 4000, height: 3000,
+            tiles: [{ width: 256, scaleFactors: [1, 2] }, { width: 512, height: 384, scaleFactors: [4, 8] }]
+        }));
+        expect(source.scale_factors, 'all scale factors').toStrictEqual([1, 2, 4, 8]);
+        expect(source.maxLevel, 'log2 of the largest').toBe(3);
+        expect([source.getTileWidth(3), source.getTileHeight(3)], 'scale factor 1').toStrictEqual([256, 256]);
+        expect([source.getTileWidth(2), source.getTileHeight(2)], 'scale factor 2').toStrictEqual([256, 256]);
+        expect([source.getTileWidth(1), source.getTileHeight(1)], 'scale factor 4').toStrictEqual([512, 384]);
+        expect([source.getTileWidth(0), source.getTileHeight(0)], 'scale factor 8').toStrictEqual([512, 384]);
+    });
+
+    test('without tiles, a tileable service gets the largest standard tile that fits', function() {
+        const medium = create(v2({ width: 1000, height: 600 }));
+        expect(medium.getTileWidth(medium.maxLevel), 'short side 600: 512').toBe(512);
+        // (Math.log ignores its second argument: this is the natural log, as it always was.)
+        expect(medium.maxLevel, 'maxLevel from ln(1000)').toBe(7);
+        const small = create(v2({ width: 200, height: 100 }));
+        expect(small.getTileWidth(small.maxLevel), 'short side below 256: itself').toBe(100);
+    });
+
+    test('a level 0 service with only sizes is emulated as a legacy pyramid', function() {
+        const source = create(v2({
+            sizes: [{ width: 2000, height: 1000 }, { width: 1000, height: 500 }],
+            profile: ["http://iiif.io/api/image/2/level0.json"]
+        }));
+        expect(source.emulateLegacyImagePyramid, 'emulated').toBe(true);
+        expect([source.minLevel, source.maxLevel], 'one level per size').toStrictEqual([0, 1]);
+        expect([source.getLevelScale(0), source.getLevelScale(1)], 'scales').toStrictEqual([0.5, 1]);
+        expect(isNaN(source.getLevelScale(2)), 'no such level').toBe(true);
+        expect([source.getNumTiles(1), source.getNumTiles(5)], 'one tile per level')
+            .toStrictEqual([new OpenSeadragon.Point(1, 1), new OpenSeadragon.Point(0, 0)]);
+        expect(source.getTileAtPoint(1, new OpenSeadragon.Point(0.9, 0.4)), 'always the one tile')
+            .toStrictEqual(new OpenSeadragon.Point(0, 0));
+        expect(source.getTileUrl(0, 0, 0), 'level URL').toBe(id + "/full/1000,/0/default.jpg");
+        expect(source.getTileUrl(3, 0, 0), 'no such level').toBe(null);
+        expect(source.getTileWidth(1), 'the whole image is one tile').toBe(2000);
+    });
+
+    test('a sizes list matching the levels drives tile counts and lookups', function() {
+        const source = create(v2({
+            tiles: [{ width: 512, scaleFactors: [1, 2, 4] }],
+            sizes: [{ width: 500, height: 250 }, { width: 1000, height: 500 }]
+        }));
+        expect(source.levelSizes, 'the full size is added').toStrictEqual([
+            { width: 500, height: 250 }, { width: 1000, height: 500 }, { width: 2000, height: 1000 }
+        ]);
+        expect([source.getNumTiles(0), source.getNumTiles(2)], 'tile counts')
+            .toStrictEqual([new OpenSeadragon.Point(1, 1), new OpenSeadragon.Point(4, 2)]);
+        expect(source.getTileAtPoint(2, new OpenSeadragon.Point(0.5, 0.25)), 'inside')
+            .toStrictEqual(new OpenSeadragon.Point(1, 0));
+        expect(source.getTileAtPoint(2, new OpenSeadragon.Point(1, 0.5)), 'bottom right corner: the last tile')
+            .toStrictEqual(new OpenSeadragon.Point(3, 1));
+
+        const mismatched = create(v2({
+            tiles: [{ width: 512, scaleFactors: [1, 2, 4] }],
+            sizes: [{ width: 600, height: 300 }, { width: 1000, height: 500 }]
+        }));
+        expect(mismatched.levelSizes, 'sizes that do not match the scale factors are ignored').toBeUndefined();
+    });
+
+    test('equals compares ids', function() {
+        const a = create(v2({}));
+        expect(a.equals(create(v2({ width: 10, height: 10 }))), 'same id').toBeTruthy();
+        expect(a.equals(create(v2({ "@id": id + "2" }))), 'other id').toBeFalsy();
+        expect(a.equals(null), 'none').toBeFalsy();
+    });
+
+    test('keeps the ES5 shape: TileSource methods are own, constructor hidden', function() {
+        const IIIF = OpenSeadragon.IIIFTileSource;
+        const own = Object.keys(IIIF.prototype);
+        for (const member of ['getTileUrl', 'configure', 'supports', 'getTileWidth', 'getTileHeight', 'getLevelScale',
+            'getNumTiles', 'getTileAtPoint', 'equals', '__testonly__', 'getTileBounds', 'downloadTileStart',
+            'addHandler', 'raiseEvent']) {
+            expect(own, member + ' is an own enumerable prototype member').toContain(member);
+        }
+        expect(own, 'constructor is not enumerable').not.toContain('constructor');
+        expect(IIIF.prototype.constructor, 'constructor').toBe(IIIF);
+        expect(create(v2({})) instanceof OpenSeadragon.TileSource, 'TileSource is mixed in, not inherited').toBe(false);
+
+        testLog.reset();
+        function Sub(this: any, options) {
+            IIIF.apply(this, [options]);
+        }
+        OpenSeadragon.extend(Sub.prototype, IIIF.prototype);
+        const source = new Sub(configure(v2({})));
+        expect([source.ready, source._id], 'configured through apply').toStrictEqual([true, id]);
+        expect(source.getTileUrl(8, 0, 0), 'inherited getTileUrl').toBe(create(v2({})).getTileUrl(8, 0, 0));
+        expect(testLog.warn.contains('Could not copy inherited property'), 'nothing inherited').toBe(false);
+    });
+});
