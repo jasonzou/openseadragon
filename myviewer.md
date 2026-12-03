@@ -301,7 +301,9 @@ and throws when it is missing. Enum objects (`Placement`, `ButtonState`, `Contro
 - **value-only alias** `var getString: typeof TS$getString;` (no `type` line), for functions;
 - **enum alias**, same as the class pair. The TS source exports both `const Placement` and `type Placement`, and the emitted `export declare const Placement: …; export type Placement = …;` becomes `const Placement: …; type Placement = …;` inside the namespace once `readDeclarations()` strips `export declare`.
 
-**Done for generic classes (T1.3):** the alias pair may carry type parameters (`type PriorityQueue<K = any, V = any> = TS$PriorityQueue<K, V>;`) and be followed by an alias namespace (`namespace PriorityQueue { type Node<K, V> = TS$PriorityQueue.Node<K, V>; }`), which is replaced together with the pair. The value-only alias is still to do.
+**Done for generic classes (T1.3):** the alias pair may carry type parameters (`type PriorityQueue<K = any, V = any> = TS$PriorityQueue<K, V>;`) and be followed by an alias namespace (`namespace PriorityQueue { type Node<K, V> = TS$PriorityQueue.Node<K, V>; }`), which is replaced together with the pair.
+
+**Done (T1.4, `ts/placement`):** the `type` line is optional (value-only alias for a function), a `type` line alone is accepted (an interface exported next to a value, e.g. `PlacementProperties`), and one import may list several aliases of a source: the source is inlined once at its first alias and the others are dropped. `scripts/build-types.test.mjs` (`node --test`, 7 cases) covers each form; it runs as `npm run test:scripts` and in `npm test`. The output for the existing modules was byte-identical before and after.
 
 Change the marker match so the `type` line is optional, and add a `scripts/build-types.test.mjs` (Node `--test`) case for each form. Settle this in the `placement` PR (phase 1) so every later non-class module reuses it.
 
@@ -412,7 +414,9 @@ export const Placement = $.freezeObject({
 export type Placement = Exclude<(typeof Placement)[keyof typeof Placement], typeof Placement.properties>;
 $.Placement = Placement;
 ```
-`types/index.d.ts` currently declares `enum Placement`. Switching to a union of literal numbers keeps `OpenSeadragon.Placement.CENTER` (value) and `OpenSeadragon.Placement` (type) working. It drops enum-only reverse lookups, which don't exist at runtime anyway. Add `test-dts` cases for both uses. Note that `Placement.properties` exists at runtime (`src/placement.js`) but is missing from `types/index.d.ts` today; the `as const` type would expose it, which is a public type change to call out.
+`types/index.d.ts` declared `enum Placement` until T1.4. Switching to a union of literal numbers keeps `OpenSeadragon.Placement.CENTER` (value) and `OpenSeadragon.Placement` (type) working. It drops enum-only reverse lookups, which don't exist at runtime anyway. Add `test-dts` cases for both uses. Note that `Placement.properties` exists at runtime (`src/placement.js`) but is missing from `types/index.d.ts` today; the `as const` type would expose it, which is a public type change to call out.
+
+**As done in T1.4:** the `properties` table is asserted to `Readonly<Record<number, PlacementProperties>>` (a new exported interface) instead of keeping nine literal object types in the declaration; the alias imports both names. `$.freezeObject` had no declaration, now `freezeObject<T>(obj: T): Readonly<T>`. The test-only `namespace Placement { const properties }` augmentation in `test/types/openseadragon.d.ts` had to go (it would merge with the const). Enum member *types* (`OpenSeadragon.Placement.CENTER` in a type position) no longer compile — changelog.
 
 ### 4.4 Classes with the EventSource mixin (Button, World, TiledImage, Viewer, Navigator)
 
@@ -460,7 +464,7 @@ Each row is one PR unless marked "group".
 | T1.1 | `displayrectangle` | `class DisplayRect extends Rect`. Rect is already TS/ES5, so this is the first TS→TS subclass. **Done 2026-12-03, branch `ts/displayrectangle`:** generated declaration identical to the hand-written one; found and fixed the `extends` prototype-shape problem (§4.2); a DisplayRect is now `instanceof Rect` (changelog). Clean-worktree `npm test`: 46 files, 526 tests; `openseadragon.min.js` 364,927 → 366,184 B (91.01 → 91.52 kB gzipped), mostly the inline `__extends` helper, which every `extends` module will repeat — re-measure `importHelpers` (§2.1) when the tile sources start. |
 | T1.2 | `spring` | Used by `Viewport` (`centerSpringX/Y`, `zoomSpring`). Pure math; add tests for `update()` with fixed timestamps if coverage is thin. **Done 2026-12-03, branch `ts/spring`:** typed constructor unchanged, legacy `(initialValue, config)` form kept at runtime via the implementation signature; `TSpringObj` now generated (`_logValue` internal); `prototype.constructor` is `Spring` instead of `Object`. Needed `extend(...objects)` in `types/index.d.ts` (was declared with no parameters) and the private `$.console` in the `src/openseadragon.d.ts` bridge — **the bridge is where private namespace members used by converted modules go.** Tests 2 → 8. `openseadragon.min.js` 366,212 B (91.51 kB gzipped). |
 | T1.3 | `priorityqueue` | Native classes → TS. No dedicated test file: **add `test/modules/priorityqueue.ts`** first (used by the converter's shortest-path search). **Done 2026-12-03:** tests first on branch `tests/priorityqueue` (14 tests, 100% lines / 87.9% branches of the JS), which found and fixed `containsKey` comparing the key against node *values* (changelog); conversion on `ts/priorityqueue`. `PriorityQueue.Node<K, V>` keeps its public type through a `declare namespace` merged with the class (the runtime `Node` class is checked against it); heap internals are `@internal`; the generic defaults stay `any` (eslint-disabled with a reason). Was a native class, is now an ES5 constructor (shape test added). Needed the `build-types.mjs` extension for generic alias pairs plus a nested alias namespace (§2.4). `openseadragon.min.js` 366.67 kB (91.59 kB gzipped). |
-| T1.4 | `placement` | First enum (§4.3) and the `build-types.mjs` extension (§2.4). |
+| T1.4 | `placement` | First enum (§4.3) and the `build-types.mjs` extension (§2.4). **Done 2026-12-03, branch `ts/placement`:** build-types extension + unit tests first (bf188ee6), then two Placement shape tests on the JS (keys in order, frozen; the existing test file already covered values and flags), rename, conversion. Public type changes in the changelog: `Placement.properties` and `PlacementProperties` declared, `freezeObject` declared, enum member types gone. `openseadragon.min.js` 366,661 B (91.58 kB gzipped). |
 | T1.5 | `strings` | First namespace-function module (§4.5). |
 | T1.6 | `fullscreen` | Browser-prefixed API detection. Type the vendor-prefixed members with a local interface, not `any`. Add direct tests (stub `document.fullscreenEnabled`). |
 
@@ -756,7 +760,7 @@ Dependencies are shown as "after". TS and Rust PRs can run in parallel where the
 | 4 | T1.1 displayrectangle **— done, `ts/displayrectangle`** | 1 |
 | 5 | T1.2 spring **— done, `ts/spring`** | 1 |
 | 6 | tests: priorityqueue → T1.3 priorityqueue **— done, `tests/priorityqueue` → `ts/priorityqueue`** | 1 |
-| 7 | T1.4 placement + `build-types.mjs` enum/value aliases (§2.4) | 1 |
+| 7 | T1.4 placement + `build-types.mjs` enum/value aliases (§2.4) **— done, `ts/placement`** | 1 |
 | 8 | T1.5 strings, T1.6 fullscreen (+tests) | 7 |
 | 9 | W0: Rust workspace, build script, loader, options, MIME, CI, size limits | 1 |
 | 10 | T2.1 eventsource | 3 |
