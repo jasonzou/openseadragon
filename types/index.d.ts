@@ -13,6 +13,7 @@ import { EventSource as TS$EventSource, EventHandler as TS$EventHandler, AsyncEv
 import { TileSource as TS$TileSource, TileSourceOptions as TS$TileSourceOptions, ConfigureOptions as TS$ConfigureOptions } from "../src/tilesource";
 import { IIPTileSource as TS$IIPTileSource, IIPTileSourceOptions as TS$IIPTileSourceOptions } from "../src/iiptilesource";
 import { IrisTileSource as TS$IrisTileSource, IrisTileSourceOptions as TS$IrisTileSourceOptions } from "../src/iristilesource";
+import { DziTileSource as TS$DziTileSource, IDziTileSourceOptions as TS$IDziTileSourceOptions } from "../src/dzitilesource";
 import { TmsTileSource as TS$TmsTileSource, TmsTileSourceOptions as TS$TmsTileSourceOptions } from "../src/tmstilesource";
 import { OsmTileSource as TS$OsmTileSource, OsmTileSourceOptions as TS$OsmTileSourceOptions } from "../src/osmtilesource";
 import { ZoomifyTileSource as TS$ZoomifyTileSource, ZoomifyTileSourceOptions as TS$ZoomifyTileSourceOptions } from "../src/zoomifytilesource";
@@ -804,36 +805,9 @@ declare namespace OpenSeadragon {
         }): void;
     }
 
-    interface IDziTileSourceOptions {
-        width?: number;
-        height?: number;
-        tileSize?: number;
-        tileOverlap?: number;
-        tilesUrl?: string;
-        fileFormat?: string;
-        displayRects?: DisplayRect[];
-        minLevel?: number;
-        maxLevel?: number;
-    }
-
-    class DziTileSource extends TileSource {
-        displayRects: DisplayRect[];
-        fileFormat: string;
-        queryParams: string;
-        tilesUrl: string;
-
-        constructor(
-            width: number | IDziTileSourceOptions,
-            height?: number,
-            tileSize?: number,
-            tileOverlap?: number,
-            tilesUrl?: string,
-            fileFormat?: string,
-            displayRects?: DisplayRect[],
-            minLevel?: number,
-            maxLevel?: number,
-        );
-    }
+    var DziTileSource: typeof TS$DziTileSource;
+    type DziTileSource = TS$DziTileSource;
+    type IDziTileSourceOptions = TS$IDziTileSourceOptions;
 
     var EventSource: typeof TS$EventSource;
     type EventSource<EventMap extends Record<string, any> = any> = TS$EventSource<EventMap>;

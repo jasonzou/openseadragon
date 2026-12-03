@@ -115,8 +115,8 @@ describe('DziTileSource', function() {
             Image: { xmlns: NS, Format: 'jpg', Overlap: '0', TileSize: '256', Size: { Width: '512', Height: '512' } }
         }, '/p/foo.dzi?token=abc');
         expect(options.tilesUrl, 'tiles URL').toBe('/p/foo_files/');
-        // A match array, not a string: tile URLs join it.
-        expect(Array.from(options.queryParams), 'the query, as a match').toStrictEqual(['?token=abc']);
+        // (A match array before the TypeScript conversion; tile URLs joined it to the same string.)
+        expect(options.queryParams, 'the query string').toBe('?token=abc');
         const source = new OpenSeadragon.DziTileSource(options);
         expect(source.getTileUrl(9, 1, 0), 'query appended').toBe('/p/foo_files/9/1_0.jpg?token=abc');
     });
@@ -156,7 +156,7 @@ describe('DziTileSource', function() {
         const a = new OpenSeadragon.DziTileSource(10, 10, 256, 0, '/a/', 'jpg', []);
         expect(a.equals(new OpenSeadragon.DziTileSource(20, 20, 256, 0, '/a/', 'png', [])), 'same').toBeTruthy();
         expect(a.equals(new OpenSeadragon.DziTileSource(10, 10, 256, 0, '/b/', 'jpg', [])), 'different').toBeFalsy();
-        expect(a.equals(null), 'none').toBeFalsy();
+        expect(a.equals(null), 'none').toBe(false);
     });
 
     test('keeps the ES5 shape subclasses and plugins rely on', function() {

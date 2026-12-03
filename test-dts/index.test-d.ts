@@ -182,6 +182,12 @@ expectType<OpenSeadragon.Point>(dziSource.getTileAtPoint(0, new OpenSeadragon.Po
 expectType<number>(dziSource.getClosestLevel());
 expectType<OpenSeadragon.Point>(dziSource.getNumTiles(0));
 expectType<OpenSeadragon.Point>(dziSource.getPixelRatio(0));
+expectType<string>(dziSource.getTileUrl(0, 0, 0));
+expectType<string>(dziSource.queryParams);
+expectType<OpenSeadragon.DisplayRect[]>(dziSource.displayRects);
+expectType<OpenSeadragon.DziTileSource>(new OpenSeadragon.DziTileSource({ width: 1000, height: 800, tileSize: 254, tilesUrl: "/x_files/", fileFormat: "jpg", queryParams: "?a=1" }));
+expectAssignable<OpenSeadragon.IDziTileSourceOptions>({ displayRects: [new OpenSeadragon.DisplayRect(0, 0, 10, 10, 0, 5)] });
+expectType<OpenSeadragon.ConfigureOptions>(dziSource.configure({ Image: {} }, "/x.dzi"));
 
 const iiifSource = new OpenSeadragon.IIIFTileSource({ width: 1000, height: 800, tileSize: 256 });
 const imgSource = new OpenSeadragon.ImageTileSource({ url: "image.jpg" });
