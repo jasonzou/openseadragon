@@ -5,6 +5,7 @@ import { Mat3 as TS$Mat3 } from "../src/matrix3";
 import { Point as TS$Point } from "../src/point";
 import { Rect as TS$Rect } from "../src/rectangle";
 import { DisplayRect as TS$DisplayRect } from "../src/displayrectangle";
+import { Spring as TS$Spring } from "../src/spring";
 
 declare namespace OpenSeadragon {
     class Browser {
@@ -128,7 +129,11 @@ declare namespace OpenSeadragon {
 
     function eventIsCanceled(event: OSDEvent<any>): boolean;
 
-    function extend(): any;
+    /**
+     * Copies the own enumerable properties of each source onto the target (the
+     * first object, or the second when the first is `true` for a deep copy).
+     */
+    function extend(...objects: any[]): any;
 
     function getCssPropertyWithVendorPrefix(property: string): string;
 
@@ -1323,30 +1328,8 @@ declare namespace OpenSeadragon {
         update(): boolean;
     }
 
-    interface TSpringObj {
-        value: number;
-        time: number;
-    }
-
-    class Spring {
-        animationTime: number;
-        current: TSpringObj;
-        springStiffness: number;
-        start: TSpringObj;
-        target: TSpringObj;
-        constructor(options: {
-            springStiffness: number;
-            animationTime: number;
-            initial?: number;
-            exponential?: boolean;
-        });
-        isAtTargetValue(): boolean;
-        resetTo(target: number): void;
-        setExponential(value: boolean): void;
-        shiftBy(delta: number): void;
-        springTo(target: number): void;
-        update(): boolean;
-    }
+    var Spring: typeof TS$Spring;
+    type Spring = TS$Spring;
 
     class Tile {
         ajaxHeaders: object;

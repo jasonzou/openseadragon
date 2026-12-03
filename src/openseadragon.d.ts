@@ -8,4 +8,19 @@
  */
 import OpenSeadragon from "../types/index";
 
+// Private members of the namespace that converted modules use. They are
+// declared here, not in types/index.d.ts, so they stay out of the published
+// declarations; the test type check sees them too (tsconfig.test.json).
+declare module "../types/index" {
+    /** window.console, or no-op functions where it is missing; tests replace it. */
+    var console: {
+        log(...args: unknown[]): void;
+        debug(...args: unknown[]): void;
+        info(...args: unknown[]): void;
+        warn(...args: unknown[]): void;
+        error(...args: unknown[]): void;
+        assert(condition: unknown, message: string): void;
+    };
+}
+
 export default OpenSeadragon;

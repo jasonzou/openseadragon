@@ -32,7 +32,18 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-(function( $ ){
+import $ from "./openseadragon.js";
+
+/**
+ * A spring's value at a point in time.
+ */
+export interface TSpringObj {
+    value: number;
+    /** In milliseconds, as returned by {@link OpenSeadragon.now}. */
+    time: number;
+    /** @internal Math.log(value), kept for exponential springs. */
+    _logValue?: number;
+}
 
 /**
  * @class Spring
@@ -47,101 +58,111 @@
  * an exponential scale (such as zoom) and should be animated accordingly. Note that
  * exponential springs must have non-zero values.
  */
-$.Spring = function( options ) {
-    const args = arguments;
-
-    if( typeof ( options ) !== 'object' ){
-        //allows backward compatible use of ( initialValue, config ) as
-        //constructor parameters
-        options = {
-            initial: args.length && typeof ( args[ 0 ] ) === "number" ?
-                args[ 0 ] :
-                undefined,
-            /**
-             * Spring stiffness.
-             * @member {Number} springStiffness
-             * @memberof OpenSeadragon.Spring#
-             */
-            springStiffness: args.length > 1 ?
-                args[ 1 ].springStiffness :
-                5.0,
-            /**
-             * Animation duration per spring.
-             * @member {Number} animationTime
-             * @memberof OpenSeadragon.Spring#
-             */
-            animationTime: args.length > 1 ?
-                args[ 1 ].animationTime :
-                1.5
-        };
-    }
-
-    $.console.assert(typeof options.springStiffness === "number" && options.springStiffness !== 0,
-        "[OpenSeadragon.Spring] options.springStiffness must be a non-zero number");
-
-    $.console.assert(typeof options.animationTime === "number" && options.animationTime >= 0,
-        "[OpenSeadragon.Spring] options.animationTime must be a number greater than or equal to 0");
-
-    if (options.exponential) {
-        this._exponential = true;
-        delete options.exponential;
-    }
-
-    $.extend( true, this, options);
-
+export class Spring {
+    /**
+     * Spring stiffness.
+     * @member {Number} springStiffness
+     * @memberof OpenSeadragon.Spring#
+     */
+    declare springStiffness: number;
+    /**
+     * Animation duration per spring.
+     * @member {Number} animationTime
+     * @memberof OpenSeadragon.Spring#
+     */
+    declare animationTime: number;
     /**
      * @member {Object} current
      * @memberof OpenSeadragon.Spring#
      * @property {Number} value
      * @property {Number} time
      */
-    this.current = {
-        value: typeof ( this.initial ) === "number" ?
-            this.initial :
-            (this._exponential ? 0 : 1),
-        time:  $.now() // always work in milliseconds
-    };
-
-    $.console.assert(!this._exponential || this.current.value !== 0,
-        "[OpenSeadragon.Spring] value must be non-zero for exponential springs");
-
+    current: TSpringObj;
     /**
      * @member {Object} start
      * @memberof OpenSeadragon.Spring#
      * @property {Number} value
      * @property {Number} time
      */
-    this.start = {
-        value: this.current.value,
-        time:  this.current.time
-    };
-
+    start: TSpringObj;
     /**
      * @member {Object} target
      * @memberof OpenSeadragon.Spring#
      * @property {Number} value
      * @property {Number} time
      */
-    this.target = {
-        value: this.current.value,
-        time:  this.current.time
-    };
+    target: TSpringObj;
+    /** @internal Copied from the options, like any other option. */
+    declare initial?: number;
+    /** @internal */
+    declare _exponential?: boolean;
 
-    if (this._exponential) {
-        this.start._logValue = Math.log(this.start.value);
-        this.target._logValue = Math.log(this.target.value);
-        this.current._logValue = Math.log(this.current.value);
+    constructor(options: {
+        springStiffness: number;
+        animationTime: number;
+        initial?: number;
+        exponential?: boolean;
+    });
+    // The implementation also accepts the old ( initialValue, config ) form.
+    constructor(
+        options: { springStiffness: number; animationTime: number; initial?: number; exponential?: boolean } | number | undefined,
+        legacyConfig?: { springStiffness: number; animationTime: number }
+    ) {
+        if (typeof options !== "object") {
+            //allows backward compatible use of ( initialValue, config ) as
+            //constructor parameters
+            options = {
+                initial: typeof options === "number" ? options : undefined,
+                springStiffness: legacyConfig !== undefined ? legacyConfig.springStiffness : 5.0,
+                animationTime: legacyConfig !== undefined ? legacyConfig.animationTime : 1.5
+            };
+        }
+
+        $.console.assert(typeof options.springStiffness === "number" && options.springStiffness !== 0,
+            "[OpenSeadragon.Spring] options.springStiffness must be a non-zero number");
+
+        $.console.assert(typeof options.animationTime === "number" && options.animationTime >= 0,
+            "[OpenSeadragon.Spring] options.animationTime must be a number greater than or equal to 0");
+
+        if (options.exponential) {
+            this._exponential = true;
+            delete options.exponential;
+        }
+
+        $.extend(true, this, options);
+
+        this.current = {
+            value: typeof this.initial === "number" ?
+                this.initial :
+                (this._exponential ? 0 : 1),
+            time: $.now() // always work in milliseconds
+        };
+
+        $.console.assert(!this._exponential || this.current.value !== 0,
+            "[OpenSeadragon.Spring] value must be non-zero for exponential springs");
+
+        this.start = {
+            value: this.current.value,
+            time: this.current.time
+        };
+
+        this.target = {
+            value: this.current.value,
+            time: this.current.time
+        };
+
+        if (this._exponential) {
+            this.start._logValue = Math.log(this.start.value);
+            this.target._logValue = Math.log(this.target.value);
+            this.current._logValue = Math.log(this.current.value);
+        }
     }
-};
-
-/** @lends OpenSeadragon.Spring.prototype */
-$.Spring.prototype = {
 
     /**
      * @function
      * @param {Number} target
      */
-    resetTo: function( target ) {
+    resetTo(target: number): void {
         $.console.assert(!this._exponential || target !== 0,
             "[OpenSeadragon.Spring.resetTo] target must be non-zero for exponential springs");
 
@@ -153,33 +174,33 @@ $.Spring.prototype = {
             this.target._logValue = Math.log(this.target.value);
             this.current._logValue = Math.log(this.current.value);
         }
-    },
+    }
 
     /**
      * @function
      * @param {Number} target
      */
-    springTo: function( target ) {
+    springTo(target: number): void {
         $.console.assert(!this._exponential || target !== 0,
             "[OpenSeadragon.Spring.springTo] target must be non-zero for exponential springs");
 
-        this.start.value  = this.current.value;
-        this.start.time   = this.current.time;
+        this.start.value = this.current.value;
+        this.start.time = this.current.time;
         this.target.value = target;
-        this.target.time  = this.start.time + 1000 * this.animationTime;
+        this.target.time = this.start.time + 1000 * this.animationTime;
 
         if (this._exponential) {
             this.start._logValue = Math.log(this.start.value);
             this.target._logValue = Math.log(this.target.value);
         }
-    },
+    }
 
     /**
      * @function
      * @param {Number} delta
      */
-    shiftBy: function( delta ) {
-        this.start.value  += delta;
+    shiftBy(delta: number): void {
+        this.start.value += delta;
         this.target.value += delta;
 
         if (this._exponential) {
@@ -189,9 +210,9 @@ $.Spring.prototype = {
             this.start._logValue = Math.log(this.start.value);
             this.target._logValue = Math.log(this.target.value);
         }
-    },
+    }
 
-    setExponential: function(value) {
+    setExponential(value: boolean): void {
         this._exponential = value;
 
         if (this._exponential) {
@@ -202,29 +223,29 @@ $.Spring.prototype = {
             this.target._logValue = Math.log(this.target.value);
             this.current._logValue = Math.log(this.current.value);
         }
-    },
+    }
 
     /**
      * @function
      * @returns true if the spring is still updating its value, false if it is
      * already at the target value.
      */
-    update: function() {
-        this.current.time  = $.now();
+    update(): boolean {
+        this.current.time = $.now();
 
-        let startValue, targetValue;
+        let startValue: number, targetValue: number;
         if (this._exponential) {
-            startValue = this.start._logValue;
-            targetValue = this.target._logValue;
+            startValue = this.start._logValue as number;
+            targetValue = this.target._logValue as number;
         } else {
             startValue = this.start.value;
             targetValue = this.target.value;
         }
 
-        if(this.current.time >= this.target.time){
+        if (this.current.time >= this.target.time) {
             this.current.value = this.target.value;
         } else {
-            let currentValue = startValue +
+            const currentValue = startValue +
                     ( targetValue - startValue ) *
                     transform(
                         this.springStiffness,
@@ -240,24 +261,24 @@ $.Spring.prototype = {
         }
 
         return this.current.value !== this.target.value;
-    },
+    }
 
     /**
      * Returns whether the spring is at the target value
      * @function
      * @returns {Boolean} True if at target value, false otherwise
      */
-    isAtTargetValue: function() {
+    isAtTargetValue(): boolean {
         return this.current.value === this.target.value;
     }
-};
+}
 
 /**
  * @private
  */
-function transform( stiffness, x ) {
+function transform(stiffness: number, x: number): number {
     return ( 1.0 - Math.exp( stiffness * -x ) ) /
         ( 1.0 - Math.exp( -stiffness ) );
 }
 
-}( OpenSeadragon ));
+$.Spring = Spring;

@@ -41,7 +41,7 @@ import "./buttongroup.js";
 import "./rectangle";
 import "./referencestrip.js";
 import "./displayrectangle";
-import "./spring.js";
+import "./spring";
 import "./imageloader.js";
 import "./tile.js";
 import "./overlay.js";

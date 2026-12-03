@@ -9,14 +9,7 @@ import "../../types/index";
 declare module "../../types/index" {
     // ---- namespace members ----
     // `var` rather than `function`: several of these are replaced by tests.
-    var console: {
-        log(...args: unknown[]): void;
-        debug(...args: unknown[]): void;
-        info(...args: unknown[]): void;
-        warn(...args: unknown[]): void;
-        error(...args: unknown[]): void;
-        assert(condition: unknown, message: string): void;
-    };
+    // `console` is declared in src/openseadragon.d.ts.
     var Promise: PromiseConstructor;
     var type: (obj: unknown) => string;
     var getUrlProtocol: (url: string) => string;
@@ -27,7 +20,6 @@ declare module "../../types/index" {
     var requestAnimationFrame: (callback: FrameRequestCallback) => number;
     var cancelAnimationFrame: (requestId: number) => void;
     var _viewers: Map<Element, Viewer>;
-    function extend(...objects: any[]): any;
 
     // Defined by test/helpers/test.ts.
     var getBuiltInDrawersForTest: () => string[];

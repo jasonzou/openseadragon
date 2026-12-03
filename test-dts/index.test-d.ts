@@ -247,6 +247,12 @@ expectType<number>(spring.current.value);
 spring.springTo(1);
 spring.update();
 expectType<boolean>(spring.isAtTargetValue());
+expectType<OpenSeadragon.TSpringObj>(spring.target);
+spring.resetTo(2);
+spring.shiftBy(1);
+spring.setExponential(true);
+// the legacy ( initialValue, config ) constructor is not part of the typed API
+expectError(new OpenSeadragon.Spring(1, { springStiffness: 5, animationTime: 1.5 }));
 
 // Mat3
 const mat = OpenSeadragon.Mat3.makeIdentity();
@@ -282,6 +288,8 @@ expectType<any>(cacheRecord.getImage());
 expectType<any>(cacheRecord.getRenderedContext());
 
 // Utilities
+expectType<any>(OpenSeadragon.extend({}, { a: 1 }));
+expectType<any>(OpenSeadragon.extend(true, {}, { a: { b: 1 } }, { c: 2 }));
 expectType<Element>(OpenSeadragon.getElement("id"));
 expectType<OpenSeadragon.Point>(OpenSeadragon.getElementOffset(document.createElement("div")));
 expectType<OpenSeadragon.Point>(OpenSeadragon.getWindowSize());
