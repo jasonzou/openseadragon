@@ -497,7 +497,7 @@ Each row is one PR unless marked "group".
 ### Phase 4: loading pipeline
 | PR | Module | Notes |
 | --- | --- | --- |
-| T4.1 | `tile` | No dedicated test file: add focused tests (cache keys, `getUrl`, `getScaleForEdgeSmoothing`, etc.) first. |
+| T4.1 | `tile` | No dedicated test file: add focused tests (cache keys, `getUrl`, `getScaleForEdgeSmoothing`, etc.) first. **Tests first 2026-12-03, branch `tests/tile` (row 17):** `test/modules/tile.ts`, 42 tests — the constructor contract and state defaults, the `cacheKey`/`originalCacheKey` machinery (getter/setter warnings, main-key switches, the `removeCache` refusals and reverts), `addCache`/`setCache`/`getCache` against stand-in `tiledImage` and `CacheRecord` mocks, the deprecated accessors and the pure geometry helpers. `tile.js` 49.5% → 81.4% lines (66.9% branches) from this module alone. **One pre-existing bug, pinned, not fixed:** constructing a Tile with a `context2D` argument throws, because the constructor assigns through the deprecated setter before `this._caches` exists; core always passes `undefined`, so it is unreachable from the viewer. The conversion has to decide that order on purpose. |
 | T4.2 | `imageloader` | Three classes (§4.6). Iteration sites need §2.1. Type `ImageJob.finish(data, request, dataType)`. W1 adds new `dataType` values. |
 | T4.3 | `datatypeconverter` | Native classes + `WeightedGraph`. Move the worker to TS (§4.7). Type the converter API: `learn(from: string, to: string, cb, costPower?, costMultiplier?)`, `learnDestroy`. **This is the entry point for W1.** |
 | T4.4 | `tilecache` | Largest iteration/async exposure (13 iteration sites, 29 async). Run both `TileCache` test modules and `test/demo/tilecache-failure-stress-demo.html` / `tilecache-pipeline-audit.html` manually. |
@@ -788,7 +788,7 @@ Dependencies are shown as "after". TS and Rust PRs can run in parallel where the
 | 9 | W0: Rust workspace, build script, loader, options, MIME, CI, size limits **— done, `wasm/w0-infrastructure` (no CI: workflows removed)** | 1 |
 | 10 | T2.1 eventsource **— done, `ts/eventsource`** | 3 |
 | 11–16 | T3.1 → T3.6 tile sources **— T3.1 done, `ts/tilesource`; T3.2 done, `ts/tile-sources-simple`; T3.3 done, `ts/iip-iris`; T3.4 done, `ts/dzitilesource`; T3.5 done, `ts/iiiftilesource`; T3.6 done, `ts/imagetilesource` — all done** | 10 |
-| 17 | tests: tile → T4.1 tile | 11 |
+| 17 | tests: tile → T4.1 tile **— tests done, `tests/tile` (on `ts/imagetilesource`)** | 11 |
 | 18 | T4.2 imageloader | 17 |
 | 19 | T4.3 datatypeconverter + TS worker (§4.7) | 18 |
 | 20 | T4.4 tilecache | 19 |
