@@ -29,10 +29,17 @@ declare module "../types/index" {
     var isArray: (obj: unknown) => obj is unknown[];
     /** True for an object created by {} or new Object (jQuery-style). */
     var isPlainObject: (obj: unknown) => boolean;
+    /** Whether Promise-based (async) code paths are available; false in environments without Promise. */
+    var supportsAsync: boolean;
     /** window.Promise (replaceable, e.g. by tests). */
     var Promise: PromiseConstructor;
     /** Loads the WebAssembly core module for a viewer's options (src/wasm/loader.ts). */
     var prepareWasm: (mode: WasmMode, wasmUrl?: string | null) => void;
+    /** Private members of still-JavaScript classes that converted modules read. */
+    interface TiledImage {
+        /** The CORS policy tiles are loaded with (a getter, documented as private). */
+        crossOriginPolicy: string | boolean;
+    }
 }
 
 export default OpenSeadragon;

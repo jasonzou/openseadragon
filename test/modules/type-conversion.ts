@@ -822,4 +822,22 @@ describe('TypeConversion', function() {
         done();
         await finished;
     });
+
+    test('keeps the ES5 runtime shape legacy code and plugins rely on', function() {
+        const DataTypeConverter = OpenSeadragon.DataTypeConverter;
+        expect(typeof DataTypeConverter, 'a constructor function').toBe('function');
+        expect(Object.keys(DataTypeConverter.prototype).sort(), 'public methods are own enumerable prototype members')
+            .toStrictEqual(['convert', 'copy', 'destroy', 'existsType', 'getConversionPath',
+                'getConversionPathFinalType', 'getKnownTypes', 'guessType', 'learn', 'learnDestroy']);
+        expect(DataTypeConverter.prototype.constructor, 'prototype.constructor').toBe(DataTypeConverter);
+        expect(Converter instanceof DataTypeConverter, 'the global converter is an instance').toBe(true);
+
+        const fresh = new DataTypeConverter();
+        expect(fresh.getKnownTypes().sort(), 'a new converter knows the built-in types')
+            .toStrictEqual(['context2d', 'image', 'imageBitmap', 'rasterBlob']);
+        expect(fresh.existsType('__private__imageUrl'), 'the private URL edge belongs to the global converter only').toBe(false);
+        const path = fresh.getConversionPath('image', 'rasterBlob');
+        expect(path && path.map(step => step.target.value), 'cheapest image -> rasterBlob path').toStrictEqual(['context2d', 'rasterBlob']);
+        expect(fresh.getConversionPathFinalType(path), 'final type of the path').toBe('rasterBlob');
+    });
 });

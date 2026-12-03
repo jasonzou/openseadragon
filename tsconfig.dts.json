@@ -4,6 +4,7 @@
     "noEmit": true
   },
   "include": [
-    "types/**/*.d.ts"
+    "types/**/*.d.ts",
+    "src/internal/virtual-modules.d.ts"
   ]
 }

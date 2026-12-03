@@ -22,6 +22,7 @@ import { OsmTileSource as TS$OsmTileSource, OsmTileSourceOptions as TS$OsmTileSo
 import { ZoomifyTileSource as TS$ZoomifyTileSource, ZoomifyTileSourceOptions as TS$ZoomifyTileSourceOptions } from "../src/zoomifytilesource";
 import { LegacyTileSource as TS$LegacyTileSource, LegacyTileSourceLevel as TS$LegacyTileSourceLevel } from "../src/legacytilesource";
 import { ImageJob as TS$ImageJob, TImageJobOptions as TS$TImageJobOptions, ImageJobOptions as TS$ImageJobOptions, BatchImageJob as TS$BatchImageJob, BatchImageJobOptions as TS$BatchImageJobOptions, ImageLoader as TS$ImageLoader, ImageLoaderOptions as TS$ImageLoaderOptions } from "../src/imageloader";
+import { TypeConverter as TS$TypeConverter, TypeDestructor as TS$TypeDestructor, ConversionStep as TS$ConversionStep, DataTypeConverter as TS$DataTypeConverter, converter as TS$converter } from "../src/datatypeconverter";
 import { wasmStatus as TS$wasmStatus, WasmStatus as TS$WasmStatus, WasmModuleStatus as TS$WasmModuleStatus, WasmMode as TS$WasmMode } from "../src/wasm/loader";
 import { fullScreenApi as TS$fullScreenApi, FullScreenApi as TS$FullScreenApi, supportsFullScreen as TS$supportsFullScreen, isFullScreen as TS$isFullScreen, getFullScreenElement as TS$getFullScreenElement, requestFullScreen as TS$requestFullScreen, exitFullScreen as TS$exitFullScreen, cancelFullScreen as TS$cancelFullScreen, fullScreenEventName as TS$fullScreenEventName, fullScreenErrorEventName as TS$fullScreenErrorEventName } from "../src/fullscreen";
 
@@ -314,13 +315,8 @@ declare namespace OpenSeadragon {
     type DrawerConstructor = new (
         options: DrawerConstructorParameters,
     ) => DrawerBase;
-    type TypeConverter<TIn = any, TOut = any> = (
-        tile: Tile,
-        data: TIn,
-    ) => TOut | Promise<TOut>;
-    type TypeDestructor<TIn = any, TOut = any> = (
-        data: TIn,
-    ) => TOut | Promise<TOut>;
+    type TypeConverter<TIn = any, TOut = any> = TS$TypeConverter<TIn, TOut>;
+    type TypeDestructor<TIn = any, TOut = any> = TS$TypeDestructor<TIn, TOut>;
 
     interface Options {
         id?: string;
@@ -687,49 +683,10 @@ declare namespace OpenSeadragon {
         setControlsEnabled(enabled: boolean): ControlDock;
     }
 
-    interface ConversionStep {
-        target: PriorityQueue.Node<string>;
-        origin: PriorityQueue.Node<string>;
-        weight: number;
-        transform: TypeConverter;
-    }
-
-    class DataTypeConverter {
-        constructor();
-
-        guessType(x: any): string;
-        learn(
-            from: string,
-            to: string,
-            callback: TypeConverter,
-            costPower?: number,
-            costMultiplier?: number,
-        ): void;
-        learnDestroy(type: string, callback: TypeDestructor): void;
-        convert<TOut = any>(
-            tile: Tile,
-            data: any,
-            from: string,
-            ...to: string[]
-        ): Promise<TOut | undefined>;
-        copy<TOut = any>(
-            tile: Tile,
-            data: any,
-            type: string,
-        ): Promise<TOut | undefined>;
-        destroy<TOut = any>(data: any, type: string): Promise<TOut> | undefined;
-        getConversionPath(
-            from: string,
-            to: string | string[],
-        ): ConversionStep[] | undefined;
-        getConversionPathFinalType(
-            path: ConversionStep[] | undefined,
-        ): string | undefined;
-        getKnownTypes(): string[];
-        existsType(type: string): boolean;
-    }
-
-    const converter: DataTypeConverter;
+    type ConversionStep = TS$ConversionStep;
+    var DataTypeConverter: typeof TS$DataTypeConverter;
+    type DataTypeConverter = TS$DataTypeConverter;
+    var converter: typeof TS$converter;
 
     var DisplayRect: typeof TS$DisplayRect;
     type DisplayRect = TS$DisplayRect;

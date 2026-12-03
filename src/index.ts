@@ -36,7 +36,7 @@ import "./legacytilesource";
 import "./imagetilesource";
 import "./tilesourcecollection";
 import "./priorityqueue";
-import "./datatypeconverter.js";
+import "./datatypeconverter";
 import "./button.js";
 import "./buttongroup.js";
 import "./rectangle";

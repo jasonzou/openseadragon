@@ -494,3 +494,31 @@ expectType<void>(batchJob.start());
 expectType<void>(batchJob.abort());
 expectType<void>(batchJob.fail("failed", null));
 expectError(new OpenSeadragon.BatchImageJob({ jobs: [imageJob] }));
+
+// DataTypeConverter
+expectType<OpenSeadragon.DataTypeConverter>(OpenSeadragon.converter);
+expectType<OpenSeadragon.DataTypeConverter>(new OpenSeadragon.DataTypeConverter());
+expectType<void>(OpenSeadragon.converter.learn("myType", "image", (tile, data: string) => {
+    expectType<OpenSeadragon.Tile>(tile);
+    return new Image();
+}, 1, 2));
+expectType<void>(OpenSeadragon.converter.learn("myType", "context2d", async () => document.createElement("canvas").getContext("2d")));
+expectError(OpenSeadragon.converter.learn("myType", "image", "not a function"));
+expectType<void>(OpenSeadragon.converter.learnDestroy("myType", (data: unknown) => undefined));
+const conversionTile = {} as OpenSeadragon.Tile;
+expectType<Promise<HTMLImageElement | undefined>>(OpenSeadragon.converter.convert<HTMLImageElement>(conversionTile, "x", "myType", "image", "context2d"));
+expectType<Promise<any>>(OpenSeadragon.converter.copy(conversionTile, "x", "myType"));
+expectType<Promise<any> | undefined>(OpenSeadragon.converter.destroy("x", "myType"));
+const conversionPath = OpenSeadragon.converter.getConversionPath("image", ["context2d", "rasterBlob"]);
+expectType<OpenSeadragon.ConversionStep[] | undefined>(conversionPath);
+if (conversionPath) {
+    expectType<string>(conversionPath[0].target.value);
+    expectType<number>(conversionPath[0].weight);
+    expectType<OpenSeadragon.TypeConverter>(conversionPath[0].transform);
+}
+expectType<string | undefined>(OpenSeadragon.converter.getConversionPathFinalType(conversionPath));
+expectType<string[]>(OpenSeadragon.converter.getKnownTypes());
+expectType<boolean>(OpenSeadragon.converter.existsType("image"));
+expectType<string>(OpenSeadragon.converter.guessType(new Image()));
+const typedConverter: OpenSeadragon.TypeConverter<string, number> = (tile, data) => data.length;
+expectAssignable<OpenSeadragon.TypeDestructor<number>>((data: number) => data);
