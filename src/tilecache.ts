@@ -1554,7 +1554,8 @@ export class TileCache {
         cache.cacheKey = targetKey;
 
         // Update cache: add the new cache, we must add since we removed above with unloadCacheForTile()
-        for (const t of tile.getCache(tile.originalCacheKey)._tiles) {  // grab all cache-equal tiles
+        // The original cache exists while the tile is cached.
+        for (const t of tile.getCache(tile.originalCacheKey)!._tiles) {  // grab all cache-equal tiles
             t.setCache(targetKey, cache, options.setAsMainCache, false);
         }
         return true;
@@ -1610,7 +1611,8 @@ export class TileCache {
         if (resultCache) {
             // Only one cache got working item, other caches were idle: update cache: add the new cache
             // we must add since we removed above with unloadCacheForTile()
-            for (const t of tile.getCache(tile.originalCacheKey)._tiles) {  // grab all cache-equal tiles
+            // The original cache exists while the tile is cached.
+            for (const t of tile.getCache(tile.originalCacheKey)!._tiles) {  // grab all cache-equal tiles
                 t.setCache(consumerKey, resultCache, options.setAsMainCache, false);
             }
         }

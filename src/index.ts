@@ -44,7 +44,7 @@ import "./referencestrip.js";
 import "./displayrectangle";
 import "./spring";
 import "./imageloader";
-import "./tile.js";
+import "./tile";
 import "./overlay";
 import "./drawerbase";
 import "./htmldrawer";

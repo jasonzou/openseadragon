@@ -8,9 +8,10 @@
  */
 import OpenSeadragon from "../types/index";
 
-// Private members of the namespace that converted modules use. They are
-// declared here, not in types/index.d.ts, so they stay out of the published
-// declarations; the test type check sees them too (tsconfig.test.json).
+// Private members of the namespace, and of the classes it still declares by
+// hand, that converted modules use. They are declared here, not in
+// types/index.d.ts, so they stay out of the published declarations; the test
+// type check sees them too (tsconfig.test.json).
 declare module "../types/index" {
     /** window.console, or no-op functions where it is missing; tests replace it. */
     var console: {
@@ -37,7 +38,9 @@ declare module "../types/index" {
     var Promise: PromiseConstructor;
     /** Loads the WebAssembly core module for a viewer's options (src/wasm/loader.ts). */
     var prepareWasm: (mode: WasmMode, wasmUrl?: string | null) => void;
-    /** Private members of still-JavaScript classes that converted modules read. */
+
+    // Internals of classes still written in JavaScript that converted modules
+    // read. Each entry goes away when its class is converted.
     interface TiledImage {
         /** The CORS policy tiles are loaded with (a getter, documented as private). */
         crossOriginPolicy: string | boolean;
@@ -72,16 +75,10 @@ declare module "../types/index" {
         _getRotationPoint(current?: boolean): Point;
         /** Records an issue that disables a drawer for this image. */
         setIssue(issueType: string, description?: string, error?: unknown): void;
-    }
-    interface Tile {
-        /** False once the tile is known to be missing; it is not loaded again. */
-        exists: boolean;
-        /** The tile's cache records, by cache key. */
-        _caches: Record<string, CacheRecord>;
-        _unload(): void;
-        setCache(key: string, cache: CacheRecord, setAsMain?: boolean, _safely?: boolean): CacheRecord | null;
-        removeCache(key: string, freeIfUnused?: boolean): CacheRecord | undefined;
-        reflectCacheRenamed(oldKey: string, newKey: string): void;
+        /** The tile cache of the owning viewer (src/tile.ts). */
+        _tileCache: TileCache;
+        /** Cached cutoff level, see TiledImage#getFullyLoaded (src/tile.ts). */
+        savedCutOffLevel: number;
     }
     interface Viewport {
         /** Whether the viewport is flipped horizontally (set from the options). */

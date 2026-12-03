@@ -367,15 +367,42 @@ const webglDrawerOptions: OpenSeadragon.WebGLDrawerOptions = { usePrivateCache: 
 expectType<OpenSeadragon.WebGLDrawerOptions>(webglDrawerOptions);
 
 // Tile
-const tile = new OpenSeadragon.Tile(0, 0, 0, new OpenSeadragon.Rect(0, 0, 256, 256), true, "tile.jpg", null as any, false, {}, new OpenSeadragon.Rect(0, 0, 256, 256), null as any, "key");
+// postData accepts null (the viewer passes getTilePostData()'s default).
+const tile = new OpenSeadragon.Tile(0, 0, 0, new OpenSeadragon.Rect(0, 0, 256, 256), true, "tile.jpg", null as any, false, {}, new OpenSeadragon.Rect(0, 0, 256, 256), null, "key");
+// A tile's ajaxHeaders are null unless tiles load with AJAX; hasTransparency accepts that.
+expectType<boolean>(baseSource.hasTransparency(null, "tile.png", tile.ajaxHeaders, tile.postData));
 expectType<number>(tile.level);
 expectType<number>(tile.x);
 expectType<number>(tile.y);
 expectType<boolean>(tile.loaded);
 expectType<string>(tile.getUrl());
 expectType<OpenSeadragon.Point>(tile.getTranslationForEdgeSmoothing(1, new OpenSeadragon.Point(256, 256), new OpenSeadragon.Point(256, 256)));
+expectType<OpenSeadragon.Point>(tile.getTranslationForEdgeSmoothing(undefined, new OpenSeadragon.Point(256, 256), new OpenSeadragon.Point(256, 256)));
 expectType<string>(tile.toString());
 expectType<void>(tile.unload());
+expectType<string>(tile.cacheKey);
+tile.cacheKey = "other";
+expectType<string>(tile.originalCacheKey);
+expectType<OpenSeadragon.Rect>(tile.sourceBounds);
+expectType<boolean>(tile.loadWithAjax);
+// null when the tile is not loaded with AJAX / has no POST data
+expectType<object | null>(tile.ajaxHeaders);
+expectType<string | null>(tile.postData);
+// undefined when the key has no cache; null without one
+expectType<OpenSeadragon.CacheRecord | undefined>(tile.getCache());
+expectType<OpenSeadragon.CacheRecord | undefined>(tile.getCache("other"));
+expectType<number>(tile.getCacheSize());
+expectType<boolean>(tile.equals(tile));
+expectType<number>(tile.getScaleForEdgeSmoothing());
+// the deprecated accessors, as the code behaves
+expectType<object | undefined>(tile.image);
+expectType<object | undefined>(tile.getImage());
+expectType<CanvasRenderingContext2D | undefined>(tile.context2D);
+expectType<CanvasRenderingContext2D | undefined>(tile.getCanvasContext());
+expectType<OpenSeadragon.CacheRecord | undefined>(tile.cacheImageRecord);
+expectType<HTMLElement | null>(tile.element);
+expectType<Element | null>(tile.imgElement);
+expectType<CSSStyleDeclaration | null>(tile.style);
 
 // Spring
 const spring = new OpenSeadragon.Spring({ springStiffness: 5, animationTime: 1.5 });

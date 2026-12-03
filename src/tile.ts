@@ -32,7 +32,17 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-(function( $ ){
+import $ from "./openseadragon.js";
+import { keepAccessorsEnumerable } from "./internal/inherit";
+
+/**
+ * The tile cache of the tile's owner. removeCache() and unload() read
+ * `tiledImage._tileCache` without checking for an owner first, as the
+ * JavaScript version did: a tile without one throws here.
+ */
+function tileCacheOf(tile: Tile): $.TileCache {
+    return (tile.tiledImage as $.TiledImage)._tileCache;
+}
 
 /**
  * @class Tile
@@ -56,58 +66,59 @@
  *      see TileSource::getTilePostData) or null
  * @param {String} cacheKey key to act as a tile cache, must be unique for tiles with unique image data
  */
-$.Tile = function(level, x, y, bounds, exists, url, context2D, loadWithAjax, ajaxHeaders, sourceBounds, postData, cacheKey) {
+export class Tile {
     /**
      * The zoom level this tile belongs to.
      * @member {Number} level
      * @memberof OpenSeadragon.Tile#
      */
-    this.level   = level;
+    declare level: number;
     /**
      * The vector component 'x'.
      * @member {Number} x
      * @memberof OpenSeadragon.Tile#
      */
-    this.x       = x;
+    declare x: number;
     /**
      * The vector component 'y'.
      * @member {Number} y
      * @memberof OpenSeadragon.Tile#
      */
-    this.y       = y;
+    declare y: number;
     /**
      * Where this tile fits, in normalized coordinates
      * @member {OpenSeadragon.Rect} bounds
      * @memberof OpenSeadragon.Tile#
      */
-    this.bounds  = bounds;
+    declare bounds: $.Rect;
     /**
      * Where this tile fits, in normalized coordinates, after positioning
      * @member {OpenSeadragon.Rect} positionedBounds
      * @memberof OpenSeadragon.Tile#
      */
-    this.positionedBounds  = new OpenSeadragon.Rect(bounds.x, bounds.y, bounds.width, bounds.height);
+    declare positionedBounds: $.Rect;
     /**
      * The portion of the tile to use as the source of the drawing operation, in pixels. Note that
      * this property is ignored with HTML drawer where the whole tile is always drawn.
      * @member {OpenSeadragon.Rect} sourceBounds
      * @memberof OpenSeadragon.Tile#
      */
-    this.sourceBounds = sourceBounds;
+    declare sourceBounds: $.Rect;
     /**
      * Is this tile a part of a sparse image? Also has this tile failed to load?
      * @member {Boolean} exists
      * @memberof OpenSeadragon.Tile#
      */
-    this.exists  = exists;
+    declare exists: boolean;
     /**
      * Private property to hold string url or url retriever function.
      * Consumers should access via Tile.getUrl()
      * @member {String|Function} url
      * @memberof OpenSeadragon.Tile#
      * @private
+     * @internal
      */
-    this._url     = url;
+    declare _url: string | (() => string);
     /**
      * Post parameters for this tile. For example, it can be an URL-encoded string
      * in k1=v1&k2=v2... format, or a JSON, or a FormData instance... or null if no POST request used
@@ -115,159 +126,219 @@ $.Tile = function(level, x, y, bounds, exists, url, context2D, loadWithAjax, aja
      *      see TileSource::getTilePostData) or null
      * @memberof OpenSeadragon.Tile#
      */
-    this.postData  = postData;
-    /**
-     * The context2D of this tile if it is provided directly by the tile source.
-     * @member {CanvasRenderingContext2D} context2D
-     * @memberOf OpenSeadragon.Tile#
-     */
-    if (context2D) {
-        this.context2D = context2D;
-    }
+    declare postData: string | null;
     /**
      * Whether to load this tile's image with an AJAX request.
      * @member {Boolean} loadWithAjax
      * @memberof OpenSeadragon.Tile#
      */
-    this.loadWithAjax = loadWithAjax;
+    declare loadWithAjax: boolean;
     /**
      * The headers to be used in requesting this tile's image.
      * Only used if loadWithAjax is set to true.
      * @member {Object} ajaxHeaders
      * @memberof OpenSeadragon.Tile#
      */
-    this.ajaxHeaders = ajaxHeaders;
-
-    if (cacheKey === undefined) {
-        $.console.warn("Tile constructor needs 'cacheKey' variable: creation tile cache" +
-            " in Tile class is deprecated. TileSource.prototype.getTileHashKey will be used.");
-        cacheKey = $.TileSource.prototype.getTileHashKey(level, x, y, url, ajaxHeaders, postData);
-    }
-
-    this._cKey = cacheKey || "";
-    this._ocKey = cacheKey || "";
-
+    declare ajaxHeaders: object | null;
+    /**
+     * The main cache key, behind the cacheKey accessor.
+     * @member {String}
+     * @private
+     * @internal
+     */
+    declare _cKey: string;
+    /**
+     * The original data cache key, behind the originalCacheKey accessor.
+     * @member {String}
+     * @private
+     * @internal
+     */
+    declare _ocKey: string;
     /**
      * Is this tile loaded?
      * @member {Boolean} loaded
      * @memberof OpenSeadragon.Tile#
      */
-    this.loaded  = false;
+    declare loaded: boolean;
     /**
      * Is this tile loading?
      * @member {Boolean} loading
      * @memberof OpenSeadragon.Tile#
      */
-    this.loading = false;
+    declare loading: boolean;
     /**
      * This tile's position on screen, in pixels.
      * @member {OpenSeadragon.Point} position
      * @memberof OpenSeadragon.Tile#
      */
-    this.position   = null;
+    declare position: $.Point | null;
     /**
      * This tile's size on screen, in pixels.
      * @member {OpenSeadragon.Point} size
      * @memberof OpenSeadragon.Tile#
      */
-    this.size       = null;
+    declare size: $.Point | null;
     /**
      * Whether to flip the tile when rendering.
      * @member {Boolean} flipped
      * @memberof OpenSeadragon.Tile#
      */
-    this.flipped    = false;
+    declare flipped: boolean;
     /**
      * The start time of this tile's blending.
      * @member {Number} blendStart
      * @memberof OpenSeadragon.Tile#
      */
-    this.blendStart = null;
+    declare blendStart: number | null;
     /**
      * The current opacity this tile should be.
      * @member {Number} opacity
      * @memberof OpenSeadragon.Tile#
      */
-    this.opacity    = null;
+    declare opacity: number | null;
     /**
      * The squared distance of this tile to the viewport center.
      * Use for comparing tiles.
      * @member {Number} squaredDistance
      * @memberof OpenSeadragon.Tile#
      * @private
+     * @internal
      */
-    this.squaredDistance   = null;
+    declare squaredDistance: number | null;
     /**
      * The visibility score of this tile.
      * @member {Number} visibility
      * @memberof OpenSeadragon.Tile#
      */
-    this.visibility = null;
-
+    declare visibility: number | null;
     /**
      * The transparency indicator of this tile.
      * @member {Boolean} hasTransparency true if tile contains transparency for correct rendering
      * @memberof OpenSeadragon.Tile#
      */
-    this.hasTransparency = false;
-
+    declare hasTransparency: boolean;
     /**
      * Whether this tile is currently being drawn.
      * @member {Boolean} beingDrawn
      * @memberof OpenSeadragon.Tile#
      */
-    this.beingDrawn     = false;
-
+    declare beingDrawn: boolean;
     /**
      * Timestamp the tile was last touched.
      * @member {Number} lastTouchTime
      * @memberof OpenSeadragon.Tile#
      */
-    this.lastTouchTime  = 0;
-
+    declare lastTouchTime: number;
     /**
      * Whether this tile is in the right-most column for its level.
      * @member {Boolean} isRightMost
      * @memberof OpenSeadragon.Tile#
      */
-    this.isRightMost = false;
-
+    declare isRightMost: boolean;
     /**
      * Whether this tile is in the bottom-most row for its level.
      * @member {Boolean} isBottomMost
      * @memberof OpenSeadragon.Tile#
      */
-    this.isBottomMost = false;
-
+    declare isBottomMost: boolean;
     /**
      * Owner of this tile. Do not change this property manually.
      * @member {OpenSeadragon.TiledImage}
      * @memberof OpenSeadragon.Tile#
      */
-    this.tiledImage = null;
+    declare tiledImage: $.TiledImage | null;
     /**
      * Array of cached tile data associated with the tile.
      * @member {Object}
      * @private
+     * @internal
      */
-    this._caches = {};
+    declare _caches: Record<string, $.CacheRecord>;
     /**
      * Processing flag, exempt the tile from removal when there are ongoing updates
      * @member {Boolean|Number}
      * @private
+     * @internal
      */
-    this.processing = false;
+    declare processing: boolean | number;
     /**
      * Processing promise, resolves when the tile exits processing, or
      * resolves immediatelly if not in the processing state.
      * @member {OpenSeadragon.Promise<OpenSeadragon.Tile>}
      * @private
+     * @internal
      */
-    this.processingPromise = $.Promise.resolve(this);
-};
+    declare processingPromise: Promise<Tile>;
+    /**
+     * Set once addCache() has warned that no data type was given.
+     * @member {Boolean}
+     * @private
+     * @internal
+     */
+    declare __typeWarningReported?: boolean;
 
-/** @lends OpenSeadragon.Tile.prototype */
-$.Tile.prototype = {
+    constructor(
+        level: number,
+        x: number,
+        y: number,
+        bounds: $.Rect,
+        exists: boolean,
+        url: string | (() => string),
+        context2D?: CanvasRenderingContext2D,
+        loadWithAjax?: boolean,
+        ajaxHeaders?: object | null,
+        sourceBounds?: $.Rect,
+        postData?: string | null,
+        cacheKey?: string | null,
+    ) {
+        this.level   = level;
+        this.x       = x;
+        this.y       = y;
+        this.bounds  = bounds;
+        this.positionedBounds  = new $.Rect(bounds.x, bounds.y, bounds.width, bounds.height);
+        // sourceBounds, postData, loadWithAjax and ajaxHeaders keep the types they
+        // were declared with, those of a tile the viewer creates: it always
+        // receives them. An omitted argument is stored as undefined, as before.
+        this.sourceBounds = sourceBounds as $.Rect;
+        this.exists  = exists;
+        this._url     = url;
+        this.postData  = postData as string | null;
+        if (context2D) {
+            this.context2D = context2D;
+        }
+        this.loadWithAjax = loadWithAjax as boolean;
+        this.ajaxHeaders = ajaxHeaders as object | null;
+
+        if (cacheKey === undefined) {
+            $.console.warn("Tile constructor needs 'cacheKey' variable: creation tile cache" +
+                " in Tile class is deprecated. TileSource.prototype.getTileHashKey will be used.");
+            // A url function is stringified into the key, as before.
+            cacheKey = $.TileSource.prototype.getTileHashKey(
+                level, x, y, url as string, ajaxHeaders as object, postData);
+        }
+
+        this._cKey = cacheKey || "";
+        this._ocKey = cacheKey || "";
+
+        this.loaded  = false;
+        this.loading = false;
+        this.position   = null;
+        this.size       = null;
+        this.flipped    = false;
+        this.blendStart = null;
+        this.opacity    = null;
+        this.squaredDistance   = null;
+        this.visibility = null;
+        this.hasTransparency = false;
+        this.beingDrawn     = false;
+        this.lastTouchTime  = 0;
+        this.isRightMost = false;
+        this.isBottomMost = false;
+        this.tiledImage = null;
+        this._caches = {};
+        this.processing = false;
+        this.processingPromise = $.Promise.resolve(this);
+    }
 
     /**
      * Provides a string representation of this tiles level and (x,y)
@@ -275,9 +346,9 @@ $.Tile.prototype = {
      * @function
      * @returns {String}
      */
-    toString: function() {
+    toString(): string {
         return this.level + "/" + this.x + "_" + this.y;
-    },
+    }
 
     /**
      * The unique main cache key for this tile. Created automatically
@@ -286,10 +357,10 @@ $.Tile.prototype = {
      * @memberof OpenSeadragon.Tile#
      * @private
      */
-    get cacheKey() {
+    get cacheKey(): string {
         return this._cKey;
-    },
-    set cacheKey(value) {
+    }
+    set cacheKey(value: string) {
         if (value === this.cacheKey) {
             return;
         }
@@ -299,7 +370,7 @@ $.Tile.prototype = {
             $.console.warn("[Tile.cacheKey] should not be set manually. Use addCache() with setAsMain=true.");
         }
         this._updateMainCacheKey(value);
-    },
+    }
 
     /**
      * By default equal to tile.cacheKey, marks a cache associated with this tile
@@ -312,12 +383,12 @@ $.Tile.prototype = {
      * @memberof OpenSeadragon.Tile#
      * @private
      */
-    set originalCacheKey(value) {
+    set originalCacheKey(value: string) {
         throw "Original Cache Key cannot be managed manually!";
-    },
-    get originalCacheKey() {
+    }
+    get originalCacheKey(): string {
         return this._ocKey;
-    },
+    }
 
     /**
      * The Image object for this tile.
@@ -326,10 +397,10 @@ $.Tile.prototype = {
      * @deprecated
      * @returns {Image}
      */
-    get image() {
+    get image(): object | undefined {
         $.console.error("[Tile.image] property has been deprecated. Use [Tile.getData] instead.");
         return this.getImage();
-    },
+    }
 
     /**
      * The URL of this tile's image.
@@ -338,10 +409,10 @@ $.Tile.prototype = {
      * @deprecated
      * @returns {String}
      */
-    get url() {
+    get url(): string {
         $.console.error("[Tile.url] property has been deprecated. Use [Tile.getUrl] instead.");
         return this.getUrl();
-    },
+    }
 
     /**
      * The HTML div element for this tile
@@ -349,18 +420,20 @@ $.Tile.prototype = {
      * @memberof OpenSeadragon.Tile#
      * @deprecated
      */
-    get element() {
+    get element(): HTMLElement | null {
         $.console.error("Tile::element property is deprecated. Use cache API instead. Moreover, this property might be unstable.");
         const cache = this.getCache();
         if (!cache || !cache.loaded) {
             return null;
         }
-        if (cache.type !== OpenSeadragon.HTMLDrawer.canvasCacheType || cache.type !== OpenSeadragon.HTMLDrawer.imageCacheType) {
+        // Kept from the JavaScript version: `||` where `&&` was meant, so a
+        // loaded cache is never accepted and the getter ends at null.
+        if (cache.type !== $.HTMLDrawer.canvasCacheType || cache.type !== $.HTMLDrawer.imageCacheType) {
             $.console.error("Access to HtmlDrawer property via Tile instance: HTMLDrawer must be used!");
             return null;
         }
         return cache.data.element;
-    },
+    }
 
     /**
      * The HTML img element for this tile.
@@ -368,18 +441,18 @@ $.Tile.prototype = {
      * @memberof OpenSeadragon.Tile#
      * @deprecated
      */
-    get imgElement() {
+    get imgElement(): Element | null {
         $.console.error("Tile::imgElement property is deprecated. Use cache API instead. Moreover, this property might be unstable.");
         const cache = this.getCache();
         if (!cache || !cache.loaded) {
             return null;
         }
-        if (cache.type !== OpenSeadragon.HTMLDrawer.canvasCacheType || cache.type !== OpenSeadragon.HTMLDrawer.imageCacheType) {
+        if (cache.type !== $.HTMLDrawer.canvasCacheType || cache.type !== $.HTMLDrawer.imageCacheType) {
             $.console.error("Access to HtmlDrawer property via Tile instance: HTMLDrawer must be used!");
             return null;
         }
         return cache.data.imgElement;
-    },
+    }
 
     /**
      * The alias of this.element.style.
@@ -387,25 +460,25 @@ $.Tile.prototype = {
      * @memberof OpenSeadragon.Tile#
      * @deprecated
      */
-    get style() {
+    get style(): CSSStyleDeclaration | null {
         $.console.error("Tile::style property is deprecated. Use cache API instead. Moreover, this property might be unstable.");
         const cache = this.getCache();
         if (!cache || !cache.loaded) {
             return null;
         }
-        if (cache.type !== OpenSeadragon.HTMLDrawer.canvasCacheType || cache.type !== OpenSeadragon.HTMLDrawer.imageCacheType) {
+        if (cache.type !== $.HTMLDrawer.canvasCacheType || cache.type !== $.HTMLDrawer.imageCacheType) {
             $.console.error("Access to HtmlDrawer property via Tile instance: HTMLDrawer must be used!");
             return null;
         }
         return cache.data.style;
-    },
+    }
 
     /**
      * Get the Image object for this tile.
      * @returns {?Image}
      * @deprecated
      */
-    getImage: function() {
+    getImage(): object | undefined {
         $.console.error("[Tile.getImage] property has been deprecated. Use 'tile-invalidated' routine event instead.");
         //this method used to ensure the underlying data model conformed to given type - convert instead of getData()
         const cache = this.getCache(this.cacheKey);
@@ -414,19 +487,19 @@ $.Tile.prototype = {
         }
         cache.transformTo("image");
         return cache.data;
-    },
+    }
 
     /**
      * Get the url string for this tile.
      * @returns {String}
      */
-    getUrl: function() {
+    getUrl(): string {
         if (typeof this._url === 'function') {
             return this._url();
         }
 
         return this._url;
-    },
+    }
 
     /**
      * Get the CanvasRenderingContext2D instance for tile image data drawn
@@ -434,7 +507,7 @@ $.Tile.prototype = {
      * @deprecated
      * @returns {CanvasRenderingContext2D|undefined}
      */
-    getCanvasContext: function() {
+    getCanvasContext(): CanvasRenderingContext2D | undefined {
         $.console.error("[Tile.getCanvasContext] property has been deprecated. Use 'tile-invalidated' routine event instead.");
         //this method used to ensure the underlying data model conformed to given type - convert instead of getData()
         const cache = this.getCache(this.cacheKey);
@@ -443,46 +516,46 @@ $.Tile.prototype = {
         }
         cache.transformTo("context2d");
         return cache.data;
-    },
+    }
 
     /**
      * The context2D of this tile if it is provided directly by the tile source.
      * @deprecated
      * @type {CanvasRenderingContext2D}
      */
-    get context2D() {
+    get context2D(): CanvasRenderingContext2D | undefined {
         $.console.error("[Tile.context2D] property has been deprecated. Use 'tile-invalidated' routine event instead.");
         return this.getCanvasContext();
-    },
+    }
 
     /**
      * The context2D of this tile if it is provided directly by the tile source.
      * @deprecated
      */
-    set context2D(value) {
+    set context2D(value: CanvasRenderingContext2D) {
         $.console.error("[Tile.context2D] property has been deprecated. Use 'tile-invalidated' routine event instead.");
         const cache = this._caches[this.cacheKey];
         if (cache) {
             this.removeCache(this.cacheKey);
         }
         this.addCache(this.cacheKey, value, 'context2d', true, false);
-    },
+    }
 
     /**
      * The default cache for this tile.
      * @deprecated
      * @type OpenSeadragon.CacheRecord
      */
-    get cacheImageRecord() {
+    get cacheImageRecord(): $.CacheRecord | undefined {
         $.console.error("[Tile.cacheImageRecord] property has been deprecated. Use Tile::getCache.");
         return this.getCache(this.cacheKey);
-    },
+    }
 
     /**
      * The default cache for this tile.
      * @deprecated
      */
-    set cacheImageRecord(value) {
+    set cacheImageRecord(value: $.CacheRecord) {
         $.console.error("[Tile.cacheImageRecord] property has been deprecated. Use Tile::addCache.");
         const cache = this._caches[this.cacheKey];
 
@@ -497,16 +570,17 @@ $.Tile.prototype = {
                 value.await().then(x => this.addCache(this.cacheKey, x, value.type, true, false));
             }
         }
-    },
+    }
 
     /**
      * Cache key for main cache that is 'cache-equal', but different from original cache key
      * @return {string}
      * @private
+     * @internal
      */
-    buildDistinctMainCacheKey: function () {
+    buildDistinctMainCacheKey(): string {
         return this.cacheKey === this.originalCacheKey ? "mod://" + this.originalCacheKey : this.cacheKey;
-    },
+    }
 
     /**
      * Read tile cache data object (CacheRecord)
@@ -514,13 +588,13 @@ $.Tile.prototype = {
      * @return {OpenSeadragon.CacheRecord}
      * @private
      */
-    getCache: function(key = this._cKey) {
+    getCache(key = this._cKey): $.CacheRecord | undefined {
         const cache = this._caches[key];
         if (cache) {
             cache.withTileReference(this);
         }
         return cache;
-    },
+    }
 
     /**
      * Create tile cache for given data object.
@@ -545,8 +619,9 @@ $.Tile.prototype = {
      * @param [_safely=true] private
      * @returns {OpenSeadragon.CacheRecord|null} - The cache record the tile was attached to.
      * @private
+     * @internal
      */
-    addCache: function(key, data, type = undefined, setAsMain = false, _safely = true) {
+    addCache(key: string, data: unknown, type?: string, setAsMain = false, _safely = true): $.CacheRecord | null {
         const tiledImage = this.tiledImage;
         if (!tiledImage) {
             return null; //async can access outside its lifetime
@@ -569,12 +644,14 @@ $.Tile.prototype = {
             // Need to get the supported type for rendering out of the active drawer.
             const supportedTypes = tiledImage.getDrawer().getSupportedDataFormats();
             const conversion = $.converter.getConversionPath(type, supportedTypes);
+            // Kept from the JavaScript version: a missing conversion crashes in
+            // the message instead of being reported by the assertion.
             $.console.assert(conversion, "[Tile.addCache] data was set for the default tile cache we are unable" +
-                `to render. Make sure OpenSeadragon.converter was taught to convert ${type} to (one of): ${conversion.toString()}`);
+                `to render. Make sure OpenSeadragon.converter was taught to convert ${type} to (one of): ${(conversion as $.ConversionStep[]).toString()}`);
         }
 
         const cachedItem = tiledImage._tileCache.cacheTile({
-            data: data,
+            data,
             dataType: type,
             tile: this,
             cacheKey: key,
@@ -594,7 +671,7 @@ $.Tile.prototype = {
             this._updateMainCacheKey(key);
         }
         return cachedItem;
-    },
+    }
 
 
     /**
@@ -607,8 +684,9 @@ $.Tile.prototype = {
      * @param [_safely=true] private
      * @returns {OpenSeadragon.CacheRecord|null} - Returns cache parameter reference if attached.
      * @private
+     * @internal
      */
-    setCache(key, cache, setAsMain = false, _safely = true) {
+    setCache(key: string, cache: $.CacheRecord, setAsMain = false, _safely = true): $.CacheRecord | null {
         const tiledImage = this.tiledImage;
         if (!tiledImage) {
             return null; //async can access outside its lifetime
@@ -622,7 +700,7 @@ $.Tile.prototype = {
                 const supportedTypes = tiledImage.getDrawer().getSupportedDataFormats();
                 const conversion = $.converter.getConversionPath(cache.type, supportedTypes);
                 $.console.assert(conversion, "[Tile.setCache] data was set for the default tile cache we are unable" +
-                    `to render. Make sure OpenSeadragon.converter was taught to convert ${cache.type} to (one of): ${conversion.toString()}`);
+                    `to render. Make sure OpenSeadragon.converter was taught to convert ${cache.type} to (one of): ${(conversion as $.ConversionStep[]).toString()}`);
             }
         }
 
@@ -641,30 +719,31 @@ $.Tile.prototype = {
             this._updateMainCacheKey(key);
         }
         return cache;
-    },
+    }
 
     /**
      * Sets the main cache key for this tile and
      * performs necessary updates
      * @param value
      * @private
+     * @internal
      */
-    _updateMainCacheKey: function(value) {
-        let ref = this._caches[this._cKey];
+    _updateMainCacheKey(value: string): void {
+        const ref = this._caches[this._cKey];
         if (ref) {
             // make sure we free drawer internal cache if people change cache key externally
             ref.destroyInternalCache();
         }
         this._cKey = value;
-    },
+    }
 
     /**
      * Get the number of caches available to this tile
      * @returns {number} number of caches
      */
-    getCacheSize: function() {
+    getCacheSize(): number {
         return Object.keys(this._caches).length;
-    },
+    }
 
     /**
      * Free tile cache. Removes by default the cache record if no other tile uses it.
@@ -673,18 +752,19 @@ $.Tile.prototype = {
      * @return {OpenSeadragon.CacheRecord|undefined} reference to the cache record if it was removed,
      *   undefined if removal was refused to perform (e.g. does not exist, it is an original data target etc.)
      * @private
+     * @internal
      */
-    removeCache: function(key, freeIfUnused = true) {
+    removeCache(key: string, freeIfUnused = true): $.CacheRecord | undefined {
         const deleteTarget = this._caches[key];
         if (!deleteTarget) {
             // try to erase anyway in case the cache got stuck in memory
-            this.tiledImage._tileCache.unloadCacheForTile(this, key, freeIfUnused, true);
+            tileCacheOf(this).unloadCacheForTile(this, key, freeIfUnused, true);
             return undefined;
         }
 
-        const currentMainKey = this.cacheKey,
-            originalDataKey = this.originalCacheKey,
-            sameBuiltinKeys = currentMainKey === originalDataKey;
+        const currentMainKey = this.cacheKey;
+        const originalDataKey = this.originalCacheKey;
+        const sameBuiltinKeys = currentMainKey === originalDataKey;
 
         if (!sameBuiltinKeys && originalDataKey === key) {
             $.console.warn("[Tile.removeCache] original data must not be manually deleted: other parts of the code might rely on it!",
@@ -702,12 +782,12 @@ $.Tile.prototype = {
                 return undefined;
             }
         }
-        if (this.tiledImage._tileCache.unloadCacheForTile(this, key, freeIfUnused, false)) {
+        if (tileCacheOf(this).unloadCacheForTile(this, key, freeIfUnused, false)) {
             //if we managed to free tile from record, we are sure we decreased cache count
             delete this._caches[key];
         }
         return deleteTarget;
-    },
+    }
 
     /**
      * Get the ratio between current and original size.
@@ -715,7 +795,7 @@ $.Tile.prototype = {
      * @deprecated
      * @returns {number}
      */
-    getScaleForEdgeSmoothing: function() {
+    getScaleForEdgeSmoothing(): number {
         // getCanvasContext is deprecated and so should be this method.
         $.console.warn("[Tile.getScaleForEdgeSmoothing] is deprecated, the following error is the consequence:");
         const context = this.getCanvasContext();
@@ -725,8 +805,8 @@ $.Tile.prototype = {
                 this.toString());
             return 1;
         }
-        return context.canvas.width / (this.size.x * $.pixelDensityRatio);
-    },
+        return context.canvas.width / ((this.size as $.Point).x * $.pixelDensityRatio);
+    }
 
     /**
      * Get a translation vector that when applied to the tile position produces integer coordinates.
@@ -735,7 +815,7 @@ $.Tile.prototype = {
      * @param {Number} [scale=1] - Scale to be applied to position.
      * @returns {OpenSeadragon.Point}
      */
-    getTranslationForEdgeSmoothing: function(scale, canvasSize, sketchCanvasSize) {
+    getTranslationForEdgeSmoothing(scale: number | undefined, canvasSize: $.Point, sketchCanvasSize: $.Point): $.Point {
         // The translation vector must have positive values, otherwise the image goes a bit off
         // the sketch canvas to the top and left and we must use negative coordinates to repaint it
         // to the main canvas. In that case, some browsers throw:
@@ -743,23 +823,24 @@ $.Tile.prototype = {
         const x = Math.max(1, Math.ceil((sketchCanvasSize.x - canvasSize.x) / 2));
         const y = Math.max(1, Math.ceil((sketchCanvasSize.y - canvasSize.y) / 2));
         return new $.Point(x, y).minus(
-            this.position
+            (this.position as $.Point)
                 .times($.pixelDensityRatio)
                 .times(scale || 1)
                 .apply(function(x) {
                     return x % 1;
                 })
         );
-    },
+    }
 
     /**
      * Reflect that a cache object was renamed. Called internally from TileCache.
      * Do NOT call manually.
      * @function
      * @private
+     * @internal
      */
-    reflectCacheRenamed: function (oldKey, newKey) {
-        let cache = this._caches[oldKey];
+    reflectCacheRenamed(oldKey: string, newKey: string): void {
+        const cache = this._caches[oldKey];
         if (!cache) {
             return;  // nothing to fix
         }
@@ -773,39 +854,44 @@ $.Tile.prototype = {
         // Working key is never updated, it will be invalidated (but do not dereference cache, just fix the pointers)
         this._caches[newKey] = cache;
         delete this._caches[oldKey];
-    },
+    }
 
     /**
      * Check if two tiles are data-equal
      * @param {OpenSeadragon.Tile} tile
      */
-    equals(tile) {
-         return this._ocKey === tile._ocKey;
-    },
+    equals(tile: Tile): boolean {
+        return this._ocKey === tile._ocKey;
+    }
 
     /**
      * Removes tile from the system: it will still be present in the
      * OSD memory, but marked as loaded=false, and its data will be erased if erase set to true.
      * @param {boolean} [erase=false]
      */
-    unload: function(erase = false) {
+    unload(erase = false): void {
         if (!this.loaded) {
             return;
         }
-        this.tiledImage._tileCache.unloadTile(this, erase);
-    },
+        tileCacheOf(this).unloadTile(this, erase);
+    }
 
     /**
      * this method shall be called only by cache system when the tile is already empty of data
      * @private
+     * @internal
      */
-    _unload: function () {
+    _unload(): void {
         this.tiledImage = null;
         this._caches    = {};
         this.loaded     = false;
         this.loading    = false;
         this._cKey      = this._ocKey;
     }
-};
+}
 
-}( OpenSeadragon ));
+// The accessors lived in a prototype literal, where they are enumerable like
+// the methods, so `$.extend` copies both into a subclass.
+keepAccessorsEnumerable(Tile);
+
+$.Tile = Tile;

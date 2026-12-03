@@ -83,6 +83,39 @@ export function keepEs5PrototypeShape(Derived: { prototype: object }): void {
 
 /**
  * @private
+ * Keeps a class's accessors enumerable, as they were in a prototype literal.
+ *
+ * `Ctor.prototype = { get x() {...}, set x(v) {...}, method() {...} }` leaves
+ * its accessors enumerable like its methods, so `$.extend` copies both.
+ * TypeScript lowers a class accessor to
+ * `Object.defineProperty(Ctor.prototype, "x", { ..., enumerable: false })`,
+ * which `for…in` skips, so `$.extend` copies the methods and silently drops
+ * the accessors: a subclass built with `$.extend(Sub.prototype,
+ * Ctor.prototype)` then reads them as `undefined`.
+ *
+ * For a class whose accessors lived in a prototype literal (Tile, and
+ * TiledImage when it is converted), call it after the class, before
+ * `$.X = X;`.
+ */
+export function keepAccessorsEnumerable(Ctor: { prototype: object }): void {
+    const prototype = Ctor.prototype;
+    const names = Object.getOwnPropertyNames(prototype);
+    for (let i = 0; i < names.length; i++) {
+        const name = names[i];
+        const descriptor = Object.getOwnPropertyDescriptor(prototype, name);
+        if (descriptor && (descriptor.get || descriptor.set) && !descriptor.enumerable) {
+            Object.defineProperty(prototype, name, {
+                get: descriptor.get,
+                set: descriptor.set,
+                enumerable: true,
+                configurable: descriptor.configurable
+            });
+        }
+    }
+}
+
+/**
+ * @private
  * Mixes `Source.prototype` into `Target.prototype` the way
  * `$.extend(Target.prototype, Source.prototype, {own methods})` did in an ES5
  * source: copies every own enumerable member of the source prototype that

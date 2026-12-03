@@ -877,12 +877,12 @@ export class TileSource extends EventSource<$.TileSourceEventMap> {
      * Overriden on a tile level by setting tile.hasTransparency = true;
      * @param context2D unused, deprecated argument
      * @param url tile.getUrl() value for given tile
-     * @param ajaxHeaders tile.ajaxHeaders value for given tile
+     * @param ajaxHeaders tile.ajaxHeaders value for given tile (null unless tiles load with AJAX)
      * @param post tile.post value for given tile
      * @returns {boolean} true if the image has transparency
      */
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the published type, unchanged
-    hasTransparency( context2D: any, url: string, ajaxHeaders: object, post: any ): boolean {
+    hasTransparency( context2D: any, url: string, ajaxHeaders: object | null, post: any ): boolean {
         return !!url.match('.png');
     }
 

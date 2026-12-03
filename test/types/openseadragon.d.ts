@@ -47,15 +47,6 @@ declare module "../../types/index" {
         waitForFinishedJobsForTest(): Promise<void>;
     }
 
-    interface Tile {
-        _cacheSize: number;
-        _cKey: string;
-        _ocKey: string;
-        _updateMainCacheKey(value: string): void;
-        addCache(key: string, data: unknown, type?: string, setAsMain?: boolean, _safely?: boolean): CacheRecord | null;
-        buildDistinctMainCacheKey(): string;
-    }
-
     interface TiledImage {
         _getCornerTiles(level: number, topLeftBound: Point, bottomRightBound: Point): any;
         _getLevelOpacity(level: number): number;

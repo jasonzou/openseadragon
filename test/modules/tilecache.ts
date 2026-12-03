@@ -293,7 +293,6 @@ describe('TileCache', function() {
             data: 3,
             dataType: T_A
         });
-        tile0._cacheSize++;
 
         expect(cache.numTilesLoaded(), 'tile count after cache').toBe(1);
 
@@ -303,7 +302,6 @@ describe('TileCache', function() {
             data: 55,
             dataType: T_B
         });
-        tile1._cacheSize++;
         expect(cache.numTilesLoaded(), 'tile count after second cache').toBe(2);
 
         cache.clearTilesFor(fakeTiledImage0);
@@ -346,7 +344,6 @@ describe('TileCache', function() {
                 data: data,
                 dataType: dataType
             });
-            tile._cacheSize++;
         };
 
         // two ordinary records, each reachable through its tile
@@ -420,7 +417,6 @@ describe('TileCache', function() {
             data: 55,
             dataType: T_B
         });
-        tile0._cacheSize++;
 
         expect(cache.numTilesLoaded(), 'tile count after add').toBe(1);
 
@@ -430,7 +426,6 @@ describe('TileCache', function() {
             data: 55,
             dataType: T_B
         });
-        tile1._cacheSize++;
 
         expect(cache.numTilesLoaded(), 'tile count after add of second image').toBe(1);
 
@@ -440,7 +435,6 @@ describe('TileCache', function() {
             data: 55,
             dataType: T_B
         });
-        tile2._cacheSize++;
 
         expect(cache.numTilesLoaded(), 'tile count after additional same image').toBe(2);
 

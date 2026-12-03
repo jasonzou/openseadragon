@@ -31,6 +31,7 @@ import { CanvasDrawer as TS$CanvasDrawer } from "../src/canvasdrawer";
 import { WebGLDrawer as TS$WebGLDrawer, WebGLDrawerOptions as TS$WebGLDrawerOptions } from "../src/webgldrawer";
 import { wasmStatus as TS$wasmStatus, WasmStatus as TS$WasmStatus, WasmModuleStatus as TS$WasmModuleStatus, WasmMode as TS$WasmMode } from "../src/wasm/loader";
 import { fullScreenApi as TS$fullScreenApi, FullScreenApi as TS$FullScreenApi, supportsFullScreen as TS$supportsFullScreen, isFullScreen as TS$isFullScreen, getFullScreenElement as TS$getFullScreenElement, requestFullScreen as TS$requestFullScreen, exitFullScreen as TS$exitFullScreen, cancelFullScreen as TS$cancelFullScreen, fullScreenEventName as TS$fullScreenEventName, fullScreenErrorEventName as TS$fullScreenErrorEventName } from "../src/fullscreen";
+import { Tile as TS$Tile } from "../src/tile";
 
 declare namespace OpenSeadragon {
     interface Browser {
@@ -872,76 +873,8 @@ declare namespace OpenSeadragon {
     var Spring: typeof TS$Spring;
     type Spring = TS$Spring;
 
-    class Tile {
-        ajaxHeaders: object;
-        beingDrawn: boolean;
-        blendStart: number | null;
-        bounds: Rect;
-        cacheImageRecord: CacheRecord;
-        cacheKey: string;
-        context2D: CanvasRenderingContext2D;
-        element: HTMLElement;
-        exists: boolean;
-        flipped: boolean;
-        hasTransparency: boolean;
-        image: object;
-        imgElement: Element;
-        isBottomMost: boolean;
-        isRightMost: boolean;
-        lastTouchTime: number;
-        level: number;
-        loaded: boolean;
-        loading: boolean;
-        loadWithAjax: boolean;
-        opacity: number | null;
-        originalCacheKey: string;
-        position: Point | null;
-        positionedBounds: Rect;
-        postData: string;
-        processing: boolean | number;
-        size: Point | null;
-        sourceBounds: Rect;
-        style: string;
-        tiledImage: TiledImage | null;
-        url: string;
-        visibility: number | null;
-        x: number;
-        y: number;
-
-        constructor(
-            level: number,
-            x: number,
-            y: number,
-            bounds: Rect,
-            exists: boolean,
-            url: string | (() => string),
-            context2D?: CanvasRenderingContext2D,
-            loadWithAjax?: boolean,
-            ajaxHeaders?: object,
-            sourceBounds?: Rect,
-            postData?: string,
-            cacheKey?: string,
-        );
-
-        equals(tile: Tile): boolean;
-        getCache(key?: string): CacheRecord;
-        getCacheSize(): number;
-        getTranslationForEdgeSmoothing(
-            scale: number | undefined,
-            canvasSize: Point,
-            sketchCanvasSize: Point,
-        ): Point;
-        getUrl(): string;
-        toString(): string;
-        unload(erase?: boolean): void;
-
-        /** @deprecated */
-        getCanvasContext(): CanvasRenderingContext2D | undefined;
-        /** @deprecated */
-        getImage(): object;
-        /** @deprecated */
-        getScaleForEdgeSmoothing(): number;
-    }
+    var Tile: typeof TS$Tile;
+    type Tile = TS$Tile;
 
     var TileCache: typeof TS$TileCache;
     type TileCache = TS$TileCache;

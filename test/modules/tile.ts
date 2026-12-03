@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, test } from "vitest";
 /* global OpenSeadragon, testLog */
 
-// Focused unit tests for src/tile.js, the tests-first PR of T4.1 (myviewer.md
-// §5 phase 4): Tile had no test module of its own, only the coverage coming
-// from TiledImage and TileCache. These tests pin the constructor contract,
-// the cache-key machinery (the part T4.1 must not change) and the pure
-// geometry helpers, against the JavaScript version.
+// Focused unit tests for src/tile.ts: Tile had no test module of its own,
+// only the coverage coming from TiledImage and TileCache (the tests-first PR
+// of T4.1, myviewer.md §5 phase 4). These tests pin the constructor contract,
+// the cache-key machinery (the part the conversion must not change) and the
+// pure geometry helpers, plus the prototype shape a plugin's `$.extend`
+// subclass relies on.
 
 describe('Tile', function() {
     beforeEach(function () {
@@ -178,14 +179,55 @@ describe('Tile', function() {
     test('constructing with context2D throws: the setter runs too early', function() {
         const context = { canvas: { width: 10, height: 10 } };
 
-        // Pre-existing order bug, unreachable from core (the only Tile
-        // construction passes undefined): the constructor assigns through
-        // the deprecated context2D setter before this._caches exists, so
-        // the setter's cache lookup crashes. T4.1 must decide whether to
-        // fix the order or keep throwing.
+        // Kept from the JavaScript version, and not only a matter of order:
+        // the tile has no owner until the tile cache attaches it, so the
+        // setter's addCache() would return null without storing anything
+        // either. Core always passes undefined (the only Tile construction
+        // does). Making the argument work, or removing it, is a behaviour
+        // change for its own PR.
         expect(function() {
             makeTile({ context2D: context });
         }).toThrow(TypeError);
+    });
+
+    // ----------
+    test('shape: the methods and the accessors are enumerable prototype members', function() {
+        // In tile.js the prototype was a literal, where accessors are
+        // enumerable like the methods, so `$.extend` copies both. The class
+        // keeps that (keepAccessorsEnumerable). This is the literal's member
+        // list, sorted.
+        const expected = [
+            'toString', 'cacheKey', 'originalCacheKey', 'image', 'url', 'element', 'imgElement',
+            'style', 'getImage', 'getUrl', 'getCanvasContext', 'context2D', 'cacheImageRecord',
+            'buildDistinctMainCacheKey', 'getCache', 'addCache', 'setCache', '_updateMainCacheKey',
+            'getCacheSize', 'removeCache', 'getScaleForEdgeSmoothing', 'getTranslationForEdgeSmoothing',
+            'reflectCacheRenamed', 'equals', 'unload', '_unload'
+        ].sort();
+        expect(Object.keys(OpenSeadragon.Tile.prototype).sort(), 'own enumerable members').toEqual(expected);
+        expect(OpenSeadragon.Tile.prototype.constructor, 'the constructor is Tile (was Object)').toBe(OpenSeadragon.Tile);
+        for (const name of ['cacheKey', 'originalCacheKey', 'context2D', 'cacheImageRecord']) {
+            const descriptor = Object.getOwnPropertyDescriptor(OpenSeadragon.Tile.prototype, name);
+            expect(typeof descriptor.get, name + ' is an accessor').toBe('function');
+            expect(typeof descriptor.set, name + ' has a setter').toBe('function');
+        }
+    });
+
+    test('shape: an apply + $.extend subclass keeps the methods and the accessors', function() {
+        // The way plugins subclass (test/modules/ajax-post-data.ts): the base
+        // constructor runs on the instance, then the prototype is copied.
+        function SubTile(this: OpenSeadragon.Tile) {
+            OpenSeadragon.Tile.apply(this, [2, 1, 3, RECT, true, 'http://example.com/tile.jpg',
+                undefined, false, null, undefined, null, 'tile-key']);
+        }
+        OpenSeadragon.extend(SubTile.prototype, OpenSeadragon.Tile.prototype);
+
+        const sub = new (SubTile as unknown as new () => OpenSeadragon.Tile)();
+        expect(sub.toString(), 'a method was copied').toBe('2/1_3');
+        expect(sub.getUrl(), 'another method was copied').toBe('http://example.com/tile.jpg');
+        expect(sub.cacheKey, 'the cacheKey accessor was copied').toBe('tile-key');
+        expect(sub.getCacheSize(), 'a method reading an accessor through this').toBe(0);
+        expect(SubTile.prototype.constructor, '$.extend did not overwrite the constructor').toBe(SubTile);
+        expect(sub instanceof OpenSeadragon.Tile, 'no prototype chain, as with any $.extend subclass').toBe(false);
     });
 
     test('toString is level/x_y', function() {
@@ -377,6 +419,19 @@ describe('Tile', function() {
         expect(tile.cacheKey, 'the main key switched').toBe('main2');
     });
 
+    test('addCache of a type the drawer cannot render throws inside its own assertion (kept)', function() {
+        // Kept from the JavaScript version: the assertion message calls
+        // toString() on the missing conversion path, so the TypeError comes
+        // before the assertion can report anything.
+        const tile = makeTile();
+        tile.tiledImage = makeTiledImage().tiledImage;  // the drawer supports ['image']
+
+        expect(function() {
+            tile.addCache('tile-key', {}, 'no-such-type');
+        }).toThrow(TypeError);
+        expect(tile.getCacheSize(), 'nothing was stored').toBe(0);
+    });
+
     // ----------
     test('buildDistinctMainCacheKey prefixes only the original key', function() {
         const tile = makeTile();
@@ -490,6 +545,24 @@ describe('Tile', function() {
         }).length, 'each getter logged its deprecation').toBe(3);
     });
 
+    test('the deprecated element, imgElement and style getters stay null with a loaded cache (kept)', function() {
+        // Kept from the JavaScript version: the type test reads `||` where
+        // `&&` was meant, so even a loaded cache of the right type is never
+        // accepted.
+        const tile = makeTile();
+        tile._caches['tile-key'] = asRecord(makeRecord({
+            type: 'htmlDrawer[image]',
+            data: { element: { nodeName: 'DIV' }, imgElement: { nodeName: 'IMG' }, style: {} }
+        }));
+
+        expect(tile.element, 'element').toBe(null);
+        expect(tile.imgElement, 'imgElement').toBe(null);
+        expect(tile.style, 'style').toBe(null);
+        expect(testLog.error.filter(function (entry) {
+            return entry.indexOf('HTMLDrawer must be used') !== -1;
+        }).length, 'each getter reports the type mismatch').toBe(3);
+    });
+
     test('getImage converts the cache data', function() {
         const tile = makeTile();
         const image = {};
@@ -559,6 +632,17 @@ describe('Tile', function() {
         expect(mock.calls.unloadCacheForTile.length).toBe(1);
         expect(mock.calls.unloadCacheForTile[0].key).toBe('missing');
         expect(mock.calls.unloadCacheForTile[0].forced, 'the stale entry is erased anyway').toBe(true);
+    });
+
+    test('removeCache of a missing key without an owner throws (kept)', function() {
+        // Kept from the JavaScript version: unlike addCache() and setCache(),
+        // removeCache() reads the owner's tile cache without checking for an
+        // owner first.
+        const tile = makeTile();
+
+        expect(function() {
+            tile.removeCache('missing');
+        }).toThrow(TypeError);
     });
 
     test('removeCache refuses to remove the original data', function() {

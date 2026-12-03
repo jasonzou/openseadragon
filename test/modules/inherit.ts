@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { callAsFunction, keepEs5PrototypeShape, mixInMissing } from "../../src/internal/inherit";
+import { callAsFunction, keepAccessorsEnumerable, keepEs5PrototypeShape, mixInMissing } from "../../src/internal/inherit";
 
 // callAsFunction runs a base constructor on an object that does not inherit
 // from it, the way ES5 mixins use `$.EventSource.call(this)`.
@@ -73,6 +73,33 @@ describe('Inherit', function() {
         expect(new Leaf().shared(), 'own override is kept').toBe('leaf');
         expect(Object.getOwnPropertyDescriptor(Leaf.prototype, 'constructor').enumerable, 'constructor not enumerable').toBe(false);
         expect(new Leaf() instanceof Base, 'prototype chain unchanged').toBe(true);
+    });
+
+    test('keepAccessorsEnumerable makes a lowered accessor enumerable, as in a prototype literal', function() {
+        // A native class accessor is non-enumerable, as the ES5-lowered one is;
+        // give the method the enumerable flag the lowering gives methods.
+        class Lowered {
+            get key() { return 'key'; }
+            set key(value: string) { this.stored = value; }
+            method() { return 'method'; }
+            stored = '';
+        }
+        Object.defineProperty(Lowered.prototype, 'method', { enumerable: true });
+
+        const before = function () {};
+        OpenSeadragon.extend(before.prototype, Lowered.prototype);
+        expect(Object.keys(before.prototype), 'without the helper, $.extend skips the accessor').toStrictEqual(['method']);
+
+        keepAccessorsEnumerable(Lowered);
+
+        expect(Object.keys(Lowered.prototype), 'own enumerable members').toStrictEqual(['key', 'method']);
+        const after = function () {};
+        OpenSeadragon.extend(after.prototype, Lowered.prototype);
+        const instance = new (after as unknown as new () => Lowered)();
+        expect(instance.key, 'the accessor reached the $.extend copy').toBe('key');
+        instance.key = 'set';
+        expect(instance.stored, 'through the copied setter').toBe('set');
+        expect(instance.method(), 'the method was copied too').toBe('method');
     });
 
     test('mixInMissing copies the members the target lacks and keeps its own', function() {
