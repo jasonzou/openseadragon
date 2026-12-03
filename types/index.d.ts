@@ -6,6 +6,7 @@ import { Point as TS$Point } from "../src/point";
 import { Rect as TS$Rect } from "../src/rectangle";
 import { DisplayRect as TS$DisplayRect } from "../src/displayrectangle";
 import { Spring as TS$Spring } from "../src/spring";
+import { PriorityQueue as TS$PriorityQueue } from "../src/priorityqueue";
 
 declare namespace OpenSeadragon {
     class Browser {
@@ -1283,36 +1284,10 @@ declare namespace OpenSeadragon {
     var Point: typeof TS$Point;
     type Point = TS$Point;
 
-    class PriorityQueue<K = any, V = any> {
-        constructor(optHeap?: PriorityQueue<K, V>);
-
-        insert(key: K, value: V): void;
-        insertNode(node: PriorityQueue.Node<K, V>): void;
-        insertAll(heap: PriorityQueue<K, V>): void;
-        remove(): PriorityQueue.Node<K, V> | undefined;
-        peek(): V | undefined;
-        peekKey(): K | undefined;
-        decreaseKey(node: PriorityQueue.Node<K, V>, key: K): void;
-        getValues(): V[];
-        getKeys(): K[];
-        containsValue(val: V): boolean;
-        containsKey(key: K): boolean;
-        clone(): PriorityQueue<K, V>;
-        getCount(): number;
-        isEmpty(): boolean;
-        clear(): void;
-    }
-
+    var PriorityQueue: typeof TS$PriorityQueue;
+    type PriorityQueue<K = any, V = any> = TS$PriorityQueue<K, V>;
     namespace PriorityQueue {
-        class Node<K = any, V = any> {
-            constructor(key: K, value: V);
-
-            key: K;
-            value: V;
-            index?: number;
-
-            clone(): PriorityQueue.Node<K, V>;
-        }
+        type Node<K = any, V = any> = TS$PriorityQueue.Node<K, V>;
     }
 
     var Rect: typeof TS$Rect;

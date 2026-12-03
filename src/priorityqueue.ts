@@ -8,9 +8,28 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-(function($) {
+import $ from "./openseadragon.js";
 
-const OpenSeadragon = $; // alias for JSDoc
+// The published type is `OpenSeadragon.PriorityQueue.Node<K, V>`, a class
+// nested in the PriorityQueue namespace; this declares it, and the class
+// below implements it (checked by the annotation on `Node`).
+// eslint-disable-next-line @typescript-eslint/no-namespace
+export declare namespace PriorityQueue {
+    /**
+     * @private
+     */
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the published defaults, unchanged
+    class Node<K = any, V = any> {
+        constructor(key: K, value: V);
+        /** The key. */
+        key: K;
+        /** The value. */
+        value: V;
+        /** The node index value. Updated in the heap. */
+        index?: number;
+        clone(): PriorityQueue.Node<K, V>;
+    }
+}
 
 /**
  * @class OpenSeadragon.PriorityQueue
@@ -18,22 +37,26 @@ const OpenSeadragon = $; // alias for JSDoc
  * @param {?OpenSeadragon.PriorityQueue} optHeap Optional Heap
  *     to initialize heap with.
  */
-OpenSeadragon.PriorityQueue = class PriorityQueue {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the published defaults, unchanged
+export class PriorityQueue<K = any, V = any> {
+    /**
+     * The nodes of the heap.
+     *
+     * This is a densely packed array containing all nodes of the heap, using
+     * the standard flat representation of a tree as an array (i.e. element [0]
+     * at the top, with [1] and [2] as the second row, [3] through [6] as the
+     * third, etc). Thus, the children of element `i` are `2i+1` and `2i+2`, and
+     * the parent of element `i` is `⌊(i-1)/2⌋`.
+     *
+     * The only invariant is that children's keys must be greater than parents'.
+     *
+     * @private
+     * @internal
+     */
+    // eslint-disable-next-line no-use-before-define -- a type reference, which the core rule cannot tell apart from a value
+    nodes_: PriorityQueue.Node<K, V>[];
 
-    constructor(optHeap = undefined) {
-        /**
-         * The nodes of the heap.
-         *
-         * This is a densely packed array containing all nodes of the heap, using
-         * the standard flat representation of a tree as an array (i.e. element [0]
-         * at the top, with [1] and [2] as the second row, [3] through [6] as the
-         * third, etc). Thus, the children of element `i` are `2i+1` and `2i+2`, and
-         * the parent of element `i` is `⌊(i-1)/2⌋`.
-         *
-         * The only invariant is that children's keys must be greater than parents'.
-         *
-         * @private
-         */
+    constructor(optHeap: PriorityQueue<K, V> | undefined = undefined) {
         this.nodes_ = [];
 
         if (optHeap) {
@@ -46,15 +69,15 @@ OpenSeadragon.PriorityQueue = class PriorityQueue {
      * @param {K} key The key.
      * @param {V} value The value.
      */
-    insert(key, value) {
-        this.insertNode(new $.PriorityQueue.Node(key, value));
+    insert(key: K, value: V): void {
+        this.insertNode(new PriorityQueue.Node(key, value));
     }
 
     /**
      * Insert node item.
      * @param node
      */
-    insertNode(node) {
+    insertNode(node: PriorityQueue.Node<K, V>): void {
         const nodes = this.nodes_;
         node.index = nodes.length;
         nodes.push(node);
@@ -65,9 +88,9 @@ OpenSeadragon.PriorityQueue = class PriorityQueue {
      * Adds multiple key-value pairs from another Heap
      * @param {?OpenSeadragon.PriorityQueue} heap Object containing the data to add.
      */
-    insertAll(heap) {
-        let keys, values;
-        if (heap instanceof $.PriorityQueue) {
+    insertAll(heap: PriorityQueue<K, V>): void {
+        let keys: K[], values: V[];
+        if (heap instanceof PriorityQueue) {
             keys = heap.getKeys();
             values = heap.getValues();
 
@@ -77,7 +100,7 @@ OpenSeadragon.PriorityQueue = class PriorityQueue {
             if (this.getCount() <= 0) {
                 const nodes = this.nodes_;
                 for (let i = 0; i < keys.length; i++) {
-                    const node = new $.PriorityQueue.Node(keys[i], values[i]);
+                    const node = new PriorityQueue.Node(keys[i], values[i]);
                     node.index = nodes.length;
                     nodes.push(node);
                 }
@@ -97,7 +120,7 @@ OpenSeadragon.PriorityQueue = class PriorityQueue {
      * @return {Node} The root node item removed from the root of the heap. Returns
      *     undefined if the heap is empty.
      */
-    remove() {
+    remove(): PriorityQueue.Node<K, V> | undefined {
         const nodes = this.nodes_;
         const count = nodes.length;
         const rootNode = nodes[0];
@@ -106,7 +129,7 @@ OpenSeadragon.PriorityQueue = class PriorityQueue {
         } else if (count == 1) {  // eslint-disable-line
             nodes.length = 0;
         } else {
-            nodes[0] = nodes.pop();
+            nodes[0] = nodes.pop() as PriorityQueue.Node<K, V>;
             if (nodes[0]) {
                 nodes[0].index = 0;
             }
@@ -123,7 +146,7 @@ OpenSeadragon.PriorityQueue = class PriorityQueue {
      * @return {V} The value at the root of the heap. Returns
      *     undefined if the heap is empty.
      */
-    peek() {
+    peek(): V | undefined {
         const nodes = this.nodes_;
         if (nodes.length == 0) {  // eslint-disable-line
             return undefined;
@@ -136,7 +159,7 @@ OpenSeadragon.PriorityQueue = class PriorityQueue {
      * @return {string} The key at the root of the heap. Returns undefined if the
      *     heap is empty.
      */
-    peekKey() {
+    peekKey(): K | undefined {
         return this.nodes_[0] && this.nodes_[0].key;
     }
 
@@ -145,7 +168,7 @@ OpenSeadragon.PriorityQueue = class PriorityQueue {
      * @param {Node} node the node
      * @param {K} key new ley, must be smaller than current key
      */
-    decreaseKey(node, key) {
+    decreaseKey(node: PriorityQueue.Node<K, V>, key: K): void {
         if (node.index === undefined) {
             node.key = key;
             this.insertNode(node);
@@ -159,8 +182,9 @@ OpenSeadragon.PriorityQueue = class PriorityQueue {
      * Moves the node at the given index down to its proper place in the heap.
      * @param {number} index The index of the node to move down.
      * @private
+     * @internal
      */
-    moveDown_(index) {
+    moveDown_(index: number): void {
         const nodes = this.nodes_;
         const count = nodes.length;
 
@@ -198,8 +222,9 @@ OpenSeadragon.PriorityQueue = class PriorityQueue {
      * Moves the node at the given index up to its proper place in the heap.
      * @param {number} index The index of the node to move up.
      * @private
+     * @internal
      */
-    moveUp_(index) {
+    moveUp_(index: number): void {
         const nodes = this.nodes_;
         const node = nodes[index];
 
@@ -227,8 +252,9 @@ OpenSeadragon.PriorityQueue = class PriorityQueue {
      * @param {number} index The index of the node to get the left child for.
      * @return {number} The index of the left child.
      * @private
+     * @internal
      */
-    getLeftChildIndex_(index) {
+    getLeftChildIndex_(index: number): number {
         return index * 2 + 1;
     }
 
@@ -237,8 +263,9 @@ OpenSeadragon.PriorityQueue = class PriorityQueue {
      * @param {number} index The index of the node to get the right child for.
      * @return {number} The index of the right child.
      * @private
+     * @internal
      */
-    getRightChildIndex_(index) {
+    getRightChildIndex_(index: number): number {
         return index * 2 + 2;
     }
 
@@ -247,8 +274,9 @@ OpenSeadragon.PriorityQueue = class PriorityQueue {
      * @param {number} index The index of the node to get the parent for.
      * @return {number} The index of the parent.
      * @private
+     * @internal
      */
-    getParentIndex_(index) {
+    getParentIndex_(index: number): number {
         return (index - 1) >> 1;
     }
 
@@ -256,7 +284,7 @@ OpenSeadragon.PriorityQueue = class PriorityQueue {
      * Gets the values of the heap.
      * @return {!Array<*>} The values in the heap.
      */
-    getValues() {
+    getValues(): V[] {
         return this.nodes_.map(n => n.value);
     }
 
@@ -264,7 +292,7 @@ OpenSeadragon.PriorityQueue = class PriorityQueue {
      * Gets the keys of the heap.
      * @return {!Array<string>} The keys in the heap.
      */
-    getKeys() {
+    getKeys(): K[] {
         return this.nodes_.map(n => n.key);
     }
 
@@ -273,7 +301,7 @@ OpenSeadragon.PriorityQueue = class PriorityQueue {
      * @param {V} val The value to check for.
      * @return {boolean} Whether the heap contains the value.
      */
-    containsValue(val) {
+    containsValue(val: V): boolean {
         return this.nodes_.some((node) => node.value == val);  // eslint-disable-line
     }
 
@@ -282,7 +310,7 @@ OpenSeadragon.PriorityQueue = class PriorityQueue {
      * @param {string} key The key to check for.
      * @return {boolean} Whether the heap contains the key.
      */
-    containsKey(key) {
+    containsKey(key: K): boolean {
         return this.nodes_.some((node) => node.key == key);  // eslint-disable-line
     }
 
@@ -290,15 +318,15 @@ OpenSeadragon.PriorityQueue = class PriorityQueue {
      * Clones a heap and returns a new heap
      * @return {!OpenSeadragon.PriorityQueue} A new Heap with the same key-value pairs.
      */
-    clone() {
-        return new $.PriorityQueue(this);
+    clone(): PriorityQueue<K, V> {
+        return new PriorityQueue(this);
     }
 
     /**
      * The number of key-value pairs in the map
      * @return {number} The number of pairs.
      */
-    getCount() {
+    getCount(): number {
         return this.nodes_.length;
     }
 
@@ -306,23 +334,29 @@ OpenSeadragon.PriorityQueue = class PriorityQueue {
      * Returns true if this heap contains no elements.
      * @return {boolean} Whether this heap contains no elements.
      */
-    isEmpty() {
+    isEmpty(): boolean {
         return this.nodes_.length === 0;
     }
 
     /**
      * Removes all elements from the heap.
      */
-    clear() {
+    clear(): void {
         this.nodes_.length = 0;
     }
-};
+}
+
 
 /**
  * @private
  */
-OpenSeadragon.PriorityQueue.Node = class Node {
-    constructor(key, value) {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the published defaults, unchanged
+const Node: typeof PriorityQueue.Node = class Node<K = any, V = any> {
+    key: K;
+    value: V;
+    index?: number;
+
+    constructor(key: K, value: V) {
         /**
          * The key.
          * @type {K}
@@ -345,9 +379,11 @@ OpenSeadragon.PriorityQueue.Node = class Node {
         this.index = 0;
     }
 
-    clone() {
+    clone(): PriorityQueue.Node<K, V> {
         return new Node(this.key, this.value);
     }
 };
 
-}(OpenSeadragon));
+(PriorityQueue as { Node: typeof PriorityQueue.Node }).Node = Node;
+
+$.PriorityQueue = PriorityQueue;

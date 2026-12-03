@@ -34,7 +34,7 @@ import "./zoomifytilesource.js";
 import "./legacytilesource.js";
 import "./imagetilesource.js";
 import "./tilesourcecollection.js";
-import "./priorityqueue.js";
+import "./priorityqueue";
 import "./datatypeconverter.js";
 import "./button.js";
 import "./buttongroup.js";

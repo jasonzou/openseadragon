@@ -34,18 +34,37 @@ function readDeclarations(file) {
             .trimEnd());
 }
 
-// Replaces, in the hand-written declarations, every `var X`/`type X` alias pair
-// with the declarations tsc generated for X in src/, so the published types are
-// a single self-contained file with the generated classes inside the namespace.
+// The alias block that stands for a TypeScript class in types/index.d.ts:
+//     var X: typeof TS$X;
+//     type X = TS$X;                              (or, for a generic class,)
+//     type X<K = any> = TS$X<K>;
+// optionally followed by a namespace of type aliases for the class's nested
+// types, e.g. `namespace X { type Node<K = any> = TS$X.Node<K>; }`. The
+// generated declarations contain the real class and namespace.
+function aliasBlock(name) {
+    const id = name.replace(/\$/g, "\\$");
+    return new RegExp(
+        "^    var " + id + ": typeof TS\\$" + id + ";\\n" +
+        "    type " + id + "(?:<[^\\n]*>)? = TS\\$" + id + "(?:<[^\\n]*>)?;\\n" +
+        "(?:    namespace " + id + " \\{\\n(?:        [^\\n]*\\n)*?    \\}\\n)?",
+        "m"
+    );
+}
+
+// Replaces, in the hand-written declarations, every alias block (see
+// aliasBlock) with the declarations tsc generated for X in src/, so the
+// published types are a single self-contained file with the generated classes
+// inside the namespace.
 function inlineGeneratedDeclarations(handWritten, emittedDir) {
     let output = handWritten;
     for (const [, name, source] of handWritten.matchAll(generatedImport)) {
-        const marker = "    var " + name + ": typeof TS$" + name + ";\n    type " + name + " = TS$" + name + ";\n";
-        if (!output.includes(marker)) {
-            throw new Error("types/index.d.ts: missing alias pair for " + name + ":\n" + marker);
+        const block = aliasBlock(name);
+        if (!block.test(output)) {
+            throw new Error("types/index.d.ts: missing alias pair for " + name + ":\n" +
+                "    var " + name + ": typeof TS$" + name + ";\n    type " + name + " = TS$" + name + ";\n");
         }
         const declarations = readDeclarations(path.join(emittedDir, "src", source + ".d.ts"));
-        output = output.replace(marker, declarations.map(indent).join("\n\n") + "\n");
+        output = output.replace(block, () => declarations.map(indent).join("\n\n") + "\n");
     }
     return output
         .replace(generatedImport, "")

@@ -196,4 +196,16 @@ describe('PriorityQueue', function() {
         expect(copy instanceof PriorityQueue.Node, 'a Node').toBe(true);
         expect([copy.key, copy.value, copy.index], 'key, value, fresh index').toStrictEqual([4, 'four', 0]);
     });
+
+    test('keeps the ES5 constructor shape', function() {
+        expect(typeof PriorityQueue, 'a constructor function').toBe('function');
+        expect(Object.keys(PriorityQueue.prototype).sort(), 'public and heap methods are own enumerable prototype members')
+            .toStrictEqual(['clear', 'clone', 'containsKey', 'containsValue', 'decreaseKey', 'getCount',
+                'getKeys', 'getLeftChildIndex_', 'getParentIndex_', 'getRightChildIndex_', 'getValues',
+                'insert', 'insertAll', 'insertNode', 'isEmpty', 'moveDown_', 'moveUp_', 'peek', 'peekKey', 'remove']);
+        const self = {} as Record<string, unknown>;
+        expect(() => (PriorityQueue as unknown as () => void).call(self), 'callable without new').not.toThrow();
+        expect(self.nodes_, 'fields set through call').toStrictEqual([]);
+        expect(Object.keys(PriorityQueue.Node.prototype), 'Node methods are enumerable').toStrictEqual(['clone']);
+    });
 });
