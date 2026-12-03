@@ -38,6 +38,7 @@ async function lint() {
 
 async function main() {
     await lint();
+    run("script tests", "--test", [path.join(root, "scripts", "build-types.test.mjs")]);
     run("typecheck", tsc, ["--noEmit", "-p", "tsconfig.json"]);
     run("typecheck tests", tsc, ["-p", "tsconfig.test.json"]);
     await build({ root, configFile });

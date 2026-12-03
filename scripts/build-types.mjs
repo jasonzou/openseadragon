@@ -9,7 +9,8 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const require = createRequire(import.meta.url);
 const stagingDir = path.join(root, "build", ".types");
 const outputFile = path.join(root, "build", "openseadragon", "openseadragon.d.ts");
-const generatedImport = /^import \{ (\w+) as TS\$\w+ \} from "\.\.\/src\/([^"]+)";\n/gm;
+const generatedImport = /^import \{ ([^}]+) \} from "\.\.\/src\/([^"]+)";\n/gm;
+const importedName = /(\w+) as TS\$\w+/g;
 const namespaceTypeReference = /\bimport\("[^"]*types\/index"\)\.OpenSeadragon\./g;
 const banner = [
     "// Type definitions for OpenSeadragon",
@@ -34,37 +35,50 @@ function readDeclarations(file) {
             .trimEnd());
 }
 
-// The alias block that stands for a TypeScript class in types/index.d.ts:
+// The alias block that stands for a TypeScript export in types/index.d.ts:
 //     var X: typeof TS$X;
-//     type X = TS$X;                              (or, for a generic class,)
-//     type X<K = any> = TS$X<K>;
-// optionally followed by a namespace of type aliases for the class's nested
-// types, e.g. `namespace X { type Node<K = any> = TS$X.Node<K>; }`. The
-// generated declarations contain the real class and namespace.
+//     type X = TS$X;                              (a class or an enum object,)
+//     type X<K = any> = TS$X<K>;                  (a generic class,)
+//                                                 (or no type line: a function)
+// optionally followed by a namespace of type aliases for nested types, e.g.
+// `namespace X { type Node<K = any> = TS$X.Node<K>; }`. The generated
+// declarations contain the real class, enum object, function or namespace.
 function aliasBlock(name) {
     const id = name.replace(/\$/g, "\\$");
     return new RegExp(
         "^    var " + id + ": typeof TS\\$" + id + ";\\n" +
-        "    type " + id + "(?:<[^\\n]*>)? = TS\\$" + id + "(?:<[^\\n]*>)?;\\n" +
+        "(?:    type " + id + "(?:<[^\\n]*>)? = TS\\$" + id + "(?:<[^\\n]*>)?;\\n)?" +
         "(?:    namespace " + id + " \\{\\n(?:        [^\\n]*\\n)*?    \\}\\n)?",
         "m"
     );
 }
 
-// Replaces, in the hand-written declarations, every alias block (see
-// aliasBlock) with the declarations tsc generated for X in src/, so the
-// published types are a single self-contained file with the generated classes
-// inside the namespace.
-function inlineGeneratedDeclarations(handWritten, emittedDir) {
+// Replaces, in the hand-written declarations, the alias blocks (see
+// aliasBlock) with the declarations tsc generated for their source in src/,
+// so the published types are a single self-contained file with the generated
+// classes inside the namespace. A source is inlined once, in place of its
+// first alias block, with all of its top-level declarations; the alias blocks
+// of its other exports are dropped.
+export function inlineGeneratedDeclarations(handWritten, emittedDir) {
     let output = handWritten;
-    for (const [, name, source] of handWritten.matchAll(generatedImport)) {
-        const block = aliasBlock(name);
-        if (!block.test(output)) {
-            throw new Error("types/index.d.ts: missing alias pair for " + name + ":\n" +
-                "    var " + name + ": typeof TS$" + name + ";\n    type " + name + " = TS$" + name + ";\n");
+    for (const [, specifiers, source] of handWritten.matchAll(generatedImport)) {
+        const names = [...specifiers.matchAll(importedName)].map(match => match[1]);
+        if (!names.length) {
+            throw new Error("types/index.d.ts: no `X as TS$X` import from ../src/" + source);
         }
-        const declarations = readDeclarations(path.join(emittedDir, "src", source + ".d.ts"));
-        output = output.replace(block, () => declarations.map(indent).join("\n\n") + "\n");
+        for (let index = 0; index < names.length; index++) {
+            const name = names[index];
+            const block = aliasBlock(name);
+            if (!block.test(output)) {
+                throw new Error("types/index.d.ts: missing alias for " + name + ":\n" +
+                    "    var " + name + ": typeof TS$" + name + ";\n" +
+                    "    type " + name + " = TS$" + name + ";    (omitted for a function)\n");
+            }
+            const replacement = index === 0 ?
+                readDeclarations(path.join(emittedDir, "src", source + ".d.ts")).map(indent).join("\n\n") + "\n" :
+                "";
+            output = output.replace(block, replacement.replace(/\$/g, "$$$$"));
+        }
     }
     return output
         .replace(generatedImport, "")

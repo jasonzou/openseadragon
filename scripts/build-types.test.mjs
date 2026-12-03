@@ -1,0 +1,106 @@
+// Unit tests of the alias inlining in build-types.mjs, run with `node --test`
+// (npm run test:scripts, and as part of npm test). Each case writes the
+// declarations tsc would emit for a fake source and inlines them into a small
+// hand-written namespace.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, test } from "node:test";
+import { inlineGeneratedDeclarations } from "./build-types.mjs";
+
+let emittedDir;
+
+beforeEach(() => {
+    emittedDir = fs.mkdtempSync(path.join(os.tmpdir(), "osd-build-types-"));
+    fs.mkdirSync(path.join(emittedDir, "src"));
+});
+
+afterEach(() => {
+    fs.rmSync(emittedDir, { recursive: true, force: true });
+});
+
+function emit(source, text) {
+    fs.writeFileSync(path.join(emittedDir, "src", source + ".d.ts"), text);
+}
+
+function handWritten(imports, members) {
+    return imports.join("\n") + "\n\ndeclare namespace OpenSeadragon {\n" +
+        members.map(line => "    " + line + "\n").join("") +
+        "    const kept: number;\n}\n";
+}
+
+test("a class alias pair", () => {
+    emit("foo", "export declare class Foo {\n    bar(): void;\n}\n");
+    const output = inlineGeneratedDeclarations(handWritten(
+        ['import { Foo as TS$Foo } from "../src/foo";'],
+        ["var Foo: typeof TS$Foo;", "type Foo = TS$Foo;"]
+    ), emittedDir);
+    assert.equal(output, "\ndeclare namespace OpenSeadragon {\n" +
+        "    class Foo {\n        bar(): void;\n    }\n" +
+        "    const kept: number;\n}\n");
+});
+
+test("a generic class with an alias namespace", () => {
+    emit("queue", "import $ from \"./openseadragon.js\";\n" +
+        "export declare class Queue<K = any> {\n    peek(): K;\n}\n" +
+        "export declare namespace Queue {\n    class Node<K = any> {\n        key: K;\n    }\n}\n");
+    const output = inlineGeneratedDeclarations(handWritten(
+        ['import { Queue as TS$Queue } from "../src/queue";'],
+        [
+            "var Queue: typeof TS$Queue;",
+            "type Queue<K = any> = TS$Queue<K>;",
+            "namespace Queue {",
+            "    type Node<K = any> = TS$Queue.Node<K>;",
+            "}"
+        ]
+    ), emittedDir);
+    assert.match(output, /^ {4}class Queue<K = any> \{$/m);
+    assert.match(output, /^ {4}namespace Queue \{\n {8}class Node<K = any> \{$/m);
+    assert.doesNotMatch(output, /TS\$|import /);
+    assert.match(output, /const kept: number;/);
+});
+
+test("an enum object: a const and a type of the same name", () => {
+    emit("place", "export declare const Place: Readonly<{\n    readonly A: 0;\n    readonly B: 1;\n}>;\n" +
+        "export type Place = (typeof Place)[keyof typeof Place];\n");
+    const output = inlineGeneratedDeclarations(handWritten(
+        ['import { Place as TS$Place } from "../src/place";'],
+        ["var Place: typeof TS$Place;", "type Place = TS$Place;"]
+    ), emittedDir);
+    assert.match(output, /^ {4}const Place: Readonly<\{$/m);
+    assert.match(output, /^ {4}type Place = \(typeof Place\)\[keyof typeof Place\];$/m);
+    assert.doesNotMatch(output, /TS\$|export /);
+});
+
+test("a value-only alias for a function", () => {
+    emit("strings", "/** Gets a string. */\nexport declare function getString(prop: string): string;\n");
+    const output = inlineGeneratedDeclarations(handWritten(
+        ['import { getString as TS$getString } from "../src/strings";'],
+        ["var getString: typeof TS$getString;"]
+    ), emittedDir);
+    assert.match(output, /^ {4}\/\*\* Gets a string\. \*\/\n {4}function getString\(prop: string\): string;$/m);
+    assert.doesNotMatch(output, /TS\$|var getString/);
+});
+
+test("a source with several exports is inlined once", () => {
+    emit("strings", "export declare function getString(prop: string): string;\n" +
+        "export declare function setString(prop: string, value: string): void;\n");
+    const output = inlineGeneratedDeclarations(handWritten(
+        ['import { getString as TS$getString, setString as TS$setString } from "../src/strings";'],
+        ["var getString: typeof TS$getString;", "const between: string;", "var setString: typeof TS$setString;"]
+    ), emittedDir);
+    assert.equal(output.match(/function getString/g).length, 1);
+    assert.equal(output.match(/function setString/g).length, 1);
+    assert.ok(output.indexOf("function setString") < output.indexOf("const between"),
+        "all declarations replace the first alias");
+    assert.doesNotMatch(output, /TS\$/);
+});
+
+test("a missing alias is an error", () => {
+    emit("foo", "export declare class Foo {}\n");
+    assert.throws(() => inlineGeneratedDeclarations(handWritten(
+        ['import { Foo as TS$Foo } from "../src/foo";'],
+        ["class Foo {}"]
+    ), emittedDir), /missing alias for Foo/);
+});
