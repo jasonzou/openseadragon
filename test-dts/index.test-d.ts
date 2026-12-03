@@ -309,6 +309,17 @@ expectType<string>(OpenSeadragon.getString("Errors.Dzi"));
 expectType<string>(OpenSeadragon.getString("Errors.OpenFailed", "url", 404));
 expectType<void>(OpenSeadragon.setString("Tooltips.Home", "Start"));
 expectError(OpenSeadragon.getString());
+
+// full screen
+expectType<boolean>(OpenSeadragon.supportsFullScreen);
+expectType<boolean>(OpenSeadragon.isFullScreen());
+expectType<Element | null>(OpenSeadragon.getFullScreenElement());
+expectType<Promise<void> | void>(OpenSeadragon.requestFullScreen(document.body));
+expectError(OpenSeadragon.requestFullScreen());
+expectType<void>(OpenSeadragon.exitFullScreen());
+expectType<string>(OpenSeadragon.fullScreenEventName);
+expectType<OpenSeadragon.FullScreenApi>(OpenSeadragon.fullScreenApi);
+expectType<boolean>(OpenSeadragon.fullScreenApi.isFullScreen());
 expectType<Element>(OpenSeadragon.getElement("id"));
 expectType<OpenSeadragon.Point>(OpenSeadragon.getElementOffset(document.createElement("div")));
 expectType<OpenSeadragon.Point>(OpenSeadragon.getWindowSize());

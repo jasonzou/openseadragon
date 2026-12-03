@@ -14,8 +14,6 @@ declare module "../../types/index" {
     var type: (obj: unknown) => string;
     var getUrlProtocol: (url: string) => string;
     var isCanvasTainted: (canvas: HTMLCanvasElement) => boolean;
-    var isFullScreen: () => boolean;
-    var supportsFullScreen: boolean;
     var isFunction: (obj: unknown) => obj is (...args: any[]) => any;
     var requestAnimationFrame: (callback: FrameRequestCallback) => number;
     var cancelAnimationFrame: (requestId: number) => void;

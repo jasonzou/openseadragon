@@ -13,7 +13,7 @@
  */
 import $ from "./openseadragon.js";
 import "./matrix3";
-import "./fullscreen.js";
+import "./fullscreen";
 import "./eventsource.js";
 import "./mousetracker.js";
 import "./control.js";

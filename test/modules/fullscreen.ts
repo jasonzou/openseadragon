@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { detectFullScreenApi, type PrefixedFullScreenDocument } from "../../src/fullscreen";
 /* global testLog */
 
 // Chromium has the standard (unprefixed) API, so these tests cover that
@@ -34,20 +35,16 @@ describe('fullscreen', function() {
 
     test('detects the standard API', function() {
         expect(OpenSeadragon.supportsFullScreen, 'supported').toBe(true);
-        // @ts-expect-error -- types/index.d.ts: the full screen members are not declared on the namespace
         expect(OpenSeadragon.fullScreenEventName, 'change event').toBe('fullscreenchange');
-        // @ts-expect-error -- types/index.d.ts: the full screen members are not declared on the namespace
         expect(OpenSeadragon.fullScreenErrorEventName, 'error event').toBe('fullscreenerror');
     });
 
     test('getFullScreenElement and isFullScreen follow document.fullscreenElement', function() {
-        // @ts-expect-error -- types/index.d.ts: the full screen members are not declared on the namespace
         expect(OpenSeadragon.getFullScreenElement(), 'nothing in full screen').toBe(null);
         expect(OpenSeadragon.isFullScreen(), 'not full screen').toBe(false);
 
         const element = document.createElement('div');
         stub(document, 'fullscreenElement', element);
-        // @ts-expect-error -- types/index.d.ts: the full screen members are not declared on the namespace
         expect(OpenSeadragon.getFullScreenElement(), 'the full screen element').toBe(element);
         expect(OpenSeadragon.isFullScreen(), 'full screen').toBe(true);
     });
@@ -60,7 +57,6 @@ describe('fullscreen', function() {
                 return Promise.reject('denied');
             }
         };
-        // @ts-expect-error -- types/index.d.ts: the full screen members are not declared on the namespace
         await OpenSeadragon.requestFullScreen(element as unknown as HTMLElement);
         expect(calls, 'element asked once').toStrictEqual(['request']);
         expect(testLog.error.contains('["Fullscreen request failed: ","denied"]'), 'refusal logged').toBe(true);
@@ -72,7 +68,6 @@ describe('fullscreen', function() {
             calls++;
             return Promise.reject('not in full screen');
         });
-        // @ts-expect-error -- types/index.d.ts: the full screen members are not declared on the namespace
         expect(OpenSeadragon.exitFullScreen(), 'returns nothing').toBe(undefined);
         await nextTask();
         expect(calls, 'document asked once').toBe(1);
@@ -85,10 +80,71 @@ describe('fullscreen', function() {
             calls++;
             return Promise.resolve();
         });
-        // @ts-expect-error -- types/index.d.ts: the full screen members are not declared on the namespace
         OpenSeadragon.cancelFullScreen();
         await nextTask();
         expect(calls, 'exited').toBe(1);
         expect(testLog.error.contains('["cancelFullScreen is deprecated. Use exitFullScreen instead."]'), 'deprecation logged').toBe(true);
+    });
+
+    test('the namespace members are those of fullScreenApi', function() {
+        const api = OpenSeadragon.fullScreenApi;
+        expect(Object.keys(api).sort(), 'members').toStrictEqual(['cancelFullScreen', 'exitFullScreen', 'fullScreenErrorEventName',
+            'fullScreenEventName', 'getFullScreenElement', 'isFullScreen', 'requestFullScreen', 'supportsFullScreen']);
+        for (const key of Object.keys(api)) {
+            expect(OpenSeadragon[key], key).toBe(api[key]);
+        }
+    });
+
+    test('without an API, nothing is supported', function() {
+        const api = detectFullScreenApi({});
+        expect([api.supportsFullScreen, api.fullScreenEventName, api.fullScreenErrorEventName], 'unsupported').toStrictEqual([false, '', '']);
+        expect([api.getFullScreenElement(), api.isFullScreen()], 'never full screen').toStrictEqual([null, false]);
+        expect(api.requestFullScreen(document.createElement('div')), 'request does nothing').toBe(undefined);
+        expect(api.exitFullScreen(), 'exit does nothing').toBe(undefined);
+    });
+
+    // One prefixed API per row: the document's exit method and element
+    // property, the element's request method, and the event prefix.
+    const prefixes: Array<[string, string, string, string, string]> = [
+        ['IE 11', 'msExitFullscreen', 'msFullscreenElement', 'msRequestFullscreen', 'MSFullscreen'],
+        ['recent WebKit', 'webkitExitFullscreen', 'webkitFullscreenElement', 'webkitRequestFullscreen', 'webkitfullscreen'],
+        ['old WebKit', 'webkitCancelFullScreen', 'webkitCurrentFullScreenElement', 'webkitRequestFullScreen', 'webkitfullscreen'],
+        ['Firefox', 'mozCancelFullScreen', 'mozFullScreenElement', 'mozRequestFullScreen', 'mozfullscreen']
+    ];
+    prefixes.forEach(([browser, exit, current, request, events]) => {
+        test('detects the ' + browser + ' API', function() {
+            const calls: string[] = [];
+            const doc = {
+                [exit]() {
+                    calls.push('exit');
+                },
+                [current]: null
+            } as PrefixedFullScreenDocument;
+            const element = { [request]: () => calls.push('request') } as unknown as Element;
+            const api = detectFullScreenApi(doc);
+
+            expect(api.supportsFullScreen, 'supported').toBe(true);
+            const ms = events === 'MSFullscreen';
+            expect(api.fullScreenEventName, 'change event').toBe(events + (ms ? 'Change' : 'change'));
+            expect(api.fullScreenErrorEventName, 'error event').toBe(events + (ms ? 'Error' : 'error'));
+            expect(api.isFullScreen(), 'not full screen').toBe(false);
+            doc[current] = element;
+            expect(api.getFullScreenElement(), 'the full screen element').toBe(element);
+            expect(api.isFullScreen(), 'full screen').toBe(true);
+
+            api.requestFullScreen(element);
+            api.exitFullScreen();
+            api.cancelFullScreen();
+            expect(calls, 'request, exit, exit').toStrictEqual(['request', 'exit', 'exit']);
+            expect(testLog.error.contains('["cancelFullScreen is deprecated. Use exitFullScreen instead."]'), 'deprecation logged').toBe(true);
+        });
+    });
+
+    test('the standard API wins over a prefixed one', function() {
+        const api = detectFullScreenApi({
+            exitFullscreen: () => Promise.resolve(),
+            webkitExitFullscreen() {}
+        });
+        expect(api.fullScreenEventName, 'standard event').toBe('fullscreenchange');
     });
 });
