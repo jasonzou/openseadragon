@@ -284,6 +284,8 @@ Add to the `.ts` block of `eslint.config.js`:
 | `@typescript-eslint/no-explicit-any`: warn | Allows `any` during conversion but keeps the count visible. Tighten after phase 8. |
 | `@typescript-eslint/ban-ts-comment` with `ts-expect-error` + description allowed | Temporary holes must explain themselves. |
 
+**Done on 2026-12-03 (branch `ts/p0-eslint-rules`, PR #2 in §10):** a block in `eslint.config.js` for `src/**/*.ts` only (the code lowered to ES5; the Vitest harness in `test/vitest/` is not). typescript-eslint 8.74's `recommended` already had `ban-ts-comment` on and `no-explicit-any` as an *error*, so the change is: the two `no-restricted-syntax` bans with the reasons above as messages; `no-explicit-any` relaxed to `warn`; `ban-ts-comment` options pinned (`ts-ignore` and `ts-nocheck` banned, `ts-expect-error` needs a description of at least 10 characters). The current sources pass with no warnings. Each rule was checked against a probe file: `#field` declaration and access, `enum`, `any`, `@ts-ignore`, `@ts-expect-error` with no or a short description are reported; one with a longer description is not.
+
 ### 2.3 Accessors are non-enumerable after ES5 lowering
 
 TS lowers `get x()` to `Object.defineProperty(Proto, "x", { get, set, enumerable: false, configurable: true })`, while methods stay enumerable assignments. **`$.extend` copies own enumerable properties (accessors included, but only enumerable ones), so TS accessors are not inherited** by `$.extend`-style subclasses. Native `extends` keeps them.
@@ -778,7 +780,7 @@ Dependencies are shown as "after". TS and Rust PRs can run in parallel where the
 | # | PR | After |
 | --- | --- | --- |
 | 1 | P0: `downlevelIteration` + `ES5Lowering` test (§2.1; `importHelpers` measured and deferred) **— done, `ts/p0-downlevel-iteration`** | – |
-| 2 | P0: ESLint TS rules (§2.2) | – |
+| 2 | P0: ESLint TS rules (§2.2) **— done, `ts/p0-eslint-rules`** | – |
 | 3 | P0: `inherit.ts` helper (§2.6), baselines recorded (§2.5) **— done, `ts/p0-inherit-baselines` (perf pages still manual)** | 1 |
 | 4 | T1.1 displayrectangle **— done, `ts/displayrectangle`** | 1 |
 | 5 | T1.2 spring **— done, `ts/spring`** | 1 |

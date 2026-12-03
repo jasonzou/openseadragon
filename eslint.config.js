@@ -123,6 +123,33 @@ module.exports = [
         }
     },
     {
+        // TypeScript that the bundle lowers to ES5 (osd:typescript-es5 in
+        // vite.config.mjs): syntax whose lowered form changes behaviour.
+        files: typescriptSources,
+        rules: {
+            "no-restricted-syntax": ["error",
+                {
+                    selector: "PrivateIdentifier",
+                    message: "Use the TypeScript `private` keyword: ES5 lowers #fields to a module-level WeakMap, which is slower and hides them from plugins."
+                },
+                {
+                    selector: "TSEnumDeclaration",
+                    message: "Use an `as const` object: a TS enum adds reverse-mapping keys (Placement[0] === \"CENTER\"), which changes Object.keys."
+                }
+            ],
+            // Allowed while modules are converted, but kept visible; to be
+            // tightened once src/ is all TypeScript.
+            "@typescript-eslint/no-explicit-any": ["warn"],
+            // Temporary type holes must say why.
+            "@typescript-eslint/ban-ts-comment": ["error", {
+                "ts-expect-error": "allow-with-description",
+                "ts-ignore": true,
+                "ts-nocheck": true,
+                "minimumDescriptionLength": 10
+            }]
+        }
+    },
+    {
         files: nodeModules,
         languageOptions: {
             ecmaVersion: "latest",
