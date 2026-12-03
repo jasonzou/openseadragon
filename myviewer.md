@@ -312,6 +312,17 @@ It also has to handle a module with several exports (§4.6). The loop replaces *
 - `npm run audit-dts` output (expected differences).
 - Manual perf pages, served by `npm run dev`: `test/demo/drawerperformance.html`, `test/demo/memorycheck.html`, `test/demo/tilecache-pipeline-audit.html`, `test/demo/collections/`. Record FPS/time to first full render at a fixed window size. These numbers gate the Rust steps (§8).
 
+**Recorded on 2026-12-03** at commit `c8e5428b` (branch `ts/p0-inherit-baselines`: master + PR #1 + `inherit.ts`), measured in a clean worktree so uncommitted work in the main checkout was not counted. Node 26.13.1, Chromium from `@vitest/browser-playwright`.
+
+| Baseline | Value |
+| --- | --- |
+| `openseadragon.min.js` | 364,927 B raw; 91.01 kB gzipped by `npm run bundlesize` (limits 375 kB / 95 kB); 90,409 B with `gzip -9` |
+| `openseadragon.js` (unminified) | 1,049,672 B |
+| `npm test` suite | 46 files, 523 tests, all passing, 40.5 s |
+| `npm run audit-dts` | src: 118 top-level symbols, 560 prototype members. d.ts: 231 top-level declarations, 1,366 class members. Missing from `types/index.d.ts`: 19 top-level (e.g. `console`, `Promise`, `type`, `isFunction`, `determineDrawer`, `TileSourceCollection`), 26 class members (e.g. `DrawerBase.clear`, `MouseTracker.havePointerEvents`, `WebGLDrawer.initShaderProgram`, `Viewer.openDzi`). In the d.ts but not found in src: 3 (`fullScreenApi`, `InternalCacheRecord`, `Node`; heuristics). |
+| Coverage | `npm run coverage` (Istanbul, 523/523 passing): lines 76.4% (7,579/9,919), statements 76.5%, branches 66.5%, functions 75.7%. **Below the ~70% line target of §3 step 2** (add tests first, against the JS): `fullscreen` 25.8%, `referencestrip` 45.2%, `tile` 49.5%, `dzitilesource` 59.4%, `openseadragon` 60.3%, `tilecache` 68.0%, `mousetracker` 68.8% (`profiler.js` 0%, not in the bundle). 70–80%: `drawerbase` 70.6, `iristilesource` 71.7, `canvasdrawer` 72.0, `datatypeconverter` 72.8, `viewer` 76.1, `webgldrawer` 77.0, `iiptilesource` 77.6, `tilesource` 79.2, `navigator` 79.6. 80–99%: `controldock` 80.0, `viewport` 82.3, `iiiftilesource` 82.6, `spring` 83.9, `button` 85.4, `world` 86.4, `priorityqueue` 87.9, `tiledimage` 88.9, `overlay` 91.4, `buttongroup` 92.9, `imageloader` 93.3, `eventsource` 93.5, `zoomifytilesource` 94.3, `imagetilesource` 95.7, `htmldrawer` 96.1, `legacytilesource` 98.5, `rectangle` 99.5. 100%: `control`, `displayrectangle`, `matrix3`, `osmtilesource`, `placement`, `point`, `strings`, `tilesourcecollection`, `tmstilesource`, `internal/*`. (Note: coverage must run from a checkout with its own `node_modules`; a symlinked one makes the browser fail to load `@vitest/coverage-istanbul/browser` and every file reports 0%.) |
+| Perf pages | **Not recorded yet.** Needs a person on real hardware: the pages load remote images and their FPS needs interaction; headless Chromium with software WebGL would not give a meaningful gate for §8. |
+
 ### 2.6 A shared helper for `apply`-style super calls
 
 A derived class cannot swap `super()` for `Base.call(this, …)`: TypeScript reports `TS2377` (constructors for derived classes must contain a 'super' call) and `TS17009`. Outside `extends`, `Base.call(this, …)` is accepted but untyped. For mixins into classes that don't `extends` the base (§4.4), add `src/internal/inherit.ts`:
@@ -324,6 +335,8 @@ export function callAsFunction<T>(Ctor: abstract new (...args: never[]) => unkno
 ```
 
 This is a TS-only import with no side effects, so it doesn't need a line in `src/index.ts`. It is used for `EventSource` mixins (§4.4). It type-checks under the repo's strict options and accepts class constructors, including ones declared in `types/index.d.ts`; it rejects plain call-signature functions and does not check `args` or `self`.
+
+**Done on 2026-12-03 (branch `ts/p0-inherit-baselines`, PR #3 in §10):** `src/internal/inherit.ts` exactly as above, with `test/modules/inherit.ts` (suite `Inherit`, 4 tests): a converted class as base (`Rect` → the `DisplayRect` pattern), a legacy mixin (`EventSource` → the `Viewer`/`World` pattern, handlers fire), the no-arguments default, and the type-level rejection of a plain function (a `@ts-expect-error` that `tsconfig.test.json` would report as unused if the call compiled). Note for §4.1/§4.4: a base constructor that calls its own prototype methods (`Rect` normalises the rotation through `getBottomLeft()` etc.) only works when the subclass copies the base prototype *before* calling it — which is the order `displayrectangle.js` already uses.
 
 ---
 
@@ -735,7 +748,7 @@ Dependencies are shown as "after". TS and Rust PRs can run in parallel where the
 | --- | --- | --- |
 | 1 | P0: `downlevelIteration` + `ES5Lowering` test (§2.1; `importHelpers` measured and deferred) **— done, `ts/p0-downlevel-iteration`** | – |
 | 2 | P0: ESLint TS rules (§2.2) | – |
-| 3 | P0: `inherit.ts` helper (§2.6), baselines recorded (§2.5) | 1 |
+| 3 | P0: `inherit.ts` helper (§2.6), baselines recorded (§2.5) **— done, `ts/p0-inherit-baselines` (perf pages still manual)** | 1 |
 | 4 | T1.1 displayrectangle | 1 |
 | 5 | T1.2 spring | 1 |
 | 6 | tests: priorityqueue → T1.3 priorityqueue | 1 |
