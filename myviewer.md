@@ -301,6 +301,8 @@ and throws when it is missing. Enum objects (`Placement`, `ButtonState`, `Contro
 - **value-only alias** `var getString: typeof TS$getString;` (no `type` line), for functions;
 - **enum alias**, same as the class pair. The TS source exports both `const Placement` and `type Placement`, and the emitted `export declare const Placement: …; export type Placement = …;` becomes `const Placement: …; type Placement = …;` inside the namespace once `readDeclarations()` strips `export declare`.
 
+**Done for generic classes (T1.3):** the alias pair may carry type parameters (`type PriorityQueue<K = any, V = any> = TS$PriorityQueue<K, V>;`) and be followed by an alias namespace (`namespace PriorityQueue { type Node<K, V> = TS$PriorityQueue.Node<K, V>; }`), which is replaced together with the pair. The value-only alias is still to do.
+
 Change the marker match so the `type` line is optional, and add a `scripts/build-types.test.mjs` (Node `--test`) case for each form. Settle this in the `placement` PR (phase 1) so every later non-class module reuses it.
 
 It also has to handle a module with several exports (§4.6). The loop replaces *every* alias pair with *all* top-level declarations of that source's `.d.ts`, so two aliases for one file (say `TileCache` and `CacheRecord`) would inline the same classes twice and fail the final duplicate-identifier check. Inline each source once and drop the remaining alias pairs for it.
@@ -457,7 +459,7 @@ Each row is one PR unless marked "group".
 | --- | --- | --- |
 | T1.1 | `displayrectangle` | `class DisplayRect extends Rect`. Rect is already TS/ES5, so this is the first TS→TS subclass. **Done 2026-12-03, branch `ts/displayrectangle`:** generated declaration identical to the hand-written one; found and fixed the `extends` prototype-shape problem (§4.2); a DisplayRect is now `instanceof Rect` (changelog). Clean-worktree `npm test`: 46 files, 526 tests; `openseadragon.min.js` 364,927 → 366,184 B (91.01 → 91.52 kB gzipped), mostly the inline `__extends` helper, which every `extends` module will repeat — re-measure `importHelpers` (§2.1) when the tile sources start. |
 | T1.2 | `spring` | Used by `Viewport` (`centerSpringX/Y`, `zoomSpring`). Pure math; add tests for `update()` with fixed timestamps if coverage is thin. **Done 2026-12-03, branch `ts/spring`:** typed constructor unchanged, legacy `(initialValue, config)` form kept at runtime via the implementation signature; `TSpringObj` now generated (`_logValue` internal); `prototype.constructor` is `Spring` instead of `Object`. Needed `extend(...objects)` in `types/index.d.ts` (was declared with no parameters) and the private `$.console` in the `src/openseadragon.d.ts` bridge — **the bridge is where private namespace members used by converted modules go.** Tests 2 → 8. `openseadragon.min.js` 366,212 B (91.51 kB gzipped). |
-| T1.3 | `priorityqueue` | Native classes → TS. No dedicated test file: **add `test/modules/priorityqueue.ts`** first (used by the converter's shortest-path search). |
+| T1.3 | `priorityqueue` | Native classes → TS. No dedicated test file: **add `test/modules/priorityqueue.ts`** first (used by the converter's shortest-path search). **Done 2026-12-03:** tests first on branch `tests/priorityqueue` (14 tests, 100% lines / 87.9% branches of the JS), which found and fixed `containsKey` comparing the key against node *values* (changelog); conversion on `ts/priorityqueue`. `PriorityQueue.Node<K, V>` keeps its public type through a `declare namespace` merged with the class (the runtime `Node` class is checked against it); heap internals are `@internal`; the generic defaults stay `any` (eslint-disabled with a reason). Was a native class, is now an ES5 constructor (shape test added). Needed the `build-types.mjs` extension for generic alias pairs plus a nested alias namespace (§2.4). `openseadragon.min.js` 366.67 kB (91.59 kB gzipped). |
 | T1.4 | `placement` | First enum (§4.3) and the `build-types.mjs` extension (§2.4). |
 | T1.5 | `strings` | First namespace-function module (§4.5). |
 | T1.6 | `fullscreen` | Browser-prefixed API detection. Type the vendor-prefixed members with a local interface, not `any`. Add direct tests (stub `document.fullscreenEnabled`). |
@@ -753,7 +755,7 @@ Dependencies are shown as "after". TS and Rust PRs can run in parallel where the
 | 3 | P0: `inherit.ts` helper (§2.6), baselines recorded (§2.5) **— done, `ts/p0-inherit-baselines` (perf pages still manual)** | 1 |
 | 4 | T1.1 displayrectangle **— done, `ts/displayrectangle`** | 1 |
 | 5 | T1.2 spring **— done, `ts/spring`** | 1 |
-| 6 | tests: priorityqueue → T1.3 priorityqueue | 1 |
+| 6 | tests: priorityqueue → T1.3 priorityqueue **— done, `tests/priorityqueue` → `ts/priorityqueue`** | 1 |
 | 7 | T1.4 placement + `build-types.mjs` enum/value aliases (§2.4) | 1 |
 | 8 | T1.5 strings, T1.6 fullscreen (+tests) | 7 |
 | 9 | W0: Rust workspace, build script, loader, options, MIME, CI, size limits | 1 |
