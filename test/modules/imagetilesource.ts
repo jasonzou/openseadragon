@@ -164,3 +164,53 @@ describe('ImageTileSource', function() {
     });
 
 });
+
+describe('ImageTileSourceLoading', function() {
+
+    function job(source, level, outcome) {
+        // a stand-in for the ImageJob the loader would pass
+        return <OpenSeadragon.ImageJob><unknown>{
+            postData: source.getTilePostData(level, 0, 0),
+            finish: (data, request, type) => outcome.push(['finish', data, type]),
+            fail: message => outcome.push(['fail', message])
+        };
+    }
+
+    test('a missing image raises open-failed and clears the image', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers<void>();
+        const source = new OpenSeadragon.ImageTileSource({ url: '/test/data/does-not-exist.png' });
+        source.addHandler('open-failed', function(event) {
+            expect.soft([event.message, event.source], 'message and source')
+                .toStrictEqual(['Error loading image at /test/data/does-not-exist.png', '/test/data/does-not-exist.png']);
+            expect.soft(source.image, 'no image').toBe(null);
+            done();
+        });
+        await finished;
+    });
+
+    test('downloadTileStart gives the image itself at full size and fails outside the pyramid', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers<void>();
+        const source = new OpenSeadragon.ImageTileSource({ url: '/test/data/A.png', crossOriginPolicy: 'Anonymous' });
+        source.addHandler('ready', function() {
+            expect.soft(source.image.crossOrigin, 'crossOriginPolicy reaches the image').toBe('anonymous');
+            expect.soft([source.width, source.height, source.tileOverlap, source.minLevel], 'configured from the image')
+                .toStrictEqual([source.image.naturalWidth, source.image.naturalHeight, 0, 0]);
+            const outcome = [];
+            source.downloadTileStart(job(source, source.maxLevel, outcome));
+            source.downloadTileStart(job(source, source.maxLevel + 1, outcome));
+            expect.soft(outcome, 'image, then a failure').toStrictEqual([
+                ['finish', source.image, 'image'],
+                ['fail', 'Invalid level ' + (source.maxLevel + 1) + ' for plain image source. Did you forget to set buildPyramid=true?']
+            ]);
+            done();
+        });
+        await finished;
+    });
+
+    test('supports and equals', function() {
+        const source = new OpenSeadragon.ImageTileSource({ url: 'a.jpg' });
+        expect(source.supports({ type: 'image' }), 'image').toBe(true);
+        expect(source.supports({ type: 'dzi' }), 'other type').toBe(false);
+        expect(source.supports({}), 'no type').toBeFalsy();
+    });
+});
