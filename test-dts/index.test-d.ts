@@ -447,3 +447,50 @@ expectType<OpenSeadragon.Point>(OpenSeadragon.getWindowSize());
 expectType<void>(OpenSeadragon.setElementTouchAction("id", "pan-x pan-y"));
 expectType<string>(OpenSeadragon.version.versionStr);
 expectType<boolean>(OpenSeadragon.supportsCanvas);
+
+// ImageLoader, ImageJob, BatchImageJob
+const imageLoader = new OpenSeadragon.ImageLoader({ jobLimit: 4, timeout: 1000, tileRetryMax: 2, tileRetryDelay: 100 });
+expectType<number>(imageLoader.jobLimit);
+expectType<number>(imageLoader.tileRetryMax);
+expectType<Array<OpenSeadragon.ImageJob | OpenSeadragon.BatchImageJob>>(imageLoader.jobQueue);
+expectType<OpenSeadragon.ImageJob[]>(imageLoader.failedTiles);
+expectType<boolean>(imageLoader.canAcceptNewJob());
+expectType<void>(imageLoader.clear());
+expectType<void>(imageLoader.clear(true));
+const jobSource = new OpenSeadragon.TileSource({ width: 10, height: 10 });
+expectType<boolean>(imageLoader.addJob({
+    src: "tile.png",
+    source: jobSource,
+    crossOriginPolicy: false,
+    ajaxHeaders: null,
+    postData: { k: "v" },
+    callback: (data, errorMsg, request, dataType, tries) => {
+        expectType<string | null>(errorMsg);
+        expectType<XMLHttpRequest | null>(request);
+        expectType<string | null | undefined>(dataType);
+        expectType<number>(tries);
+    },
+    abort: () => {},
+}));
+expectType<boolean>(imageLoader.addJob({ source: jobSource, callback: () => {} }));
+expectError(imageLoader.addJob({ source: jobSource, callback: (data: unknown, errorMsg: number) => {} }));
+expectError(new OpenSeadragon.ImageLoader({ jobLimit: "4" }));
+
+const imageJob = new OpenSeadragon.ImageJob({ src: "tile.png", source: jobSource, callback: (job) => expectType<OpenSeadragon.ImageJob>(job) });
+expectType<string>(imageJob.src);
+expectType<number | null>(imageJob.jobId);
+expectType<string | null>(imageJob.errorMsg);
+expectType<string | null | undefined>(imageJob.dataType);
+expectType<string | boolean>(imageJob.crossOriginPolicy);
+expectType<void>(imageJob.finish(new Image(), null, "image"));
+expectType<void>(imageJob.finish(new Image(), null));
+expectType<void>(imageJob.fail("failed", null));
+expectType<void>(imageJob.abort());
+expectType<void>(imageJob.abort("reason"));
+
+const batchJob = new OpenSeadragon.BatchImageJob({ source: jobSource, jobs: [imageJob] });
+expectType<OpenSeadragon.ImageJob[]>(batchJob.jobs);
+expectType<void>(batchJob.start());
+expectType<void>(batchJob.abort());
+expectType<void>(batchJob.fail("failed", null));
+expectError(new OpenSeadragon.BatchImageJob({ jobs: [imageJob] }));

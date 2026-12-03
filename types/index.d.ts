@@ -21,6 +21,7 @@ import { TmsTileSource as TS$TmsTileSource, TmsTileSourceOptions as TS$TmsTileSo
 import { OsmTileSource as TS$OsmTileSource, OsmTileSourceOptions as TS$OsmTileSourceOptions } from "../src/osmtilesource";
 import { ZoomifyTileSource as TS$ZoomifyTileSource, ZoomifyTileSourceOptions as TS$ZoomifyTileSourceOptions } from "../src/zoomifytilesource";
 import { LegacyTileSource as TS$LegacyTileSource, LegacyTileSourceLevel as TS$LegacyTileSourceLevel } from "../src/legacytilesource";
+import { ImageJob as TS$ImageJob, TImageJobOptions as TS$TImageJobOptions, ImageJobOptions as TS$ImageJobOptions, BatchImageJob as TS$BatchImageJob, BatchImageJobOptions as TS$BatchImageJobOptions, ImageLoader as TS$ImageLoader, ImageLoaderOptions as TS$ImageLoaderOptions } from "../src/imageloader";
 import { wasmStatus as TS$wasmStatus, WasmStatus as TS$WasmStatus, WasmModuleStatus as TS$WasmModuleStatus, WasmMode as TS$WasmMode } from "../src/wasm/loader";
 import { fullScreenApi as TS$fullScreenApi, FullScreenApi as TS$FullScreenApi, supportsFullScreen as TS$supportsFullScreen, isFullScreen as TS$isFullScreen, getFullScreenElement as TS$getFullScreenElement, requestFullScreen as TS$requestFullScreen, exitFullScreen as TS$exitFullScreen, cancelFullScreen as TS$cancelFullScreen, fullScreenEventName as TS$fullScreenEventName, fullScreenErrorEventName as TS$fullScreenErrorEventName } from "../src/fullscreen";
 
@@ -192,7 +193,7 @@ declare namespace OpenSeadragon {
         url: string;
         success: (request: XMLHttpRequest) => void;
         error: (request: XMLHttpRequest, exception?: unknown) => void;
-        headers?: object;
+        headers?: object | null;
         responseType?: XMLHttpRequestResponseType;
         /** POST data (GET when null or missing), e.g. from TileSource#getTilePostData. */
         postData?: unknown;
@@ -833,96 +834,16 @@ declare namespace OpenSeadragon {
     type IrisTileSource = TS$IrisTileSource;
     type IrisTileSourceOptions = TS$IrisTileSourceOptions;
 
-    interface TImageJobOptions {
-        src?: string;
-        tile?: Tile;
-        source?: TileSource;
-        loadWithAjax?: boolean;
-        ajaxHeaders?: Record<string, string>;
-        ajaxWithCredentials?: boolean;
-        crossOriginPolicy?: string;
-        postData?: string | null;
-        userData?: any;
-        abort?: () => void;
-        callback?: () => void;
-        timeout?: number;
-        tries?: number;
-    }
-
-    class ImageJob {
-        ajaxHeaders: object;
-        ajaxWithCredentials: boolean;
-        crossOriginPolicy: string;
-        data: any;
-        dataType: string | null;
-        errorMsg: string | null;
-        jobId: number | null;
-        loadWithAjax: boolean;
-        postData: string | object;
-        request: XMLHttpRequest | null;
-        source: TileSource;
-        src: string;
-        tile: Tile;
-        timeout: number;
-        tries: number;
-        userData: any;
-
-        constructor(options: TImageJobOptions);
-        abort(abortMessage?: string): void;
-        fail(errorMessage: string, request: XMLHttpRequest | null): void;
-        finish(
-            data: any,
-            request: XMLHttpRequest | null,
-            dataType?: string,
-        ): void;
-    }
-
-    interface BatchImageJobOptions {
-        source: TileSource;
-        jobs: ImageJob[];
-        callback?: (job: BatchImageJob) => void;
-        abort?: () => void;
-        timeout?: number;
-    }
-
-    class BatchImageJob {
-        data: any;
-        dataType: string | null;
-        errorMsg: string | null;
-        jobId: number | null;
-        jobs: ImageJob[];
-        request: XMLHttpRequest | null;
-        source: TileSource;
-        timeout: number;
-
-        constructor(options: BatchImageJobOptions);
-        abort(abortMessage?: string): void;
-        fail(errorMessage: string, request: XMLHttpRequest | null): void;
-        finish(
-            data: any,
-            request: XMLHttpRequest | null,
-            dataType?: string,
-        ): void;
-        start(): void;
-    }
-
-    interface ImageLoaderOptions {
-        jobLimit?: number;
-        timeout?: number;
-    }
-
-    class ImageLoader {
-        jobLimit: number;
-        jobQueue: Array<ImageJob | BatchImageJob>;
-        jobsInProgress: number;
-        timeout: number;
-
-        constructor(options: ImageLoaderOptions);
-
-        addJob(options: TImageJobOptions): boolean;
-        canAcceptNewJob(): boolean;
-        clear(cancelRetries: boolean): void;
-    }
+    var ImageJob: typeof TS$ImageJob;
+    type ImageJob = TS$ImageJob;
+    type TImageJobOptions = TS$TImageJobOptions;
+    type ImageJobOptions = TS$ImageJobOptions;
+    var BatchImageJob: typeof TS$BatchImageJob;
+    type BatchImageJob = TS$BatchImageJob;
+    type BatchImageJobOptions = TS$BatchImageJobOptions;
+    var ImageLoader: typeof TS$ImageLoader;
+    type ImageLoader = TS$ImageLoader;
+    type ImageLoaderOptions = TS$ImageLoaderOptions;
 
     var ImageTileSource: typeof TS$ImageTileSource;
     type ImageTileSource = TS$ImageTileSource;

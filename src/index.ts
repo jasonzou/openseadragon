@@ -43,7 +43,7 @@ import "./rectangle";
 import "./referencestrip.js";
 import "./displayrectangle";
 import "./spring";
-import "./imageloader.js";
+import "./imageloader";
 import "./tile.js";
 import "./overlay.js";
 import "./drawerbase.js";

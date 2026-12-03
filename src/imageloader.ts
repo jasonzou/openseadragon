@@ -32,7 +32,76 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-(function($){
+import $ from "./openseadragon.js";
+import { TileSource } from "./tilesource";
+
+/**
+ * Options of {@link OpenSeadragon.ImageLoader#addJob}, which uses them to
+ * create the {@link OpenSeadragon.ImageJob}.
+ */
+export interface TImageJobOptions {
+    /** URL of the image to download. */
+    src?: string;
+    /** Tile the data belongs to. Not used by the loader itself; it serves custom tile sources. */
+    tile?: $.Tile;
+    /** Image loading strategy definition. */
+    source?: TileSource;
+    /** Whether to load this image with AJAX. */
+    loadWithAjax?: boolean;
+    /** Headers to add to the image request if using AJAX. */
+    ajaxHeaders?: Record<string, string> | null;
+    /** Whether to set withCredentials on AJAX requests. */
+    ajaxWithCredentials?: boolean;
+    /** CORS policy to use for downloads (`false` for none). */
+    crossOriginPolicy?: string | boolean;
+    /** HTTP POST data (see {@link OpenSeadragon.TileSource#getTilePostData}), or null. */
+    postData?: string | object | null;
+    /** User workspace to populate with helper variables. */
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the published type, unchanged
+    userData?: any;
+    /** Called when the job is aborted. */
+    abort?: () => void;
+    /** Called once the image has been downloaded, or has failed for good. */
+    callback?: (
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- whatever the tile source finished the job with
+        data: any,
+        errorMsg: string | null,
+        request: XMLHttpRequest | null,
+        dataType: string | null | undefined,
+        tries: number
+    ) => void;
+    /** The max number of milliseconds that the job may take to complete. */
+    timeout?: number;
+    /** Actual number of the current try. */
+    tries?: number;
+}
+
+/** Options of the {@link OpenSeadragon.ImageJob} constructor. */
+export interface ImageJobOptions extends Omit<TImageJobOptions, "callback"> {
+    /** Called with the job once it has finished or failed. */
+    callback?: (job: ImageJob) => void;
+}
+
+/** Options of {@link OpenSeadragon.BatchImageJob}. */
+export interface BatchImageJobOptions {
+    source: TileSource;
+    jobs: ImageJob[];
+    callback?: (job: BatchImageJob) => void;
+    abort?: () => void;
+    timeout?: number;
+}
+
+/** Options of {@link OpenSeadragon.ImageLoader}. */
+export interface ImageLoaderOptions {
+    /** The number of concurrent image requests (0: no limit). */
+    jobLimit?: number;
+    /** The max number of milliseconds that an image job may take to complete. */
+    timeout?: number;
+    /** How many times a failed tile is retried. */
+    tileRetryMax?: number;
+    /** Milliseconds to wait before each retry. */
+    tileRetryDelay?: number;
+}
 
 /**
  * @class ImageJob
@@ -54,57 +123,65 @@
  * @param {Number} [options.timeout] - The max number of milliseconds that this image job may take to complete.
  * @param {Number} [options.tries] - Actual number of the current try.
  */
-$.ImageJob = function(options) {
-
+export class ImageJob {
     /**
      * Private parameter. Called automatically once image has been downloaded
      *   (triggered by finish).
      * @member {function} callback
      * @memberof OpenSeadragon.ImageJob#
      * @private
+     * @internal
      */
+    declare callback: (job: ImageJob) => void;
 
     /**
      * URL of image (or other data item that will be rendered) to download.
      * @member {string} src
      * @memberof OpenSeadragon.ImageJob#
      */
+    declare src: string;
 
     /**
      * Tile that owns the load. Note the data might be shared between tiles.
      * @member {OpenSeadragon.Tile} tile
      * @memberof OpenSeadragon.ImageJob#
      */
+    declare tile: $.Tile;
 
     /**
      * TileSource that initiated the load and owns the tile. Note the data might be shared between tiles and tile sources.
      * @member {OpenSeadragon.TileSource} source
      * @memberof OpenSeadragon.ImageJob#
      */
+    declare source: TileSource;
 
     /**
      * Whether to load this image with AJAX.
      * @member {boolean} loadWithAjax
      * @memberof OpenSeadragon.ImageJob#
      */
+    declare loadWithAjax: boolean;
 
     /**
      * Headers to add to the image request if using AJAX.
      * @member {Object.<string, string>} ajaxHeaders
      * @memberof OpenSeadragon.ImageJob#
      */
+    declare ajaxHeaders: Record<string, string> | null;
 
     /**
      * Whether to set withCredentials on AJAX requests.
      * @member {boolean} ajaxWithCredentials
      * @memberof OpenSeadragon.ImageJob#
      */
+    declare ajaxWithCredentials: boolean;
 
     /**
      * CORS policy to use for downloads
      * @member {String} crossOriginPolicy
      * @memberof OpenSeadragon.ImageJob#
      */
+    declare crossOriginPolicy: string | boolean;
 
     /**
      * HTTP POST data to send with the request
@@ -112,20 +189,23 @@ $.ImageJob = function(options) {
      *   in k=v&k2=v2... form, see TileSource::getTilePostData) or null
      * @memberof OpenSeadragon.ImageJob#
      */
+    declare postData: string | object | null;
 
     /**
      * Data object which will contain downloaded image data.
      * @member {Image|*} data data object, by default an Image object (depends on TileSource)
      * @memberof OpenSeadragon.ImageJob#
      */
-    this.data = null;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the published type, unchanged
+    declare data: any;
 
     /**
      * User workspace to populate with helper variables
      * @member {*} userData to append custom data and avoid namespace collision
      * @memberof OpenSeadragon.ImageJob#
      */
-    this.userData = {};
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the published type, unchanged
+    declare userData: any;
 
     /**
      * Error message holder. The final error message, default null (set by finish).
@@ -133,7 +213,7 @@ $.ImageJob = function(options) {
      * @memberof OpenSeadragon.ImageJob#
      * @private
      */
-    this.errorMsg = null;
+    declare errorMsg: string | null;
 
     /**
      * Private parameter. The max number of milliseconds that
@@ -142,21 +222,35 @@ $.ImageJob = function(options) {
      * @memberof OpenSeadragon.ImageJob#
      * @private
      */
-    this.timeout = $.DEFAULT_SETTINGS.timeout;
+    declare timeout: number;
 
     /**
      * Flag if part of batch query.
      * @member {boolean} isBatched
      * @memberof OpenSeadragon.ImageJob#
      * @private
+     * @internal
      */
-    this.isBatched = false;
+    declare isBatched: boolean;
 
+    /** The pending timeout while the job runs (-1 when batched), null once it has completed. */
+    declare jobId: number | null;
+    /** Number of attempts started so far. */
+    declare tries: number;
+    /** The request the job finished or failed with, if the tile source passed one. */
+    declare request: XMLHttpRequest | null;
+    /** The data type the job finished with (null after a failure, undefined before completion). */
+    declare dataType: string | null | undefined;
 
-    $.extend(true, this, {
-        jobId: null,
-        tries: 0,
-    }, options);
+    /**
+     * Called automatically when the job times out.
+     *   Usage: if you decide to abort the request (no fail/finish will be called), call context.abort().
+     *   Until start() runs, this is the abort callback passed in the options.
+     * @member {function} abort
+     * @memberof OpenSeadragon.ImageJob#
+     * @param {string} abortMessage description of reason
+     */
+    declare abort: (abortMessage?: string) => void;
 
     /**
      * Private supplied abort callback, captured before start() replaces
@@ -167,59 +261,73 @@ $.ImageJob = function(options) {
      * @member {function} _callerAbort
      * @memberof OpenSeadragon.ImageJob#
      * @private
+     * @internal
      */
-    this._callerAbort = typeof this.abort === "function" ? this.abort : null;
-};
+    declare _callerAbort: (() => void) | null;
 
-$.ImageJob.prototype = {
+    /** @internal The ImageLoader generation the job was created in (see ImageLoader#clear). */
+    declare _generation?: number;
+
+    /** @internal Set on a child of a BatchImageJob: restores the job's own finish and fail. */
+    declare unbatch?: (this: ImageJob) => void;
+
+    constructor(options: ImageJobOptions) {
+        this.data = null;
+        this.userData = {};
+        this.errorMsg = null;
+        this.timeout = $.DEFAULT_SETTINGS.timeout as number;
+        this.isBatched = false;
+
+        $.extend(true, this, {
+            jobId: null,
+            tries: 0,
+        }, options);
+
+        this._callerAbort = typeof this.abort === "function" ? this.abort as () => void : null;
+    }
+
     /**
      * Starts the image job.
      * @method
      * @private
+     * @internal
      * @memberof OpenSeadragon.ImageJob#
      */
-    start: function() {
+    start(): void {
         this.tries++;
 
-        const self = this;
         // Captured at construction: see ImageJob#_callerAbort. Must not be re-read from this.abort,
         // which on a retry is the closure installed by the previous start().
         const selfAbort = this._callerAbort;
 
-        /**
-         * Called automatically when the job times out.
-         *   Usage: if you decide to abort the request (no fail/finish will be called), call context.abort().
-         * @member {function} abort
-         * @memberof OpenSeadragon.ImageJob#
-         * @param {string} abortMessage description of reason
-         */
-        this.abort = function(abortMessage) {
+        this.abort = (abortMessage?: string) => {
             // this should call finish or fail
-            self.source.downloadTileAbort(self);
+            this.source.downloadTileAbort(this);
             if (typeof selfAbort === "function") {
                 selfAbort();
             }
-            self.fail(abortMessage || "Image load aborted.", null);
+            this.fail(abortMessage || "Image load aborted.", null);
         };
 
-        this.jobId = window.setTimeout(function () {
-            self.abort("Image load exceeded timeout (" + self.timeout + " ms)");
+        this.jobId = window.setTimeout(() => {
+            this.abort("Image load exceeded timeout (" + this.timeout + " ms)");
         }, this.timeout);
 
         this.source.downloadTileStart(this);
-    },
+    }
 
     /**
      * Prepares the image job to be part of batched mode. It does not override abort
      * callback and does not set timeout, nor call any tile source APIs. Managed by parent batch.
      * @method
      * @private
+     * @internal
      * @memberof OpenSeadragon.ImageJob#
      */
-    prepareForBatch: function() {
+    prepareForBatch(): void {
         this.tries++;
         this.jobId = -1;  // ensures methods above work, calling clearTimeout is noop
-    },
+    }
 
     /**
      * Finish this job. Should be called unless abort() was executed upon successful data retrieval.
@@ -231,7 +339,7 @@ $.ImageJob.prototype = {
      *   fallback compatibility behavior: dataType treated as errorMessage if data is falsey value
      * @memberof OpenSeadragon.ImageJob#
      */
-    finish: function(data, request, dataType) {
+    finish(data: unknown, request: XMLHttpRequest | null, dataType?: string): void {
         if (!this.jobId) {
             return;
         }
@@ -250,7 +358,7 @@ $.ImageJob.prototype = {
         this.jobId = null;
 
         this.callback(this);
-    },
+    }
 
     /**
      * Finish this job as a failure. Should be called unless abort() was executed upon unsuccessful request.
@@ -259,7 +367,7 @@ $.ImageJob.prototype = {
      * @param {string} errorMessage description upon failure
      * @param {XMLHttpRequest} request reference to the request if used
      */
-    fail: function(errorMessage, request) {
+    fail(errorMessage: string, request: XMLHttpRequest | null): void {
         // Same guard as finish(): a job completes exactly once. A tile source can report a failure the
         // job already knows about - aborting an XHR, for instance, fires its error handler synchronously
         // from inside downloadTileAbort() - and calling back twice would decrement
@@ -278,7 +386,8 @@ $.ImageJob.prototype = {
 
         this.callback(this);
     }
-};
+}
+$.ImageJob = ImageJob;
 
 /**
  * @class BatchImageJob
@@ -291,31 +400,54 @@ $.ImageJob.prototype = {
  * @param {Function} [options.callback]
  * @param {Function} [options.abort]
  */
-$.BatchImageJob = function(options) {
-    $.extend(true, this, {
-        timeout: $.DEFAULT_SETTINGS.timeout,
-        jobId: null,
-        data: null,
-        dataType: null,
-        errorMsg: null,
-        _completed: false
-    }, options);
+export class BatchImageJob {
+    /** The child jobs, finished or failed individually by the tile source. */
+    declare jobs: ImageJob[];
+    /** The tile source that downloads the batch. */
+    declare source: TileSource;
+    /** The max number of milliseconds that the whole batch may take to complete. */
+    declare timeout: number;
+    /** The pending timeout while the batch runs, null once it has completed. */
+    declare jobId: number | null;
+    /** Always null: the data belongs to the child jobs. */
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the published type, unchanged
+    declare data: any;
+    /** Always null: the data types belong to the child jobs. */
+    declare dataType: string | null;
+    /** The error message the batch failed with, if it did. */
+    declare errorMsg: string | null;
+    /** The request the batch failed with, if any. */
+    declare request: XMLHttpRequest | null;
+    /** @internal Called with the batch once it has completed. */
+    declare callback?: (job: BatchImageJob) => void;
+    /** @internal Children that have finished or failed since start(). */
+    declare _finishedJobs: number;
+    /** @internal Whether the batch has completed (see _complete). */
+    declare _completed: boolean;
 
-    this.jobs = options.jobs || [];
-    this.source = options.source;
-};
+    constructor(options: BatchImageJobOptions) {
+        $.extend(true, this, {
+            timeout: $.DEFAULT_SETTINGS.timeout,
+            jobId: null,
+            data: null,
+            dataType: null,
+            errorMsg: null,
+            _completed: false
+        }, options);
 
-$.BatchImageJob.prototype = {
+        this.jobs = options.jobs || [];
+        this.source = options.source;
+    }
+
     /**
      * Starts the batch job.
      * @method
      * @private
      * @memberof OpenSeadragon.BatchImageJob#
      */
-    start: function() {
+    start(): void {
         this._finishedJobs = 0;
         this._completed = false;
-        const self = this;
 
         /**
          * Called automatically when the job times out.
@@ -324,10 +456,10 @@ $.BatchImageJob.prototype = {
          * @memberof OpenSeadragon.ImageJob#
          * @param {string} abortMessage description of reason
          */
-        this.abort = function(abortMessage) {
+        this.abort = (abortMessage?: string) => {
             // we don't call job.start() for each job, so abort is callable here
-            self.source.downloadTileBatchAbort(self);
-            for (let j of this.jobs) {
+            this.source.downloadTileBatchAbort(this);
+            for (const j of this.jobs) {
                 // Abort only running jobs by checking jobId. In theory, all should finish at once,
                 // but we cannot enforce the logic executed by each batch job. Note that this
                 // 'abort' is not the same as ImageJob.abort() method -- the job was not executed
@@ -336,31 +468,31 @@ $.BatchImageJob.prototype = {
                     j.abort();
                 }
             }
-            self.fail(abortMessage || "Batch image aborted.", null);
+            this.fail(abortMessage || "Batch image aborted.", null);
         };
 
         // Set timeout for the whole batch
         // The batch stays active (jobId set) while abort() fails its children: the wrapped fail below
         // is a noop once jobId is cleared, so clearing it here would release the tiles without ever
         // invoking their callbacks - no tile failure events and no configured retries.
-        this.jobId = window.setTimeout(function () {
-            self.abort("Batch image load exceeded timeout (" + self.timeout + " ms)");
+        this.jobId = window.setTimeout(() => {
+            this.abort("Batch image load exceeded timeout (" + this.timeout + " ms)");
         }, this.timeout);
 
-        const wrap = (fn, job) => {
-            return (...args) => {
+        const wrap = <A extends unknown[]>(fn: (this: ImageJob, ...args: A) => void, job: ImageJob) => {
+            return (...args: A): void => {
                 if (!this.jobId) {
                     return;
                 }
                 this._finishedJobs++;
-                fn.call(job, ...args);
+                fn.apply(job, args);
                 if (this._finishedJobs === this.jobs.length) {
                     this._complete();
                 }
             };
         };
 
-        for (let j of this.jobs) {
+        for (const j of this.jobs) {
             // Handle timeout securely
             const originalFinish = j.finish,
                 originalFail = j.fail;
@@ -375,15 +507,16 @@ $.BatchImageJob.prototype = {
         }
 
         this.source.downloadTileBatchStart(this);
-    },
+    }
 
     /**
      * Aborts a batch job that has not been started yet. Once start() runs it installs its own abort
      * that also tears down the request; this one only exists for jobs still sitting in the queue.
      * Their child jobs still carry the caller-supplied release callback (it resets tile.loading), so
      * dropping the references without calling it strands the tiles as permanently "loading".
+     * @param {string} [abortMessage] description of reason, used by the abort that start() installs
      */
-    abort: function() {
+    abort(abortMessage?: string): void {
         for (let i = 0; i < this.jobs.length; i++) {
             const job = this.jobs[i];
             if (typeof job.abort === "function") {
@@ -391,14 +524,14 @@ $.BatchImageJob.prototype = {
             }
         }
         this.jobs.length = 0;
-    },
+    }
 
     /**
      * Finish is defined as not to throw when accidentally used, but should not be called.
      */
-    finish: function(data, request, dataType) {
+    finish(data: unknown, request: XMLHttpRequest | null, dataType?: string): void {
         $.console.error('Finish call on batch job is not desirable: call finish on individual child jobs!', data, request);
-    },
+    }
 
     /**
      * Finish all batched jobs as a failure. This is available mainly for ImageLoader class logics,
@@ -406,7 +539,7 @@ $.BatchImageJob.prototype = {
      * @param {string} errorMessage description upon failure
      * @param {XMLHttpRequest} request reference to the request if used
      */
-    fail: function(errorMessage, request) {
+    fail(errorMessage: string, request: XMLHttpRequest | null): void {
         if (this._completed) {
             return;
         }
@@ -426,15 +559,16 @@ $.BatchImageJob.prototype = {
         // Failing the last child already completed the parent through the wrapper; _complete() is
         // idempotent so the parent callback (and its jobsInProgress decrement) happens exactly once.
         this._complete();
-    },
+    }
 
     /**
      * Completes the batch exactly once: stops the timeout, deactivates the job and notifies the owner.
      * @method
      * @private
+     * @internal
      * @memberof OpenSeadragon.BatchImageJob#
      */
-    _complete: function() {
+    _complete(): void {
         if (this._completed) {
             return;
         }
@@ -449,7 +583,17 @@ $.BatchImageJob.prototype = {
             this.callback(this);
         }
     }
-};
+}
+$.BatchImageJob = BatchImageJob;
+
+/** Jobs of one tile source waiting to be sent as one BatchImageJob. */
+interface BatchBucket {
+    source: TileSource;
+    jobs: ImageJob[];
+    timer: number | null;
+    waitTimeout: number;
+    maxJobs: number;
+}
 
 /**
  * @class ImageLoader
@@ -459,29 +603,52 @@ $.BatchImageJob.prototype = {
  * @param {Object} options - Options for this ImageLoader.
  * @param {Number} [options.jobLimit] - The number of concurrent image requests. See imageLoaderLimit in {@link OpenSeadragon.Options} for details.
  * @param {Number} [options.timeout] - The max number of milliseconds that an image job may take to complete.
+ * @param {Number} [options.tileRetryMax] - How many times a failed tile is retried. See tileRetryMax in {@link OpenSeadragon.Options}.
+ * @param {Number} [options.tileRetryDelay] - Milliseconds to wait before each retry. See tileRetryDelay in {@link OpenSeadragon.Options}.
  */
-$.ImageLoader = function(options) {
+export class ImageLoader {
+    /** The number of concurrent image requests (0: no limit). */
+    declare jobLimit: number;
+    /** The max number of milliseconds that an image job may take to complete. */
+    declare timeout: number;
+    /** How many times a failed tile is retried. */
+    declare tileRetryMax: number;
+    /** Milliseconds to wait before each retry. */
+    declare tileRetryDelay: number;
+    /** Jobs waiting for a free slot. */
+    declare jobQueue: Array<ImageJob | BatchImageJob>;
+    /** Failed jobs waiting to be retried. */
+    declare failedTiles: ImageJob[];
+    /** Jobs (and batches) running now. */
+    declare jobsInProgress: number;
+    /** @internal Jobs being grouped per tile source, see _stageJobForBatching. */
+    declare _batchBuckets: BatchBucket[];
+    /** @internal setTimeout handles of the pending retries. */
+    declare _retryTimers: number[];
+    /** @internal Bumped by clear(true); see the constructor. */
+    declare _generation: number;
 
-    $.extend(true, this, {
-        jobLimit:       $.DEFAULT_SETTINGS.imageLoaderLimit,
-        timeout:        $.DEFAULT_SETTINGS.timeout,
-        jobQueue:       [],
-        failedTiles:    [],
-        jobsInProgress: 0
-    }, options);
+    constructor(options: ImageLoaderOptions) {
 
-    this._batchBuckets = [];
-    // setTimeout handles for failedTiles entries waiting out tileRetryDelay. Kept so teardown can cancel
-    // them: a retry that fires after Viewer#close() downloads into a world that no longer has the tile.
-    this._retryTimers = [];
-    // Bumped by clear(cancelRetries). Jobs carry the generation they were created in, so a job that was
-    // still in flight when the viewer was torn down can finish without queueing a fresh retry: cancelling
-    // the timers alone does not help, because such a job creates a brand new one when it completes.
-    this._generation = 0;
-};
+        $.extend(true, this, {
+            jobLimit:       $.DEFAULT_SETTINGS.imageLoaderLimit,
+            timeout:        $.DEFAULT_SETTINGS.timeout,
+            tileRetryMax:   $.DEFAULT_SETTINGS.tileRetryMax,
+            tileRetryDelay: $.DEFAULT_SETTINGS.tileRetryDelay,
+            jobQueue:       [],
+            failedTiles:    [],
+            jobsInProgress: 0
+        }, options);
 
-/** @lends OpenSeadragon.ImageLoader.prototype */
-$.ImageLoader.prototype = {
+        this._batchBuckets = [];
+        // setTimeout handles for failedTiles entries waiting out tileRetryDelay. Kept so teardown can cancel
+        // them: a retry that fires after Viewer#close() downloads into a world that no longer has the tile.
+        this._retryTimers = [];
+        // Bumped by clear(cancelRetries). Jobs carry the generation they were created in, so a job that was
+        // still in flight when the viewer was torn down can finish without queueing a fresh retry: cancelling
+        // the timers alone does not help, because such a job creates a brand new one when it completes.
+        this._generation = 0;
+    }
 
     /**
      * Add an unloaded image to the loader queue.
@@ -502,27 +669,26 @@ $.ImageLoader.prototype = {
      * @param {Function} [options.abort] - Called when this image job is aborted.
      * @returns {boolean} true if job was immediatelly started, false if queued
      */
-    addJob: function(options) {
+    addJob(options: TImageJobOptions): boolean {
         if (!options.source) {
             $.console.error('ImageLoader.prototype.addJob() requires [options.source]...');
-            options.source = $.TileSource.prototype;
+            options.source = TileSource.prototype;
         }
 
-        const _this = this,
-            jobOptions = {
+        const jobOptions: ImageJobOptions = {
                 src: options.src,
-                tile: options.tile || {},
+                tile: options.tile || {} as $.Tile,
                 source: options.source,
                 loadWithAjax: options.loadWithAjax,
                 ajaxHeaders: options.loadWithAjax ? options.ajaxHeaders : null,
                 crossOriginPolicy: options.crossOriginPolicy,
                 ajaxWithCredentials: options.ajaxWithCredentials,
                 postData: options.postData,
-                callback: (job) => completeJob(_this, job, options.callback),
+                callback: (job) => completeJob(this, job, options.callback),
                 abort: options.abort,
                 timeout: this.timeout
             },
-            newJob = new $.ImageJob(jobOptions);
+            newJob = new ImageJob(jobOptions);
         newJob._generation = this._generation;
 
         const sourceWantsBatching = options.source && options.source.batchEnabled();
@@ -540,14 +706,15 @@ $.ImageLoader.prototype = {
         }
         this.jobQueue.push( newJob );
         return false;
-    },
+    }
 
     /**
      * Internal method to group jobs.
      * @private
+     * @internal
      */
-    _stageJobForBatching: function(newJob, source) {
-        let bucket = null;
+    _stageJobForBatching(newJob: ImageJob, source: TileSource): void {
+        let bucket: BatchBucket | null = null;
         for (let i = 0; i < this._batchBuckets.length; i++) {
             if (this._batchBuckets[i].source.batchCompatible(source)) {
                 bucket = this._batchBuckets[i];
@@ -566,30 +733,32 @@ $.ImageLoader.prototype = {
         }
 
         if (!bucket) {
-            bucket = {
+            const newBucket: BatchBucket = {
                 source: source,
                 jobs: [],
                 timer: null,
                 waitTimeout: source.batchTimeout(),
                 maxJobs: source.batchMaxJobs()
             };
-            bucket.timer = setTimeout(() => this._flushBatchBucket(bucket), bucket.waitTimeout);
-            this._batchBuckets.push(bucket);
+            newBucket.timer = window.setTimeout(() => this._flushBatchBucket(newBucket), newBucket.waitTimeout);
+            this._batchBuckets.push(newBucket);
+            bucket = newBucket;
         }
 
         bucket.jobs.push(newJob);
 
         if (bucket.maxJobs >= 1 && bucket.jobs.length >= bucket.maxJobs) {
-            clearTimeout(bucket.timer);
+            window.clearTimeout(bucket.timer as number);
             this._flushBatchBucket(bucket);
         }
-    },
+    }
 
     /**
      * Flushes a specific bucket, creating a BatchJob and submitting it to the main queue logic.
      * @private
+     * @internal
      */
-    _flushBatchBucket: function(bucket) {
+    _flushBatchBucket(bucket: BatchBucket): void {
         bucket.timer = null;
         const index = this._batchBuckets.indexOf(bucket);
         if (index > -1) {
@@ -600,12 +769,11 @@ $.ImageLoader.prototype = {
             return;
         }
 
-        const _this = this;
-        const batchJob = new $.BatchImageJob({
+        const batchJob = new BatchImageJob({
             source: bucket.source,
             jobs: bucket.jobs,
             timeout: this.timeout,
-            callback: (job) => completeBatchJob(_this, job),
+            callback: (job) => completeBatchJob(this, job),
             // no abort here
         });
 
@@ -615,14 +783,14 @@ $.ImageLoader.prototype = {
         } else {
             this.jobQueue.push(batchJob);
         }
-    },
+    }
 
     /**
      * @returns {boolean} true if a job can be submitted
      */
-    canAcceptNewJob() {
+    canAcceptNewJob(): boolean {
         return !this.jobLimit || this.jobsInProgress < this.jobLimit;
-    },
+    }
 
     /**
      * Clear any unstarted image loading jobs from the queue.
@@ -631,7 +799,7 @@ $.ImageLoader.prototype = {
      *      retry timers. For teardown only ({@link OpenSeadragon.Viewer#close}); the per-frame caller must
      *      never set it, see the comment below.
      */
-    clear: function(cancelRetries) {
+    clear(cancelRetries?: boolean): void {
         for( let i = 0; i < this.jobQueue.length; i++ ) {
             const job = this.jobQueue[i];
             if ( typeof job.abort === "function" ) {
@@ -643,7 +811,7 @@ $.ImageLoader.prototype = {
         if (this._batchBuckets) {
             for (let i = 0; i < this._batchBuckets.length; i++) {
                 const bucket = this._batchBuckets[i];
-                clearTimeout(bucket.timer);
+                window.clearTimeout(bucket.timer as number);
                 bucket.timer = null;
                 // Staged jobs never started, so their abort is still the caller-supplied release callback (it
                 // resets tile.loading). Dropping the refs without calling it strands the tile as permanently
@@ -670,7 +838,7 @@ $.ImageLoader.prototype = {
             // tells completeJob() not to queue a retry for them, which would undo the cancellation below.
             this._generation++;
             for (let i = 0; i < this._retryTimers.length; i++) {
-                clearTimeout(this._retryTimers[i]);
+                window.clearTimeout(this._retryTimers[i]);
             }
             // _pumpQueue() incremented jobsInProgress once per timer it scheduled, so give back exactly that
             // many slots - the jobs those timers would have started never ran.
@@ -684,7 +852,8 @@ $.ImageLoader.prototype = {
             this.failedTiles = [];
         }
     }
-};
+}
+$.ImageLoader = ImageLoader;
 
 /**
  * Cleans up ImageJob once completed. Restarts job after tileRetryDelay seconds if failed
@@ -695,7 +864,7 @@ $.ImageLoader.prototype = {
  * @param {OpenSeadragon.ImageJob} job - The ImageJob that has completed.
  * @param callback - Called once cleanup is finished.
  */
-function completeJob(loader, job, callback) {
+function completeJob(loader: ImageLoader, job: ImageJob, callback: TImageJobOptions["callback"]): void {
     // Must be sampled before the retry branch below clears the flag: the counter was incremented for the parent
     // BatchImageJob, never for its children, so deciding on the post-retry value would decrement it twice.
     const wasBatched = job.isBatched;
@@ -732,7 +901,7 @@ function completeJob(loader, job, callback) {
  * @param loader - ImageLoader used to start job.
  * @param {BatchImageJob} job - The ImageJob that has completed.
  */
-function completeBatchJob(loader, job) {
+function completeBatchJob(loader: ImageLoader, job: BatchImageJob): void {
     loader.jobsInProgress--;
     job.jobs.length = 0; // make sure items are detached
     _pumpQueue(loader);
@@ -745,17 +914,17 @@ function completeBatchJob(loader, job) {
  * @private
  * @param {OpenSeadragon.ImageLoader} loader
  */
-function _pumpQueue(loader) {
+function _pumpQueue(loader: ImageLoader): void {
     if (loader.canAcceptNewJob() && loader.jobQueue.length > 0) {
-        let nextJob = loader.jobQueue.shift();
+        const nextJob = loader.jobQueue.shift() as ImageJob | BatchImageJob;
         nextJob.start();
         loader.jobsInProgress++;
     }
 
     if (loader.tileRetryMax > 0 && loader.jobQueue.length === 0) {
         if (loader.canAcceptNewJob() && loader.failedTiles.length > 0) {
-            let nextJob = loader.failedTiles.shift();
-            const timer = setTimeout(function () {
+            const nextJob = loader.failedTiles.shift() as ImageJob;
+            const timer = window.setTimeout(function () {
                 const index = loader._retryTimers.indexOf(timer);
                 if (index > -1) {
                     loader._retryTimers.splice(index, 1);
@@ -769,8 +938,6 @@ function _pumpQueue(loader) {
 }
 
 // Consistent data validity checker
-function isInvalidData(dataItem) {
+function isInvalidData(dataItem: unknown): boolean {
     return dataItem === null || dataItem === undefined || dataItem === false;
 }
-
-}(OpenSeadragon));

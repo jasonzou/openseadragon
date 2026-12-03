@@ -603,4 +603,34 @@ describe('ImageLoader', function() {
         expect(imageLoader.failedTiles.length, 'close() drops tiles waiting for a retry.').toBe(0);
     });
 
+    // ----------
+
+    test('keeps the ES5 runtime shape legacy code and plugins rely on', function() {
+        const cases: Array<[string, Function, string[]]> = [
+            ['ImageJob', OpenSeadragon.ImageJob, ['fail', 'finish', 'prepareForBatch', 'start']],
+            ['BatchImageJob', OpenSeadragon.BatchImageJob, ['_complete', 'abort', 'fail', 'finish', 'start']],
+            ['ImageLoader', OpenSeadragon.ImageLoader,
+                ['_flushBatchBucket', '_stageJobForBatching', 'addJob', 'canAcceptNewJob', 'clear']],
+        ];
+        for (const [name, Ctor, methods] of cases) {
+            expect(typeof Ctor, name + ' is a constructor function').toBe('function');
+            expect(Object.keys(Ctor.prototype).sort(), name + ' methods are own enumerable prototype members')
+                .toStrictEqual(methods);
+            expect(Ctor.prototype.constructor, name + ' prototype.constructor').toBe(Ctor);
+        }
+
+        // Called without new, the way $.Base.apply(this, args) subclasses do.
+        const job = {} as Record<string, unknown>;
+        expect(() => (OpenSeadragon.ImageJob as Function).apply(job, [{ src: 'a', timeout: 5 }]), 'ImageJob callable without new').not.toThrow();
+        expect(job.src, 'ImageJob fields set through apply').toBe('a');
+        expect(job.timeout, 'options override the default timeout').toBe(5);
+        expect(job.tries, 'tries starts at 0').toBe(0);
+
+        const loader = {} as Record<string, unknown>;
+        expect(() => (OpenSeadragon.ImageLoader as Function).apply(loader, [{ jobLimit: 3 }]), 'ImageLoader callable without new').not.toThrow();
+        expect(loader.jobLimit, 'ImageLoader options applied').toBe(3);
+        expect(loader.tileRetryMax, 'tileRetryMax defaults to DEFAULT_SETTINGS').toBe(OpenSeadragon.DEFAULT_SETTINGS.tileRetryMax);
+        expect(loader.tileRetryDelay, 'tileRetryDelay defaults to DEFAULT_SETTINGS').toBe(OpenSeadragon.DEFAULT_SETTINGS.tileRetryDelay);
+    });
+
 });
