@@ -1,45 +1,36 @@
-/* global QUnit, testLog */
+import { beforeEach, describe, expect, test } from "vitest";
+/* global testLog */
 
-(function() {
+describe("strings", function() {
 
-    QUnit.module("strings", {
-        beforeEach: function () {
-            testLog.reset();
-        }
+    beforeEach(function () {
+        testLog.reset();
     });
 
-    QUnit.test("getSubString", function(assert) {
-        assert.equal(OpenSeadragon.getString("Errors.Dzi"),
-            "Hmm, this doesn't appear to be a valid Deep Zoom Image.",
-            "Read sub-string");
+    test("getSubString", function() {
+        expect(OpenSeadragon.getString("Errors.Dzi"), "Read sub-string").toBe("Hmm, this doesn't appear to be a valid Deep Zoom Image.");
     });
 
-    QUnit.test("getStringWithPlaceholders", function(assert) {
-        assert.equal(OpenSeadragon.getString("Errors.OpenFailed", "foo", "bar"),
-              "Unable to open foo: bar",
-              "String placeholder replacement");
+    test("getStringWithPlaceholders", function() {
+        expect(OpenSeadragon.getString("Errors.OpenFailed", "foo", "bar"), "String placeholder replacement").toBe("Unable to open foo: bar");
     });
 
-    QUnit.test("getInvalidString", function(assert) {
-        assert.equal(OpenSeadragon.getString("Greeting"), "", "Handled unset string key");
-        assert.ok(testLog.error.contains('["Untranslated source string:","Greeting"]'),
-                                  'Invalid string keys are logged');
+    test("getInvalidString", function() {
+        expect(OpenSeadragon.getString("Greeting"), "Handled unset string key").toBe("");
+        expect(testLog.error.contains('["Untranslated source string:","Greeting"]'), 'Invalid string keys are logged').toBeTruthy();
 
-        assert.equal(OpenSeadragon.getString("Errors"), "", "Handled requesting parent key");
-        assert.ok(testLog.error.contains('["Untranslated source string:","Errors"]'),
-                                  'Invalid string parent keys are logged');
+        expect(OpenSeadragon.getString("Errors"), "Handled requesting parent key").toBe("");
+        expect(testLog.error.contains('["Untranslated source string:","Errors"]'), 'Invalid string parent keys are logged').toBeTruthy();
     });
 
-    QUnit.test("setString", function(assert) {
+    test("setString", function() {
         OpenSeadragon.setString("Greeting", "Hello world");
-        assert.equal(OpenSeadragon.getString("Greeting"), "Hello world",
-            "Set a string");
+        expect(OpenSeadragon.getString("Greeting"), "Set a string").toBe("Hello world");
     });
 
-    QUnit.test("setSubString", function(assert) {
+    test("setSubString", function() {
        OpenSeadragon.setString("CustomGreeting.Hello", "Hello world");
-       assert.equal(OpenSeadragon.getString("CustomGreeting.Hello"), "Hello world",
-           "Set a sub-string");
+       expect(OpenSeadragon.getString("CustomGreeting.Hello"), "Set a sub-string").toBe("Hello world");
     });
 
-})();
+});

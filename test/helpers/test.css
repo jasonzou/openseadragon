@@ -27,3 +27,13 @@
     height: 500px;
     width: 500px;
 }
+
+/* Container the tests render into (reset before every test by test/vitest/setup.js):
+   off-screen but with a real layout size, so viewers measure and draw normally. */
+#test-fixture {
+    position: absolute;
+    top: -10000px;
+    left: -10000px;
+    width: 1000px;
+    height: 1000px;
+}

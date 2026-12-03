@@ -72,7 +72,7 @@
 
 
 
-(function( $ ){
+import $ from "./openseadragon.js";
 
 // Modified from https://webglfundamentals.org/webgl/lessons/webgl-2d-matrices.html
 
@@ -88,9 +88,11 @@
  * @param {Array} [values] - Initial values for the matrix
  *
  **/
-class Mat3{
-    constructor(values){
-        if(!values) {
+export class Mat3 {
+    values: number[];
+
+    constructor(values?: number[]) {
+        if (!values) {
             values = [
                 0, 0, 0,
                 0, 0, 0,
@@ -106,7 +108,7 @@ class Mat3{
      * @static
      * @returns {OpenSeadragon.Mat3} an identity matrix
      */
-    static makeIdentity(){
+    static makeIdentity(): Mat3 {
         return new Mat3([
             1, 0, 0,
             0, 1, 0,
@@ -122,7 +124,7 @@ class Mat3{
      * @param {Number} ty The y value of the translation
      * @returns {OpenSeadragon.Mat3} A translation matrix
      */
-    static makeTranslation(tx, ty) {
+    static makeTranslation(tx: number, ty: number): Mat3 {
         return new Mat3([
             1, 0, 0,
             0, 1, 0,
@@ -137,7 +139,7 @@ class Mat3{
      * @param {Number} angleInRadians The desired rotation angle, in radians
      * @returns {OpenSeadragon.Mat3} A rotation matrix
      */
-    static makeRotation(angleInRadians) {
+    static makeRotation(angleInRadians: number): Mat3 {
         const c = Math.cos(angleInRadians);
         const s = Math.sin(angleInRadians);
         return new Mat3([
@@ -155,7 +157,7 @@ class Mat3{
      * @param {Number} sy The y value of the scaling
      * @returns {OpenSeadragon.Mat3} A scaling matrix
      */
-    static makeScaling(sx, sy) {
+    static makeScaling(sx: number, sy: number): Mat3 {
         return new Mat3([
             sx, 0, 0,
             0, sy, 0,
@@ -169,9 +171,9 @@ class Mat3{
      * @param {OpenSeadragon.Mat3} other the matrix to multiply with
      * @returns {OpenSeadragon.Mat3} The result of matrix multiplication
      */
-    multiply(other) {
-        let a = this.values;
-        let b = other.values;
+    multiply(other: Mat3): Mat3 {
+        const a = this.values;
+        const b = other.values;
 
         const a00 = a[0 * 3 + 0], a01 = a[0 * 3 + 1], a02 = a[0 * 3 + 2];
         const a10 = a[1 * 3 + 0], a11 = a[1 * 3 + 1], a12 = a[1 * 3 + 2];
@@ -205,9 +207,9 @@ class Mat3{
      * @param a21 bottom middle
      * @param a22 bottom right
      */
-    setValues(a00, a01, a02,
-              a10, a11, a12,
-              a20, a21, a22) {
+    setValues(a00: number, a01: number, a02: number,
+              a10: number, a11: number, a12: number,
+              a20: number, a21: number, a22: number): void {
         this.values[0] = a00;
         this.values[1] = a01;
         this.values[2] = a02;
@@ -225,7 +227,7 @@ class Mat3{
      * @memberof OpenSeadragon.Mat3
      * @returns {OpenSeadragon.Mat3} The result of matrix multiplication
      */
-    scaleAndTranslate(sx, sy, tx, ty) {
+    scaleAndTranslate(sx: number, sy: number, tx: number, ty: number): Mat3 {
         const a = this.values;
         const a00 = a[0];
         const a01 = a[1];
@@ -251,7 +253,7 @@ class Mat3{
      * Optimization: in case the original matrix can be thrown away, optimize instead by computing in-place.
      * @memberof OpenSeadragon.Mat3
      */
-    scaleAndTranslateSelf(sx, sy, tx, ty) {
+    scaleAndTranslateSelf(sx: number, sy: number, tx: number, ty: number): void {
         const a = this.values;
 
         const m00 = a[0], m01 = a[1], m02 = a[2];
@@ -283,7 +285,7 @@ class Mat3{
      * @param {OpenSeadragon.Mat3} other the matrix to scale and translate by this matrix and accept values from
      * @memberof OpenSeadragon.Mat3
      */
-    scaleAndTranslateOtherSetSelf(other) {
+    scaleAndTranslateOtherSetSelf(other: Mat3): void {
         const a = other.values;
         const out = this.values;
 
@@ -308,7 +310,4 @@ class Mat3{
     }
 }
 
-
 $.Mat3 = Mat3;
-
-}( OpenSeadragon ));

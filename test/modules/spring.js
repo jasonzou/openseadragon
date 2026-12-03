@@ -1,54 +1,55 @@
-/* global QUnit, Util, console */
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
+/* global Util, console */
 
-(function () {
+describe("spring", function() {
 
     let originalNow;
     let now;
 
-    QUnit.module("spring", {
-        beforeEach: function () {
-            now = 0;
-            originalNow = OpenSeadragon.now;
+    beforeEach(function () {
+        now = 0;
+        originalNow = OpenSeadragon.now;
 
-            OpenSeadragon.now = function() {
-                return now;
-            };
-        },
-        afterEach: function () {
-            OpenSeadragon.now = originalNow;
-        }
+        OpenSeadragon.now = function() {
+            return now;
+        };
     });
 
-    QUnit.test('regular spring', function(assert) {
-        const done = assert.async();
+    afterEach(function () {
+        OpenSeadragon.now = originalNow;
+    });
+
+    test('regular spring', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const spring = new OpenSeadragon.Spring({
             initial: 5,
             animationTime: 1,
             springStiffness: 0.000001
         });
 
-        assert.equal(spring.current.value, 5, 'initial current value');
-        assert.equal(spring.target.value, 5, 'initial target value');
+        expect(spring.current.value, 'initial current value').toBe(5);
+        expect(spring.target.value, 'initial target value').toBe(5);
 
         spring.springTo(6);
-        assert.equal(spring.current.value, 5, 'current value after springTo');
-        assert.equal(spring.target.value, 6, 'target value after springTo');
+        expect(spring.current.value, 'current value after springTo').toBe(5);
+        expect(spring.target.value, 'target value after springTo').toBe(6);
 
         now = 500;
         spring.update();
-        Util.assessNumericValue(assert, spring.current.value, 5.5, 0.00001, 'current value after first update');
-        assert.equal(spring.target.value, 6, 'target value after first update');
+        Util.assessNumericValue(spring.current.value, 5.5, 0.00001, 'current value after first update');
+        expect(spring.target.value, 'target value after first update').toBe(6);
 
         now = 1000;
         spring.update();
-        assert.equal(spring.current.value, 6, 'current value after second update');
-        assert.equal(spring.target.value, 6, 'target value after second update');
+        expect(spring.current.value, 'current value after second update').toBe(6);
+        expect(spring.target.value, 'target value after second update').toBe(6);
 
         done();
+        await finished;
     });
 
-    QUnit.test('exponential spring', function(assert) {
-        const done = assert.async();
+    test('exponential spring', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const spring = new OpenSeadragon.Spring({
             exponential: true,
             initial: 1,
@@ -56,24 +57,25 @@
             springStiffness: 0.000001
         });
 
-        assert.equal(spring.current.value, 1, 'initial current value');
-        assert.equal(spring.target.value, 1, 'initial target value');
+        expect(spring.current.value, 'initial current value').toBe(1);
+        expect(spring.target.value, 'initial target value').toBe(1);
 
         spring.springTo(2);
-        assert.equal(spring.current.value, 1, 'current value after springTo');
-        assert.equal(spring.target.value, 2, 'target value after springTo');
+        expect(spring.current.value, 'current value after springTo').toBe(1);
+        expect(spring.target.value, 'target value after springTo').toBe(2);
 
         now = 500;
         spring.update();
-        Util.assessNumericValue(assert, spring.current.value, 1.41421, 0.00001, 'current value after first update');
-        assert.equal(spring.target.value, 2, 'target value after first update');
+        Util.assessNumericValue(spring.current.value, 1.41421, 0.00001, 'current value after first update');
+        expect(spring.target.value, 'target value after first update').toBe(2);
 
         now = 1000;
         spring.update();
-        assert.equal(spring.current.value, 2, 'current value after second update');
-        assert.equal(spring.target.value, 2, 'target value after second update');
+        expect(spring.current.value, 'current value after second update').toBe(2);
+        expect(spring.target.value, 'target value after second update').toBe(2);
 
         done();
+        await finished;
     });
 
-})();
+});

@@ -1,71 +1,71 @@
-/* global QUnit, $, Util, testLog */
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
+/* global $, Util, testLog */
 
-(function() {
+describe('TiledImage', function() {
     let viewer;
 
     const precision = 0.000000001;
 
-    QUnit.module('TiledImage', {
-        beforeEach: function() {
-            $('<div id="example"></div>').appendTo("#qunit-fixture");
+    beforeEach(function() {
+        $('<div id="example"></div>').appendTo("#test-fixture");
 
-            testLog.reset();
+        testLog.reset();
 
-            // eslint-disable-next-line new-cap
-            viewer = OpenSeadragon({
-                id: 'example',
-                prefixUrl: '/build/openseadragon/images/',
-                springStiffness: 100, // Faster animation = faster tests
-                drawer: 'canvas', // always use canvas drawer for these tests
-            });
-        },
-        afterEach: function() {
-            if (viewer){
-                viewer.destroy();
-            }
+        // eslint-disable-next-line new-cap
+        viewer = OpenSeadragon({
+            id: 'example',
+            prefixUrl: '/build/openseadragon/images/',
+            springStiffness: 100, // Faster animation = faster tests
+            drawer: 'canvas', // always use canvas drawer for these tests
+        });
+    });
 
-            viewer = null;
+    afterEach(function() {
+        if (viewer){
+            viewer.destroy();
         }
+
+        viewer = null;
     });
 
     // ----------
-    const checkBounds = function(assert, image, expected, message) {
+    const checkBounds = function(image, expected, message) {
         const bounds = image.getBounds();
-        assert.equal(bounds.x, expected.x, message + ' x');
-        assert.equal(bounds.y, expected.y, message + ' y');
-        assert.equal(bounds.width, expected.width, message + ' width');
-        assert.equal(bounds.height, expected.height, message + ' height');
+        expect.soft(bounds.x, message + ' x').toBe(expected.x);
+        expect.soft(bounds.y, message + ' y').toBe(expected.y);
+        expect.soft(bounds.width, message + ' width').toBe(expected.width);
+        expect.soft(bounds.height, message + ' height').toBe(expected.height);
     };
 
     // ----------
-    QUnit.test('metrics', function(assert) {
-        const done = assert.async();
+    test('metrics', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         let handlerCount = 0;
 
         viewer.addHandler('open', function(event) {
             const image = viewer.world.getItemAt(0);
             const contentSize = image.getContentSize();
             const sizeInWindowCoords = image.getSizeInWindowCoordinates();
-            assert.equal(contentSize.x, 500, 'contentSize.x');
-            assert.equal(contentSize.y, 2000, 'contentSize.y');
-            assert.equal(sizeInWindowCoords.x, 125, 'sizeInWindowCoords.x');
-            assert.equal(sizeInWindowCoords.y, 500, 'sizeInWindowCoords.y');
+            expect.soft(contentSize.x, 'contentSize.x').toBe(500);
+            expect.soft(contentSize.y, 'contentSize.y').toBe(2000);
+            expect.soft(sizeInWindowCoords.x, 'sizeInWindowCoords.x').toBe(125);
+            expect.soft(sizeInWindowCoords.y, 'sizeInWindowCoords.y').toBe(500);
 
-            checkBounds(assert, image, new OpenSeadragon.Rect(5, 6, 10, 40), 'initial bounds');
+            checkBounds(image, new OpenSeadragon.Rect(5, 6, 10, 40), 'initial bounds');
 
             const scale = image.getContentSize().x / image.getBounds().width;
             const viewportPoint = new OpenSeadragon.Point(10, 11);
             const imagePoint = viewportPoint.minus(image.getBounds().getTopLeft()).times(scale);
 
-            assert.propEqual(image.viewportToImageCoordinates(viewportPoint), imagePoint, 'viewportToImageCoordinates');
-            assert.propEqual(image.imageToViewportCoordinates(imagePoint), viewportPoint, 'imageToViewportCoordinates');
+            expect.soft(image.viewportToImageCoordinates(viewportPoint), 'viewportToImageCoordinates').toEqual(imagePoint);
+            expect.soft(image.imageToViewportCoordinates(imagePoint), 'imageToViewportCoordinates').toEqual(viewportPoint);
 
             const viewportRect = new OpenSeadragon.Rect(viewportPoint.x, viewportPoint.y, 6, 7);
             const imageRect = new OpenSeadragon.Rect(imagePoint.x, imagePoint.y,
                 viewportRect.width * scale, viewportRect.height * scale);
 
-            assert.propEqual(image.viewportToImageRectangle(viewportRect), imageRect, 'viewportToImageRectangle');
-            assert.propEqual(image.imageToViewportRectangle(imageRect), viewportRect, 'imageToViewportRectangle');
+            expect.soft(image.viewportToImageRectangle(viewportRect), 'viewportToImageRectangle').toEqual(imageRect);
+            expect.soft(image.imageToViewportRectangle(imageRect), 'imageToViewportRectangle').toEqual(viewportRect);
 
             image.addHandler('bounds-change', function boundsChangeHandler(event) {
                 image.removeHandler('bounds-change', boundsChangeHandler);
@@ -73,25 +73,25 @@
             });
 
             image.setPosition(new OpenSeadragon.Point(7, 8));
-            checkBounds(assert, image, new OpenSeadragon.Rect(7, 8, 10, 40), 'bounds after position');
+            checkBounds(image, new OpenSeadragon.Rect(7, 8, 10, 40), 'bounds after position');
 
             image.setWidth(5);
-            checkBounds(assert, image, new OpenSeadragon.Rect(7, 8, 5, 20), 'bounds after width');
+            checkBounds(image, new OpenSeadragon.Rect(7, 8, 5, 20), 'bounds after width');
 
             image.setHeight(4);
-            checkBounds(assert, image, new OpenSeadragon.Rect(7, 8, 1, 4), 'bounds after width');
+            checkBounds(image, new OpenSeadragon.Rect(7, 8, 1, 4), 'bounds after width');
 
             viewer.addHandler('zoom', function zoomHandler(event) {
                 const sizeInWindowCoords = image.getSizeInWindowCoordinates();
                 viewer.removeHandler('zoom', zoomHandler);
                 handlerCount++;
-                assert.equal(sizeInWindowCoords.x, 4000, 'sizeInWindowCoords.x after zoom');
-                assert.equal(sizeInWindowCoords.y, 16000, 'sizeInWindowCoords.y after zoom');
+                expect.soft(sizeInWindowCoords.x, 'sizeInWindowCoords.x after zoom').toBe(4000);
+                expect.soft(sizeInWindowCoords.y, 'sizeInWindowCoords.y after zoom').toBe(16000);
             });
 
             viewer.viewport.zoomTo(8, null, true);
 
-            assert.equal(handlerCount, 2, 'correct number of handlers called');
+            expect.soft(handlerCount, 'correct number of handlers called').toBe(2);
 
             done();
         });
@@ -102,77 +102,79 @@
             y: 6,
             width: 10
         });
+        await finished;
     });
 
     // ----------
-    QUnit.test('animation', function(assert) {
-        const done = assert.async();
+    test('animation', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         viewer.addHandler("open", function() {
             const image = viewer.world.getItemAt(0);
-            assert.propEqual(image.getBounds(), new OpenSeadragon.Rect(0, 0, 1, 1), 'target bounds on open');
-            assert.propEqual(image.getBounds(true), new OpenSeadragon.Rect(0, 0, 1, 1), 'current bounds on open');
+            expect.soft(image.getBounds(), 'target bounds on open').toEqual(new OpenSeadragon.Rect(0, 0, 1, 1));
+            expect.soft(image.getBounds(true), 'current bounds on open').toEqual(new OpenSeadragon.Rect(0, 0, 1, 1));
 
             image.setPosition(new OpenSeadragon.Point(1, 2));
-            assert.propEqual(image.getBounds(), new OpenSeadragon.Rect(1, 2, 1, 1), 'target bounds after position');
-            assert.propEqual(image.getBounds(true), new OpenSeadragon.Rect(0, 0, 1, 1), 'current bounds after position');
+            expect.soft(image.getBounds(), 'target bounds after position').toEqual(new OpenSeadragon.Rect(1, 2, 1, 1));
+            expect.soft(image.getBounds(true), 'current bounds after position').toEqual(new OpenSeadragon.Rect(0, 0, 1, 1));
 
             image.setWidth(3);
-            assert.propEqual(image.getBounds(), new OpenSeadragon.Rect(1, 2, 3, 3), 'target bounds after width');
-            assert.propEqual(image.getBounds(true), new OpenSeadragon.Rect(0, 0, 1, 1), 'current bounds after width');
+            expect.soft(image.getBounds(), 'target bounds after width').toEqual(new OpenSeadragon.Rect(1, 2, 3, 3));
+            expect.soft(image.getBounds(true), 'current bounds after width').toEqual(new OpenSeadragon.Rect(0, 0, 1, 1));
 
             viewer.addHandler('animation-finish', function animationHandler() {
                 viewer.removeHandler('animation-finish', animationHandler);
-                Util.assertRectangleEquals(assert,  new OpenSeadragon.Rect(1, 2, 3, 3), image.getBounds(), precision, 'target bounds after animation');
-                Util.assertRectangleEquals(assert,  new OpenSeadragon.Rect(1, 2, 3, 3), image.getBounds(true), precision, 'target bounds after animation');
+                Util.assertRectangleEquals(new OpenSeadragon.Rect(1, 2, 3, 3), image.getBounds(), precision, 'target bounds after animation');
+                Util.assertRectangleEquals(new OpenSeadragon.Rect(1, 2, 3, 3), image.getBounds(true), precision, 'target bounds after animation');
                 done();
             });
         });
 
         viewer.open('/test/data/testpattern.dzi');
+        await finished;
     });
 
     // ----------
-    QUnit.test('update', function(assert) {
-        const done = assert.async();
+    test('update', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         let handlerCount = 0;
         const expectedHandlers = 4;
 
         viewer.addHandler('open', function(event) {
             const image = viewer.world.getItemAt(0);
-            assert.equal(image.needsDraw(), true, 'needs draw after open');
+            expect.soft(image.needsDraw(), 'needs draw after open').toBe(true);
 
             viewer.addHandler('update-level', function updateLevelHandler(event) {
                 viewer.removeHandler('update-level', updateLevelHandler);
                 handlerCount++;
-                assert.equal(event.eventSource, viewer, 'sender of update-level event was viewer');
-                assert.equal(event.tiledImage, image, 'tiledImage of update-level event is correct');
-                assert.ok('havedrawn' in event, 'update-level event includes havedrawn');
-                assert.ok('level' in event, 'update-level event includes level');
-                assert.ok('opacity' in event, 'update-level event includes opacity');
-                assert.ok('visibility' in event, 'update-level event includes visibility');
-                assert.ok('topleft' in event, 'update-level event includes topleft');
-                assert.ok('bottomright' in event, 'update-level event includes bottomright');
-                assert.ok('currenttime' in event, 'update-level event includes currenttime');
-                assert.ok('best' in event, 'update-level event includes best');
+                expect.soft(event.eventSource, 'sender of update-level event was viewer').toBe(viewer);
+                expect.soft(event.tiledImage, 'tiledImage of update-level event is correct').toBe(image);
+                expect.soft('havedrawn' in event, 'update-level event includes havedrawn').toBeTruthy();
+                expect.soft('level' in event, 'update-level event includes level').toBeTruthy();
+                expect.soft('opacity' in event, 'update-level event includes opacity').toBeTruthy();
+                expect.soft('visibility' in event, 'update-level event includes visibility').toBeTruthy();
+                expect.soft('topleft' in event, 'update-level event includes topleft').toBeTruthy();
+                expect.soft('bottomright' in event, 'update-level event includes bottomright').toBeTruthy();
+                expect.soft('currenttime' in event, 'update-level event includes currenttime').toBeTruthy();
+                expect.soft('best' in event, 'update-level event includes best').toBeTruthy();
             });
 
             viewer.addHandler('update-tile', function updateTileHandler(event) {
                 viewer.removeHandler('update-tile', updateTileHandler);
                 handlerCount++;
-                assert.equal(event.eventSource, viewer, 'sender of update-tile event was viewer');
-                assert.equal(event.tiledImage, image, 'tiledImage of update-level event is correct');
-                assert.ok(event.tile, 'update-tile event includes tile');
+                expect.soft(event.eventSource, 'sender of update-tile event was viewer').toBe(viewer);
+                expect.soft(event.tiledImage, 'tiledImage of update-level event is correct').toBe(image);
+                expect.soft(event.tile, 'update-tile event includes tile').toBeTruthy();
             });
 
 
             viewer.addHandler('tile-drawing', function tileDrawingHandler(event) {
                 viewer.removeHandler('tile-drawing', tileDrawingHandler);
                 handlerCount++;
-                assert.equal(event.eventSource, viewer, 'sender of tile-drawing event was viewer');
-                assert.equal(event.tiledImage, image, 'tiledImage of update-level event is correct');
-                assert.ok(event.tile, 'tile-drawing event includes a tile');
-                assert.ok(event.context, 'tile-drawing event includes a context');
-                assert.ok(event.rendered, 'tile-drawing event includes a rendered');
+                expect.soft(event.eventSource, 'sender of tile-drawing event was viewer').toBe(viewer);
+                expect.soft(event.tiledImage, 'tiledImage of update-level event is correct').toBe(image);
+                expect.soft(event.tile, 'tile-drawing event includes a tile').toBeTruthy();
+                expect.soft(event.context, 'tile-drawing event includes a context').toBeTruthy();
+                expect.soft(event.rendered, 'tile-drawing event includes a rendered').toBeTruthy();
             });
 
 
@@ -180,11 +182,11 @@
             viewer.addHandler('tiled-image-drawn', function tileDrawnHandler(event) {
                 viewer.removeHandler('tiled-image-drawn', tileDrawnHandler);
                 handlerCount++;
-                assert.equal(event.eventSource, viewer, 'sender of tiled-image-drawn event was viewer');
-                assert.equal(event.tiledImage, image, 'tiledImage of update-level event is correct');
-                assert.ok(event.tiles, 'tiled-image-drawn event includes tiles');
+                expect.soft(event.eventSource, 'sender of tiled-image-drawn event was viewer').toBe(viewer);
+                expect.soft(event.tiledImage, 'tiledImage of update-level event is correct').toBe(image);
+                expect.soft(event.tiles, 'tiled-image-drawn event includes tiles').toBeTruthy();
 
-                assert.equal(handlerCount, expectedHandlers, 'correct number of handlers called');
+                expect.soft(handlerCount, 'correct number of handlers called').toBe(expectedHandlers);
                 done();
             });
 
@@ -192,55 +194,57 @@
         });
 
         viewer.open('/test/data/testpattern.dzi');
+        await finished;
     });
 
     // ----------
-    QUnit.test('reset', function(assert) {
-        const done = assert.async();
+    test('reset', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         viewer.addHandler('tiled-image-drawn', function updateHandler() {
             viewer.removeHandler('tiled-image-drawn', updateHandler);
-            assert.ok(viewer.tileCache.numTilesLoaded() > 0, 'we have tiles after tiled-image-drawn');
+            expect.soft(viewer.tileCache.numTilesLoaded() > 0, 'we have tiles after tiled-image-drawn').toBeTruthy();
             viewer.world.getItemAt(0).reset();
-            assert.equal(viewer.tileCache.numTilesLoaded(), 0, 'no tiles after reset');
+            expect.soft(viewer.tileCache.numTilesLoaded(), 'no tiles after reset').toBe(0);
 
             viewer.addHandler('tiled-image-drawn', function updateHandler2() {
                 viewer.removeHandler('tiled-image-drawn', updateHandler2);
 
                 setTimeout(() => {
-                    assert.ok(viewer.tileCache.numTilesLoaded() > 0, 'more tiles load');
+                    expect.soft(viewer.tileCache.numTilesLoaded() > 0, 'more tiles load').toBeTruthy();
                     viewer.world.getItemAt(0).destroy();
-                    assert.equal(viewer.tileCache.numTilesLoaded(), 0, 'no tiles after destroy');
+                    expect.soft(viewer.tileCache.numTilesLoaded(), 'no tiles after destroy').toBe(0);
                     done();
                 }, 20);
             });
         });
 
-        assert.equal(viewer.tileCache.numTilesLoaded(), 0, 'no tiles at start');
+        expect(viewer.tileCache.numTilesLoaded(), 'no tiles at start').toBe(0);
 
         viewer.open('/test/data/testpattern.dzi');
+        await finished;
     });
 
     // ----------
-    QUnit.test('clip', function(assert) {
-        const done = assert.async();
+    test('clip', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const clip = new OpenSeadragon.Rect(100, 100, 800, 800);
 
         viewer.addHandler('open', function() {
             const image = viewer.world.getItemAt(0);
-            assert.propEqual(image.getClip(), clip, 'image has correct clip');
+            expect.soft(image.getClip(), 'image has correct clip').toEqual(clip);
 
             image.setClip(null);
-            assert.equal(image.getClip(), null, 'clip is cleared');
+            expect.soft(image.getClip(), 'clip is cleared').toBe(null);
 
             image.setClip(clip);
-            assert.propEqual(image.getClip(), clip, 'clip is set correctly');
+            expect.soft(image.getClip(), 'clip is set correctly').toEqual(clip);
 
             Util.spyOnce(viewer.drawer, '_setClip', function(rect) {
                 const homeBounds = viewer.viewport.getHomeBounds();
                 const canvasClip = viewer.drawer
                     .viewportToDrawerRectangle(homeBounds);
                 const precision = 0.00000001;
-                Util.assertRectangleEquals(assert, rect, canvasClip, precision,
+                Util.assertRectangleEquals(rect, canvasClip, precision,
                     'clipping should be ' + canvasClip);
                 done();
             });
@@ -250,11 +254,12 @@
             tileSource: '/test/data/testpattern.dzi',
             clip: clip
         });
+        await finished;
     });
 
     // ----------
-    QUnit.test('tile load rate boost decays once per frame, not once per level', function(assert) {
-        const done = assert.async();
+    test('tile load rate boost decays once per frame, not once per level', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
 
         viewer.addHandler('open', function() {
             const image = viewer.world.getItemAt(0);
@@ -264,18 +269,16 @@
             // single frame and the boost never actually did anything.
             image._boostTileLoadingRate();
             const boosted = image._currentMaxTilesPerFrame;
-            assert.equal(boosted, steady * 10, 'Boost raises the per-frame allowance tenfold.');
+            expect.soft(boosted, 'Boost raises the per-frame allowance tenfold.').toBe(steady * 10);
 
             image._updateLevelsForViewport();
-            assert.equal(image._currentMaxTilesPerFrame, Math.ceil(boosted / 2),
-                'One frame halves the allowance exactly once, whatever the level count.');
+            expect.soft(image._currentMaxTilesPerFrame, 'One frame halves the allowance exactly once, whatever the level count.').toBe(Math.ceil(boosted / 2));
 
             // And it must bottom out at the configured steady-state value rather than decaying to nothing.
             for (let i = 0; i < 20; i++) {
                 image._updateLevelsForViewport();
             }
-            assert.equal(image._currentMaxTilesPerFrame, steady,
-                'The allowance decays down to maxTilesPerFrame and stops there.');
+            expect.soft(image._currentMaxTilesPerFrame, 'The allowance decays down to maxTilesPerFrame and stops there.').toBe(steady);
 
             done();
         });
@@ -283,11 +286,12 @@
         viewer.open({
             tileSource: '/test/data/testpattern.dzi'
         });
+        await finished;
     });
 
     // ----------
-    QUnit.test('tile load rate is re-boosted whenever tiles become needed', function(assert) {
-        const done = assert.async();
+    test('tile load rate is re-boosted whenever tiles become needed', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
 
         viewer.addHandler('open', function() {
             const image = viewer.world.getItemAt(0);
@@ -297,13 +301,12 @@
             for (let i = 0; i < 20; i++) {
                 image._updateLevelsForViewport();
             }
-            assert.equal(image._currentMaxTilesPerFrame, image.maxTilesPerFrame, 'Allowance starts settled.');
+            expect.soft(image._currentMaxTilesPerFrame, 'Allowance starts settled.').toBe(image.maxTilesPerFrame);
 
             // Discovering that the view is incomplete - what a pan or zoom does - must refill fast rather than
             // trickle at the steady-state rate. Before this, only reset() ever re-armed the boost.
             image._setFullyLoaded(false);
-            assert.equal(image._currentMaxTilesPerFrame, image.maxTilesPerFrame * 10,
-                'Becoming not-fully-loaded re-boosts the per-frame allowance.');
+            expect.soft(image._currentMaxTilesPerFrame, 'Becoming not-fully-loaded re-boosts the per-frame allowance.').toBe(image.maxTilesPerFrame * 10);
 
             done();
         });
@@ -311,12 +314,13 @@
         viewer.open({
             tileSource: '/test/data/testpattern.dzi'
         });
+        await finished;
     });
 
     // ----------
-    QUnit.test('clip-change event', function(assert) {
-        const done = assert.async();
-        assert.expect(0);
+    test('clip-change event', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
+        expect.assertions(0);
         const clip = new OpenSeadragon.Rect(100, 100, 800, 800);
 
         viewer.addHandler('open', function() {
@@ -333,25 +337,24 @@
         viewer.open({
             tileSource: '/test/data/testpattern.dzi'
         });
+        await finished;
     });
 
     // ----------
-    QUnit.test('getClipBounds', function(assert) {
-        const done = assert.async();
+    test('getClipBounds', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const clip = new OpenSeadragon.Rect(100, 200, 800, 500);
 
         viewer.addHandler('open', function() {
             let image = viewer.world.getItemAt(0);
             let bounds = image.getClippedBounds();
             let expectedBounds = new OpenSeadragon.Rect(1.2, 1.4, 1.6, 1);
-            assert.propEqual(bounds, expectedBounds,
-                'getClipBounds should take clipping into account.');
+            expect.soft(bounds, 'getClipBounds should take clipping into account.').toEqual(expectedBounds);
 
             image = viewer.world.getItemAt(1);
             bounds = image.getClippedBounds();
             expectedBounds = new OpenSeadragon.Rect(1, 2, 2, 2);
-            assert.propEqual(bounds, expectedBounds,
-                'getClipBounds should work when no clipping set.');
+            expect.soft(bounds, 'getClipBounds should work when no clipping set.').toEqual(expectedBounds);
 
             done();
         });
@@ -368,18 +371,19 @@
             y: 2,
             width: 2
         }]);
+        await finished;
     });
 
     // ----------
-    QUnit.test('opacity', function(assert) {
-        const done = assert.async();
+    test('opacity', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         function testDefaultOpacity() {
             viewer.removeHandler('open', testDefaultOpacity);
             const image = viewer.world.getItemAt(0);
-            assert.strictEqual(image.getOpacity(), 0.5, 'image has default opacity');
+            expect.soft(image.getOpacity(), 'image has default opacity').toBe(0.5);
 
             image.setOpacity(1);
-            assert.strictEqual(image.getOpacity(), 1, 'opacity is set correctly');
+            expect.soft(image.getOpacity(), 'opacity is set correctly').toBe(1);
 
             viewer.addHandler('open', testTileSourceOpacity);
             viewer.open({
@@ -391,10 +395,10 @@
         function testTileSourceOpacity() {
             viewer.removeHandler('open', testTileSourceOpacity);
             const image = viewer.world.getItemAt(0);
-            assert.strictEqual(image.getOpacity(), 0.25, 'image has correct opacity');
+            expect.soft(image.getOpacity(), 'image has correct opacity').toBe(0.25);
 
             image.setOpacity(0);
-            assert.strictEqual(image.getOpacity(), 0, 'opacity is set correctly');
+            expect.soft(image.getOpacity(), 'opacity is set correctly').toBe(0);
 
             done();
         }
@@ -405,10 +409,11 @@
         viewer.open({
             tileSource: '/test/data/testpattern.dzi',
         });
+        await finished;
     });
 
     // ----------
-    QUnit.test('level opacity ramp', function(assert) {
+    test('level opacity ramp', function() {
         // Pure function of minPixelRatio: call it directly rather than driving a viewer to a scale.
         const opacityAt = (minPixelRatio, renderPixelRatio) =>
             OpenSeadragon.TiledImage.prototype._getLevelOpacity.call(
@@ -416,40 +421,39 @@
 
         // Default ratio: the ramp spans [minPixelRatio, 2 * minPixelRatio), which is the range level
         // selection actually draws a level at.
-        assert.strictEqual(opacityAt(0.5, 0.5), 0, 'default: transparent at minPixelRatio');
-        assert.strictEqual(opacityAt(0.5, 0.75), 0.5, 'default: half way up the ramp');
-        assert.strictEqual(opacityAt(0.5, 1), 1, 'default: opaque at twice minPixelRatio');
-        assert.strictEqual(opacityAt(0.5, 2), 1, 'default: clamped above the ramp');
-        assert.strictEqual(opacityAt(0.5, 0.25), 0,
-            'default: clamped below the ramp, where the minimum level bypasses the selection gate');
+        expect(opacityAt(0.5, 0.5), 'default: transparent at minPixelRatio').toBe(0);
+        expect(opacityAt(0.5, 0.75), 'default: half way up the ramp').toBe(0.5);
+        expect(opacityAt(0.5, 1), 'default: opaque at twice minPixelRatio').toBe(1);
+        expect(opacityAt(0.5, 2), 'default: clamped above the ramp').toBe(1);
+        expect(opacityAt(0.5, 0.25), 'default: clamped below the ramp, where the minimum level bypasses the selection gate').toBe(0);
 
         // A non-default minPixelRatio must move the ramp with it: a hard-coded 0.5 would report 0.41
         // instead of 0 at minRatio here, and reach full opacity before the level is done fading in.
         const minRatio = 1 / Math.SQRT2;
-        assert.strictEqual(opacityAt(minRatio, minRatio), 0, 'custom: transparent at minPixelRatio');
-        assert.strictEqual(opacityAt(minRatio, 1.5 * minRatio), 0.5, 'custom: half way up the ramp');
-        assert.strictEqual(opacityAt(minRatio, 2 * minRatio), 1, 'custom: opaque at twice minPixelRatio');
+        expect(opacityAt(minRatio, minRatio), 'custom: transparent at minPixelRatio').toBe(0);
+        expect(opacityAt(minRatio, 1.5 * minRatio), 'custom: half way up the ramp').toBe(0.5);
+        expect(opacityAt(minRatio, 2 * minRatio), 'custom: opaque at twice minPixelRatio').toBe(1);
 
         // No ramp without a positive ratio - the division would be meaningless.
-        assert.strictEqual(opacityAt(0, 0), 1, 'zero minPixelRatio disables the ramp');
-        assert.strictEqual(opacityAt(-1, 0.5), 1, 'negative minPixelRatio disables the ramp');
+        expect(opacityAt(0, 0), 'zero minPixelRatio disables the ramp').toBe(1);
+        expect(opacityAt(-1, 0.5), 'negative minPixelRatio disables the ramp').toBe(1);
     });
 
     // ----------
-    QUnit.test('rotation', function(assert) {
-        const done = assert.async();
+    test('rotation', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         function testDefaultRotation() {
             const image = viewer.world.getItemAt(0);
-            assert.strictEqual(image.getRotation(true), 0, 'image has default current rotation');
-            assert.strictEqual(image.getRotation(false), 0, 'image has default target rotation');
+            expect.soft(image.getRotation(true), 'image has default current rotation').toBe(0);
+            expect.soft(image.getRotation(false), 'image has default target rotation').toBe(0);
 
             image.setRotation(400);
-            assert.strictEqual(image.getRotation(true), 0, 'current rotation is not changed');
-            assert.strictEqual(image.getRotation(false), 400, 'target rotation is set correctly');
+            expect.soft(image.getRotation(true), 'current rotation is not changed').toBe(0);
+            expect.soft(image.getRotation(false), 'target rotation is set correctly').toBe(400);
 
             image.setRotation(200, true);
-            assert.strictEqual(image.getRotation(true), 200, 'current rotation is set correctly');
-            assert.strictEqual(image.getRotation(false), 200, 'target rotation is set correctly');
+            expect.soft(image.getRotation(true), 'current rotation is set correctly').toBe(200);
+            expect.soft(image.getRotation(false), 'target rotation is set correctly').toBe(200);
 
             viewer.addOnceHandler('open', testTileSourceRotation);
             viewer.open({
@@ -460,8 +464,8 @@
 
         function testTileSourceRotation() {
             const image = viewer.world.getItemAt(0);
-            assert.strictEqual(image.getRotation(true), -60, 'image has correct current rotation');
-            assert.strictEqual(image.getRotation(false), -60, 'image has correct target rotation');
+            expect.soft(image.getRotation(true), 'image has correct current rotation').toBe(-60);
+            expect.soft(image.getRotation(false), 'image has correct target rotation').toBe(-60);
             done();
         }
 
@@ -469,13 +473,14 @@
         viewer.open({
             tileSource: '/test/data/testpattern.dzi',
         });
+        await finished;
     });
 
-    QUnit.test('fitBounds', function(assert) {
-        const done = assert.async();
+    test('fitBounds', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         function assertRectEquals(actual, expected, message) {
-            assert.ok(actual.equals(expected), message + ' should be ' +
-                expected.toString() + ', found ' + actual.toString());
+            expect.soft(actual.equals(expected), message + ' should be ' +
+                expected.toString() + ', found ' + actual.toString()).toBeTruthy();
         }
 
         viewer.addHandler('open', function openHandler() {
@@ -515,14 +520,15 @@
             '/test/data/tall.dzi',
             '/test/data/wide.dzi'
         ]);
+        await finished;
     });
 
     // ----------
-    QUnit.test('fitBounds in constructor', function(assert) {
-        const done = assert.async();
+    test('fitBounds in constructor', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         function assertRectEquals(actual, expected, message) {
-            assert.ok(actual.equals(expected), message + ' should be ' +
-                expected.toString() + ', found ' + actual.toString());
+            expect.soft(actual.equals(expected), message + ' should be ' +
+                expected.toString() + ', found ' + actual.toString()).toBeTruthy();
         }
 
         viewer.addHandler('open', function openHandler() {
@@ -561,14 +567,15 @@
                 fitBounds: new OpenSeadragon.Rect(0, 0, 1, 2),
                 fitBoundsPlacement: OpenSeadragon.Placement.BOTTOM_RIGHT
             }]);
+        await finished;
     });
 
     // ----------
-    QUnit.test('fitBounds with clipping', function(assert) {
-        const done = assert.async();
+    test('fitBounds with clipping', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         function assertRectEquals(actual, expected, message) {
-            assert.ok(actual.equals(expected), message + ' should be ' +
-                expected.toString() + ', found ' + actual.toString());
+            expect.soft(actual.equals(expected), message + ' should be ' +
+                expected.toString() + ', found ' + actual.toString()).toBeTruthy();
         }
 
         viewer.addHandler('open', function openHandler() {
@@ -606,16 +613,17 @@
                 fitBounds: new OpenSeadragon.Rect(1, 1, 1, 2),
                 fitBoundsPlacement: OpenSeadragon.Placement.TOP_LEFT
             }]);
+        await finished;
     });
 
     // ----------
-    QUnit.test('fullyLoaded', function(assert) {
-        const done = assert.async();
+    test('fullyLoaded', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         viewer.addHandler('open', function openHandler() {
             viewer.removeHandler('open', openHandler);
 
             const image = viewer.world.getItemAt(0);
-            assert.equal(image.getFullyLoaded(), false, 'not fully loaded at first');
+            expect.soft(image.getFullyLoaded(), 'not fully loaded at first').toBe(false);
 
             // Zoom out enough that we don't start out with all the tiles loaded.
             viewer.viewport.zoomBy(0.5, null, true);
@@ -624,17 +632,17 @@
 
             const fullyLoadedChangeHandler = function(event) {
                 if (count === 0) {
-                    assert.equal(event.fullyLoaded, true, 'event includes true fullyLoaded property');
-                    assert.equal(image.getFullyLoaded(), true, 'image is fully loaded after event');
+                    expect.soft(event.fullyLoaded, 'event includes true fullyLoaded property').toBe(true);
+                    expect.soft(image.getFullyLoaded(), 'image is fully loaded after event').toBe(true);
 
                     // Zoom in enough that it needs to load some new tiles.
                     viewer.viewport.zoomBy(5, null, true);
                 } else if (count === 1) {
-                    assert.equal(event.fullyLoaded, false, 'event includes false fullyLoaded property');
-                    assert.equal(image.getFullyLoaded(), false, 'image is not fully loaded after zoom');
+                    expect.soft(event.fullyLoaded, 'event includes false fullyLoaded property').toBe(false);
+                    expect.soft(image.getFullyLoaded(), 'image is not fully loaded after zoom').toBe(false);
                 } else {
                     image.removeHandler('fully-loaded-change', fullyLoadedChangeHandler);
-                    assert.equal(image.getFullyLoaded(), true, 'image is once again fully loaded');
+                    expect.soft(image.getFullyLoaded(), 'image is once again fully loaded').toBe(true);
                     done();
                 }
 
@@ -647,10 +655,11 @@
         viewer.open([{
             tileSource: '/test/data/tall.dzi',
         }]);
+        await finished;
     });
 
-    QUnit.test('_visitTiles matches Rect.intersection for every candidate tile', function(assert) {
-        const done = assert.async();
+    test('_visitTiles matches Rect.intersection for every candidate tile', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
 
         viewer.addHandler('open', function() {
             const image = viewer.world.getItemAt(0);
@@ -690,7 +699,7 @@
                     }).map(function(candidate) {
                         return candidate.key;
                     });
-                    assert.deepEqual(mismatches, [], label + ', ' + name + ': visits the tiles Rect.intersection reports');
+                    expect.soft(mismatches, label + ', ' + name + ': visits the tiles Rect.intersection reports').toStrictEqual([]);
                 });
             }
 
@@ -712,9 +721,10 @@
                 return '/test/data/testpattern_files/0/0_0.jpg';
             }
         });
+        await finished;
     });
 
-    QUnit.test('_getCornerTiles without wrapping', function(assert) {
+    test('_getCornerTiles without wrapping', function() {
         const tiledImageMock = MockSeadragon.getTiledImage(null, {
             wrapHorizontal: false,
             wrapVertical: false,
@@ -731,12 +741,10 @@
         function assertCornerTiles(topLeftBound, bottomRightBound,
             expectedTopLeft, expectedBottomRight) {
             const cornerTiles = _getCornerTiles(11, topLeftBound, bottomRightBound);
-            assert.ok(cornerTiles.topLeft.equals(expectedTopLeft),
-                'Top left tile should be ' + expectedTopLeft.toString() +
-                ' found ' + cornerTiles.topLeft.toString());
-            assert.ok(cornerTiles.bottomRight.equals(expectedBottomRight),
-                'Bottom right tile should be ' + expectedBottomRight.toString() +
-                ' found ' + cornerTiles.bottomRight.toString());
+            expect.soft(cornerTiles.topLeft.equals(expectedTopLeft), 'Top left tile should be ' + expectedTopLeft.toString() +
+                ' found ' + cornerTiles.topLeft.toString()).toBeTruthy();
+            expect.soft(cornerTiles.bottomRight.equals(expectedBottomRight), 'Bottom right tile should be ' + expectedBottomRight.toString() +
+                ' found ' + cornerTiles.bottomRight.toString()).toBeTruthy();
         }
 
         assertCornerTiles(
@@ -762,7 +770,7 @@
         );
     });
 
-    QUnit.test('_getCornerTiles with horizontal wrapping', function(assert) {
+    test('_getCornerTiles with horizontal wrapping', function() {
         const tiledImageMock = MockSeadragon.getTiledImage(null, {
             wrapHorizontal: true,
             wrapVertical: false,
@@ -775,12 +783,10 @@
         function assertCornerTiles(topLeftBound, bottomRightBound,
             expectedTopLeft, expectedBottomRight) {
             const cornerTiles = _getCornerTiles(11, topLeftBound, bottomRightBound);
-            assert.ok(cornerTiles.topLeft.equals(expectedTopLeft),
-                'Top left tile should be ' + expectedTopLeft.toString() +
-                ' found ' + cornerTiles.topLeft.toString());
-            assert.ok(cornerTiles.bottomRight.equals(expectedBottomRight),
-                'Bottom right tile should be ' + expectedBottomRight.toString() +
-                ' found ' + cornerTiles.bottomRight.toString());
+            expect.soft(cornerTiles.topLeft.equals(expectedTopLeft), 'Top left tile should be ' + expectedTopLeft.toString() +
+                ' found ' + cornerTiles.topLeft.toString()).toBeTruthy();
+            expect.soft(cornerTiles.bottomRight.equals(expectedBottomRight), 'Bottom right tile should be ' + expectedBottomRight.toString() +
+                ' found ' + cornerTiles.bottomRight.toString()).toBeTruthy();
         }
 
         assertCornerTiles(
@@ -805,7 +811,7 @@
         );
     });
 
-    QUnit.test('_getCornerTiles with vertical wrapping', function(assert) {
+    test('_getCornerTiles with vertical wrapping', function() {
         const tiledImageMock = MockSeadragon.getTiledImage(null, {
             wrapHorizontal: false,
             wrapVertical: true,
@@ -818,12 +824,10 @@
         function assertCornerTiles(topLeftBound, bottomRightBound,
             expectedTopLeft, expectedBottomRight) {
             const cornerTiles = _getCornerTiles(11, topLeftBound, bottomRightBound);
-            assert.ok(cornerTiles.topLeft.equals(expectedTopLeft),
-                'Top left tile should be ' + expectedTopLeft.toString() +
-                ' found ' + cornerTiles.topLeft.toString());
-            assert.ok(cornerTiles.bottomRight.equals(expectedBottomRight),
-                'Bottom right tile should be ' + expectedBottomRight.toString() +
-                ' found ' + cornerTiles.bottomRight.toString());
+            expect.soft(cornerTiles.topLeft.equals(expectedTopLeft), 'Top left tile should be ' + expectedTopLeft.toString() +
+                ' found ' + cornerTiles.topLeft.toString()).toBeTruthy();
+            expect.soft(cornerTiles.bottomRight.equals(expectedBottomRight), 'Bottom right tile should be ' + expectedBottomRight.toString() +
+                ' found ' + cornerTiles.bottomRight.toString()).toBeTruthy();
         }
 
         assertCornerTiles(
@@ -848,4 +852,4 @@
         );
     });
 
-})();
+});

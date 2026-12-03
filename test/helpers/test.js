@@ -1,4 +1,5 @@
-/* global $, QUnit, Util */
+import { expect } from "vitest";
+/* global $, Util */
 
 (function () {
 
@@ -52,7 +53,7 @@
 
         // ----------
         initializeTestDOM: function () {
-            $( "#qunit-fixture" )
+            $( "#test-fixture" )
                 .append( '<div><div id="example"></div><div id="exampleNavigator"></div></div>' )
                 .append( '<div id="wideexample"></div>' )
                 .append( '<div id="tallexample"></div>' );
@@ -64,47 +65,47 @@
         },
 
         // ----------
-        assessNumericValue: function (assert, actual, expected, variance, message) {
-            assert.ok(
-                Util.equalsWithVariance(actual, expected, variance),
-                message + " Actual: " + actual + " Expected: " + expected + " Variance: " + variance
-            );
+        assessNumericValue: function (actual, expected, variance, message) {
+            expect.soft(Util.equalsWithVariance(actual, expected, variance), message + " Actual: " + actual + " Expected: " + expected + " Variance: " + variance).toBeTruthy();
         },
 
         // ----------
-        assertPointsEquals: function (assert, actualPoint, expectedPoint, precision, message) {
-            Util.assessNumericValue(assert, actualPoint.x, expectedPoint.x, precision, message + " x: ");
-            Util.assessNumericValue(assert, actualPoint.y, expectedPoint.y, precision, message + " y: ");
+        assertPointsEquals: function (actualPoint, expectedPoint, precision, message) {
+            Util.assessNumericValue(actualPoint.x, expectedPoint.x, precision, message + " x: ");
+            Util.assessNumericValue(actualPoint.y, expectedPoint.y, precision, message + " y: ");
         },
 
         // ----------
-        assertRectangleEquals: function (assert, actualRect, expectedRect, precision, message) {
-            Util.assessNumericValue(assert, actualRect.x, expectedRect.x, precision, message + " x: ");
-            Util.assessNumericValue(assert, actualRect.y, expectedRect.y, precision, message + " y: ");
-            Util.assessNumericValue(assert, actualRect.width, expectedRect.width, precision, message + " width: ");
-            Util.assessNumericValue(assert, actualRect.height, expectedRect.height, precision, message + " height: ");
-            Util.assessNumericValue(assert, actualRect.degrees, expectedRect.degrees, precision, message + " degrees: ");
+        assertRectangleEquals: function (actualRect, expectedRect, precision, message) {
+            Util.assessNumericValue(actualRect.x, expectedRect.x, precision, message + " x: ");
+            Util.assessNumericValue(actualRect.y, expectedRect.y, precision, message + " y: ");
+            Util.assessNumericValue(actualRect.width, expectedRect.width, precision, message + " width: ");
+            Util.assessNumericValue(actualRect.height, expectedRect.height, precision, message + " height: ");
+            Util.assessNumericValue(actualRect.degrees, expectedRect.degrees, precision, message + " degrees: ");
         },
 
         // ----------
-        timeWatcher: function ( assert, time ) {
-            const done = assert.async();
+        // Fails the running test if done() is not called within `time` ms; the
+        // test awaits `finished`, which settles either way.
+        timeWatcher: function ( time ) {
+            const { promise, resolve } = Promise.withResolvers();
             time = time || 2000;
             let finished = false;
 
             setTimeout( function () {
                 if ( !finished ) {
                     finished = true;
-                    assert.ok( false, 'finishes in ' + time + 'ms' );
-                    done();
+                    expect.soft(false, 'finishes in ' + time + 'ms').toBeTruthy();
+                    resolve();
                 }
             }, time );
 
             return {
+                finished: promise,
                 done: function () {
                     if ( !finished ) {
                         finished = true;
-                        done();
+                        resolve();
                     }
                 }
             };
@@ -124,7 +125,7 @@
         },
 
         // ----------
-        testDeprecation: function(assert, obj0, member0, obj1, member1) {
+        testDeprecation: function(obj0, member0, obj1, member1) {
             let called = false;
             let errored = false;
 
@@ -144,16 +145,10 @@
             });
 
             obj0[member0]();
-            assert.equal(called, true, 'called through for ' + member0);
-            assert.equal(errored, true, 'errored for ' + member0);
+            expect.soft(called, 'called through for ' + member0).toBe(true);
+            expect.soft(errored, 'errored for ' + member0).toBe(true);
         },
     };
-
-    // Log the name of the currently running test when it starts. Uses console.log rather than
-    // $.console.log so that the message is printed even after the $.console is diverted (see below).
-    QUnit.testStart((details) => {
-        console.log(`Starting test ${details.module}.${details.name}`);
-    });
 
     /*
     Test console log capture

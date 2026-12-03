@@ -1,0 +1,61 @@
+import { spawnSync } from "node:child_process";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { ESLint } from "eslint";
+import { build } from "vite";
+import { buildTypes } from "./build-types.mjs";
+import { moduleArgument, runVitest } from "./vitest.mjs";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const require = createRequire(import.meta.url);
+const configFile = path.join(root, "vite.config.mjs");
+const tsc = path.join(path.dirname(require.resolve("typescript/package.json")), "bin", "tsc");
+const tsd = path.join(path.dirname(require.resolve("tsd")), "cli.js");
+const moduleName = moduleArgument();
+
+function run(label, script, args) {
+    console.log("\n=== " + label + " ===");
+    const result = spawnSync(process.execPath, [script, ...args], { cwd: root, stdio: "inherit" });
+    if (result.status !== 0) {
+        throw new Error(label + " failed");
+    }
+}
+
+async function lint() {
+    console.log("\n=== lint ===");
+    const eslint = new ESLint({ cwd: root });
+    const results = await eslint.lintFiles(["src", "scripts", "test/vitest", "vite.config.mjs", "vitest.config.mjs"]);
+    const output = (await eslint.loadFormatter("stylish")).format(results);
+    if (output) {
+        console.log(output);
+    }
+    const errors = results.reduce((sum, result) => sum + result.errorCount, 0);
+    if (errors) {
+        throw new Error("lint failed with " + errors + " error(s)");
+    }
+}
+
+async function main() {
+    await lint();
+    run("typecheck", tsc, ["--noEmit", "-p", "tsconfig.json"]);
+    await build({ root, configFile });
+    await buildTypes();
+
+    // Vitest browser mode (vitest.config.mjs) runs test/modules/*.js in headless
+    // Chromium. It serves the repository on port 8000, which the IIIF fixtures
+    // under test/data reference, and uses the images from the build above.
+    console.log("\n=== Vitest" + (moduleName ? ' (module "' + moduleName + '")' : "") + " ===");
+    const testsPassed = runVitest(root, { moduleName });
+
+    run("dts check", tsc, ["--noEmit", "-p", "tsconfig.dts.json"]);
+    run("dts smoke", tsd, []);
+    if (!testsPassed) {
+        throw new Error("Vitest reported failures");
+    }
+}
+
+main().catch(error => {
+    console.error("\n" + error.message);
+    process.exit(1);
+});

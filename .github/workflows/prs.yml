@@ -7,9 +7,14 @@ on:
       - 'src/**'
       - 'test/**'
       - 'images/**'
+      - 'types/**'
+      - 'test-dts/**'
+      - 'scripts/**'
       - '.github/workflows/prs.yml'
       - '*.json'
       - '*.js'
+      - '*.mjs'
+      - '*.ts'
       - '*.css'
       - '!test/demo/**'
 
@@ -29,9 +34,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Install Puppeteer Chrome
+      - name: Install Playwright Chromium
         run: |
-          npx puppeteer browsers install chrome
+          npx playwright install --with-deps chromium
 
       - name: Run tests
         run: |

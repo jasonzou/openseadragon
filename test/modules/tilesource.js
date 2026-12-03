@@ -1,33 +1,32 @@
-/* global QUnit, testLog, Util */
-(function() {
+import { beforeEach, describe, expect, test } from "vitest";
+/* global testLog, Util */
+describe('TileSource', function() {
 
-    QUnit.module('TileSource', {
-        beforeEach: function() {
-            testLog.reset();
-        }
+    beforeEach(function() {
+        testLog.reset();
     });
 
 
-    QUnit.test("should set sane tile size defaults", function(assert) {
+    test("should set sane tile size defaults", function() {
         const source = new OpenSeadragon.TileSource();
 
-        assert.equal(source.getTileWidth(), 0, "getTileWidth() should return 0 if not provided a size");
-        assert.equal(source.getTileHeight(), 0, "getTileHeight() should return 0 if not provided a size");
+        expect(source.getTileWidth(), "getTileWidth() should return 0 if not provided a size").toBe(0);
+        expect(source.getTileHeight(), "getTileHeight() should return 0 if not provided a size").toBe(0);
     });
 
-    QUnit.test("providing tileSize", function(assert){
+    test("providing tileSize", function(){
         const tileSize = 256;
         const source = new OpenSeadragon.TileSource({
                 tileSize: tileSize
             });
 
-        assert.equal(source.tileSize, undefined, "tileSize should not be set on the tileSource");
-        assert.equal(source.getTileWidth(), tileSize, "getTileWidth() should equal tileSize");
-        assert.equal(source.getTileHeight(), tileSize, "getTileHeight() should equal tileSize");
+        expect(source.tileSize, "tileSize should not be set on the tileSource").toBe(undefined);
+        expect(source.getTileWidth(), "getTileWidth() should equal tileSize").toBe(tileSize);
+        expect(source.getTileHeight(), "getTileHeight() should equal tileSize").toBe(tileSize);
     });
 
 
-    QUnit.test("providing tileWidth and tileHeight", function(assert){
+    test("providing tileWidth and tileHeight", function(){
         const tileWidth = 256;
         const tileHeight = 512;
         const source = new OpenSeadragon.TileSource({
@@ -35,20 +34,20 @@
                 tileHeight: tileHeight
             });
 
-        assert.equal(source._tileWidth, tileWidth, "tileWidth option should set _tileWidth");
-        assert.equal(source._tileHeight, tileHeight, "tileHeight option should set _tileHeight");
-        assert.equal(source.tileWidth, undefined, "tileWidth should be renamed _tileWidth");
-        assert.equal(source.tileHeight, undefined, "tileHeight should be renamed _tileHeight");
-        assert.equal(source.getTileWidth(), tileWidth, "getTileWidth() should equal tileWidth");
-        assert.equal(source.getTileHeight(), tileHeight, "getTileHeight() should equal tileHeight");
+        expect(source._tileWidth, "tileWidth option should set _tileWidth").toBe(tileWidth);
+        expect(source._tileHeight, "tileHeight option should set _tileHeight").toBe(tileHeight);
+        expect(source.tileWidth, "tileWidth should be renamed _tileWidth").toBe(undefined);
+        expect(source.tileHeight, "tileHeight should be renamed _tileHeight").toBe(undefined);
+        expect(source.getTileWidth(), "getTileWidth() should equal tileWidth").toBe(tileWidth);
+        expect(source.getTileHeight(), "getTileHeight() should equal tileHeight").toBe(tileHeight);
     });
 
-    QUnit.test('getTileSize() deprecation', function(assert) {
+    test('getTileSize() deprecation', function() {
         const source = new OpenSeadragon.TileSource();
-        Util.testDeprecation(assert, source, 'getTileSize');
+        Util.testDeprecation(source, 'getTileSize');
     });
 
-    QUnit.test('getTileAtPoint', function(assert) {
+    test('getTileAtPoint', function() {
         let tileSource = new OpenSeadragon.TileSource({
             width: 1500,
             height: 1000,
@@ -57,14 +56,14 @@
             tileOverlap: 1,
         });
 
-        assert.equal(tileSource.maxLevel, 11, "The max level should be 11.");
+        expect(tileSource.maxLevel, "The max level should be 11.").toBe(11);
 
         function assertTileAtPoint(level, position, expected) {
             const actual = tileSource.getTileAtPoint(level, position);
-            assert.ok(actual.equals(expected), "The tile at level " + level +
+            expect.soft(actual.equals(expected), "The tile at level " + level +
                 ", position " + position.toString() +
                 " should be tile " + expected.toString() +
-                " got " + actual.toString());
+                " got " + actual.toString()).toBeTruthy();
         }
 
         assertTileAtPoint(11, new OpenSeadragon.Point(0, 0), new OpenSeadragon.Point(0, 0));
@@ -120,19 +119,19 @@
         assertTileAtPoint(0, new OpenSeadragon.Point(1, 3033 / 2000), new OpenSeadragon.Point(0, 0));
     });
 
-    QUnit.test('changing maxLevel', function(assert) {
+    test('changing maxLevel', function() {
         const tileSource = new OpenSeadragon.TileSource({
             width: 4096,
             height: 4096,
         });
 
-        assert.equal(tileSource.maxLevel, 12, 'The initial max level should be 12.');
+        expect(tileSource.maxLevel, 'The initial max level should be 12.').toBe(12);
 
         function assertLevelScale(level, expected) {
             const actual = tileSource.getLevelScale(level);
-            assert.ok(Math.abs(actual - expected) < Number.EPSILON, "The scale at level " + level +
+            expect.soft(Math.abs(actual - expected) < Number.EPSILON, "The scale at level " + level +
                 " should be " + expected.toString() +
-                " got " + actual.toString());
+                " got " + actual.toString()).toBeTruthy();
         }
 
         assertLevelScale(12, 1);
@@ -149,8 +148,8 @@
     });
 
 
-    QUnit.test('batch loading: respects TileSource.batchEnabled()', function (assert) {
-        const done = assert.async();
+    test('batch loading: respects TileSource.batchEnabled()', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
 
         const source = new CountingBatchTileSource({
             enabled: false,  // explicitly disabled
@@ -177,15 +176,16 @@
 
         // Let any timers/queue settle
         setTimeout(function () {
-            assert.equal(source.singleRequests, 3, 'disabled batch => 3 single requests');
-            assert.equal(source.batchRequests, 0, 'disabled batch => 0 batch requests');
+            expect.soft(source.singleRequests, 'disabled batch => 3 single requests').toBe(3);
+            expect.soft(source.batchRequests, 'disabled batch => 0 batch requests').toBe(0);
             done();
         }, 25);
+        await finished;
     });
 
 
-    QUnit.test('batch loading: TileSource.batchTimeout() overrides ImageLoader.batchWaitTimeout', function (assert) {
-        const done = assert.async();
+    test('batch loading: TileSource.batchTimeout() overrides ImageLoader.batchWaitTimeout', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
 
         const source = new CountingBatchTileSource({
             enabled: true,
@@ -208,16 +208,17 @@
         }
 
         setTimeout(function () {
-            assert.equal(source.singleRequests, 0, 'enabled batch => 0 single requests');
-            assert.equal(source.batchRequests, 1, 'TileSource timeout => single batch request');
-            assert.deepEqual(source.batchSizes, [3], 'all 3 tiles should be in one batch');
+            expect.soft(source.singleRequests, 'enabled batch => 0 single requests').toBe(0);
+            expect.soft(source.batchRequests, 'TileSource timeout => single batch request').toBe(1);
+            expect.soft(source.batchSizes, 'all 3 tiles should be in one batch').toStrictEqual([3]);
             done();
         }, 25);
+        await finished;
     });
 
 
-    QUnit.test('batch loading: TileSource.batchMaxJobs() overrides ImageLoader.batchMaxJobs', function (assert) {
-        const done = assert.async();
+    test('batch loading: TileSource.batchMaxJobs() overrides ImageLoader.batchMaxJobs', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
 
         const source = new CountingBatchTileSource({
             enabled: true,
@@ -240,16 +241,17 @@
         }
 
         setTimeout(function () {
-            assert.equal(source.singleRequests, 0, 'enabled batch => 0 single requests');
-            assert.equal(source.batchRequests, 2, 'maxJobs=2 => two batch requests (2 + 1)');
-            assert.deepEqual(source.batchSizes, [2, 1], 'batch sizes should be [2, 1]');
+            expect.soft(source.singleRequests, 'enabled batch => 0 single requests').toBe(0);
+            expect.soft(source.batchRequests, 'maxJobs=2 => two batch requests (2 + 1)').toBe(2);
+            expect.soft(source.batchSizes, 'batch sizes should be [2, 1]').toStrictEqual([2, 1]);
             done();
         }, 25);
+        await finished;
     });
 
 
-    QUnit.test('batch loading: TileSource.batchCompatible() splits incompatible sources into separate requests', function (assert) {
-        const done = assert.async();
+    test('batch loading: TileSource.batchCompatible() splits incompatible sources into separate requests', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
 
         const sourceA = new CountingBatchTileSource({
             enabled: true,
@@ -278,9 +280,10 @@
 
         setTimeout(function () {
             const totalBatch = sourceA.batchRequests + sourceB.batchRequests;
-            assert.equal(totalBatch, 2, 'incompatible sources => two separate batch requests');
+            expect.soft(totalBatch, 'incompatible sources => two separate batch requests').toBe(2);
             done();
         }, 25);
+        await finished;
     });
 
     class CountingBatchTileSource extends OpenSeadragon.TileSource{
@@ -348,4 +351,4 @@
             // no-op for tests
         }
     }
-}());
+});

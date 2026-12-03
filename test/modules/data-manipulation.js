@@ -1,20 +1,20 @@
-/* global QUnit, testLog */
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
+/* global testLog */
 
-(function() {
+describe(`Data Manipulation Across Drawers`, function() {
 
     let viewer;
-    QUnit.module(`Data Manipulation Across Drawers`, {
-        beforeEach: function () {
-            $('<div id="example"></div>').appendTo("#qunit-fixture");
-            testLog.reset();
-        },
-        afterEach: function () {
-            if (viewer && viewer.close) {
-                viewer.close();
-            }
+    beforeEach(function () {
+        $('<div id="example"></div>').appendTo("#test-fixture");
+        testLog.reset();
+    });
 
-            viewer = null;
+    afterEach(function () {
+        if (viewer && viewer.close) {
+            viewer.close();
         }
+
+        viewer = null;
     });
 
     const PROMISE_REF_KEY = Symbol("_private_test_ref");
@@ -110,9 +110,9 @@
             return ctx.getImageData(ctx.canvas.width/2, ctx.canvas.height/2, 1, 1)
         }
 
-        QUnit.test(type + ' drawer: basic scenario.', function(assert) {
+        test(type + ' drawer: basic scenario.', async function() {
             whiteViewport();
-            const done = assert.async();
+            const { promise: doneFinished, resolve: done } = Promise.withResolvers();
             const fnA = getPluginCode("rgba(0,0,255,1)");
             const fnB = getPluginCode("rgba(255,0,0,1)");
 
@@ -122,31 +122,32 @@
             viewer.addHandler('open', async () => {
                 await viewer.waitForFinishedJobsForTest();
                 const data = await readTileData();
-                assert.equal(data.data[0], 255);
-                assert.equal(data.data[1], 0);
-                assert.equal(data.data[2], 0);
-                assert.equal(data.data[3], 255);
+                expect.soft(data.data[0]).toBe(255);
+                expect.soft(data.data[1]).toBe(0);
+                expect.soft(data.data[2]).toBe(0);
+                expect.soft(data.data[3]).toBe(255);
 
                 // Thorough testing of the cache state
                 for (const tile of viewer.tileCache._tilesLoaded) {
                     await tile[PROMISE_REF_KEY]; // to be sure all tiles has finished before checking
 
                     const caches = Object.entries(tile._caches);
-                    assert.equal(caches.length, 2, `Tile ${getTileDescription(tile)} has only two caches - main & original`);
+                    expect.soft(caches.length, `Tile ${getTileDescription(tile)} has only two caches - main & original`).toBe(2);
                     for (const [key, value] of caches) {
-                        assert.ok(value.loaded, `Attached cache '${key}' is ready.`);
-                        assert.notOk(value._destroyed, `Attached cache '${key}' is not destroyed.`);
-                        assert.ok(value._tiles.includes(tile), `Attached cache '${key}' reference is bidirectional.`);
+                        expect.soft(value.loaded, `Attached cache '${key}' is ready.`).toBeTruthy();
+                        expect.soft(value._destroyed, `Attached cache '${key}' is not destroyed.`).toBeFalsy();
+                        expect.soft(value._tiles.includes(tile), `Attached cache '${key}' reference is bidirectional.`).toBeTruthy();
                     }
                 }
 
                 done();
             });
+            await doneFinished;
         });
 
-        QUnit.test(type + ' drawer: basic scenario with priorities + events addition.', function(assert) {
+        test(type + ' drawer: basic scenario with priorities + events addition.', async function() {
             whiteViewport();
-            const done = assert.async();
+            const { promise: doneFinished, resolve: done } = Promise.withResolvers();
             // FNA gets applied last since it has low priority
             const fnA = getPluginCode("rgba(0,0,255,1)");
             const fnB = getPluginCode("rgba(255,0,0,1)");
@@ -159,10 +160,10 @@
                 await viewer.waitForFinishedJobsForTest();
 
                 let data = await readTileData();
-                assert.equal(data.data[0], 0);
-                assert.equal(data.data[1], 0);
-                assert.equal(data.data[2], 255);
-                assert.equal(data.data[3], 255);
+                expect.soft(data.data[0]).toBe(0);
+                expect.soft(data.data[1]).toBe(0);
+                expect.soft(data.data[2]).toBe(255);
+                expect.soft(data.data[3]).toBe(255);
 
                 // Test swap
                 viewer.addHandler('tile-invalidated', fnB);
@@ -170,42 +171,43 @@
 
                 data = await readTileData();
                 // suddenly B is applied since it was added with same priority but later
-                assert.equal(data.data[0], 255);
-                assert.equal(data.data[1], 0);
-                assert.equal(data.data[2], 0);
-                assert.equal(data.data[3], 255);
+                expect.soft(data.data[0]).toBe(255);
+                expect.soft(data.data[1]).toBe(0);
+                expect.soft(data.data[2]).toBe(0);
+                expect.soft(data.data[3]).toBe(255);
 
                 // Now B gets applied last! Red
                 viewer.addHandler('tile-invalidated', fnB, null, -1);
                 await viewer.requestInvalidate();
                 // no change
                 data = await readTileData();
-                assert.equal(data.data[0], 255);
-                assert.equal(data.data[1], 0);
-                assert.equal(data.data[2], 0);
-                assert.equal(data.data[3], 255);
+                expect.soft(data.data[0]).toBe(255);
+                expect.soft(data.data[1]).toBe(0);
+                expect.soft(data.data[2]).toBe(0);
+                expect.soft(data.data[3]).toBe(255);
 
                 // Thorough testing of the cache state
                 for (const tile of viewer.tileCache._tilesLoaded) {
                     await tile[PROMISE_REF_KEY]; // to be sure all tiles has finished before checking
 
                     const caches = Object.entries(tile._caches);
-                    assert.equal(caches.length, 2, `Tile ${getTileDescription(tile)} has only two caches - main & original`);
+                    expect.soft(caches.length, `Tile ${getTileDescription(tile)} has only two caches - main & original`).toBe(2);
                     for (const [key, value] of caches) {
-                        assert.ok(value.loaded, `Attached cache '${key}' is ready.`);
-                        assert.notOk(value._destroyed, `Attached cache '${key}' is not destroyed.`);
-                        assert.ok(value._tiles.includes(tile), `Attached cache '${key}' reference is bidirectional.`);
+                        expect.soft(value.loaded, `Attached cache '${key}' is ready.`).toBeTruthy();
+                        expect.soft(value._destroyed, `Attached cache '${key}' is not destroyed.`).toBeFalsy();
+                        expect.soft(value._tiles.includes(tile), `Attached cache '${key}' reference is bidirectional.`).toBeTruthy();
                     }
                 }
 
                 done();
             });
+            await doneFinished;
         });
 
-        QUnit.test(type + ' drawer: one calls tile restore.', function(assert) {
+        test(type + ' drawer: one calls tile restore.', async function() {
             whiteViewport();
 
-            const done = assert.async();
+            const { promise: doneFinished, resolve: done } = Promise.withResolvers();
             const fnA = getPluginCode("rgba(0,255,0,1)");
             const fnB = getResetTileDataCode();
 
@@ -217,44 +219,45 @@
                 await viewer.waitForFinishedJobsForTest();
 
                 let data = await readTileData();
-                assert.equal(data.data[0], 0);
-                assert.equal(data.data[1], 255);
-                assert.equal(data.data[2], 0);
-                assert.equal(data.data[3], 255);
+                expect.soft(data.data[0]).toBe(0);
+                expect.soft(data.data[1]).toBe(255);
+                expect.soft(data.data[2]).toBe(0);
+                expect.soft(data.data[3]).toBe(255);
 
                 // Test swap - suddenly B applied since it was added later
                 viewer.addHandler('tile-invalidated', fnB);
                 await viewer.requestInvalidate();
                 data = await readTileData();
-                assert.equal(data.data[0], 255);
-                assert.equal(data.data[1], 255);
-                assert.equal(data.data[2], 255);
-                assert.equal(data.data[3], 255);
+                expect.soft(data.data[0]).toBe(255);
+                expect.soft(data.data[1]).toBe(255);
+                expect.soft(data.data[2]).toBe(255);
+                expect.soft(data.data[3]).toBe(255);
 
                 viewer.addHandler('tile-invalidated', fnB, null, -1);
                 await viewer.requestInvalidate();
                 data = await readTileData();
                 //Erased!
-                assert.equal(data.data[0], 255);
-                assert.equal(data.data[1], 255);
-                assert.equal(data.data[2], 255);
-                assert.equal(data.data[3], 255);
+                expect.soft(data.data[0]).toBe(255);
+                expect.soft(data.data[1]).toBe(255);
+                expect.soft(data.data[2]).toBe(255);
+                expect.soft(data.data[3]).toBe(255);
 
                 // Thorough testing of the cache state
                 for (const tile of viewer.tileCache._tilesLoaded) {
                     await tile[PROMISE_REF_KEY]; // to be sure all tiles has finished before checking
 
                     const caches = Object.entries(tile._caches);
-                    assert.equal(caches.length, 1, `Tile ${getTileDescription(tile)} has only single, original cache`);
+                    expect.soft(caches.length, `Tile ${getTileDescription(tile)} has only single, original cache`).toBe(1);
                     for (const [key, value] of caches) {
-                        assert.ok(value.loaded, `Attached cache '${key}' is ready.`);
-                        assert.notOk(value._destroyed, `Attached cache '${key}' is not destroyed.`);
-                        assert.ok(value._tiles.includes(tile), `Attached cache '${key}' reference is bidirectional.`);
+                        expect.soft(value.loaded, `Attached cache '${key}' is ready.`).toBeTruthy();
+                        expect.soft(value._destroyed, `Attached cache '${key}' is not destroyed.`).toBeFalsy();
+                        expect.soft(value._tiles.includes(tile), `Attached cache '${key}' reference is bidirectional.`).toBeTruthy();
                     }
                 }
 
                 done();
             });
+            await doneFinished;
         });
     }
-}());
+});

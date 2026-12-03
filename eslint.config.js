@@ -2,6 +2,14 @@ const js = require("@eslint/js");
 const compat = require("eslint-plugin-compat");
 const stylistic = require("@stylistic/eslint-plugin");
 const globals = require("globals");
+const tseslint = require("typescript-eslint");
+
+const typescriptSources = ["src/**/*.ts"];
+// Vitest harness for the QUnit suite: ES modules that run in the browser test page.
+const browserTestModules = ["test/vitest/**/*.js"];
+// Node scripts: plain CommonJS in scripts/*.js, ES modules in .mjs files.
+const nodeModules = ["vite.config.mjs", "vitest.config.mjs", "scripts/**/*.mjs"];
+const nodeCommonJs = ["scripts/**/*.js"];
 
 module.exports = [
     {
@@ -16,6 +24,7 @@ module.exports = [
     js.configs.recommended,
     compat.configs["flat/recommended"],
     {
+        // ES5 sources that attach to the global OpenSeadragon namespace.
         plugins: {
             "@stylistic": stylistic
         },
@@ -23,9 +32,7 @@ module.exports = [
             ecmaVersion: 2015,
             sourceType: "script",
             globals: Object.assign({}, globals.browser, {
-                OpenSeadragon: "writable",
-                define: "readonly",
-                module: "readonly"
+                OpenSeadragon: "writable"
             })
         },
         rules: {
@@ -99,6 +106,55 @@ module.exports = [
             "no-inner-declarations": ["error"],
             // Defensive initialisations signal intent, so they are allowed.
             "no-useless-assignment": ["off"]
+        }
+    },
+    {
+        // openseadragon.js is already an ES module exporting the namespace.
+        files: ["src/openseadragon.js"],
+        languageOptions: {
+            sourceType: "module"
+        }
+    },
+    ...tseslint.configs.recommended.map(config => Object.assign({ files: typescriptSources }, config)),
+    {
+        files: typescriptSources,
+        rules: {
+            "@typescript-eslint/no-unused-vars": ["error", {"args": "none", "caughtErrors": "none"}]
+        }
+    },
+    {
+        files: nodeModules,
+        languageOptions: {
+            ecmaVersion: "latest",
+            sourceType: "module",
+            globals: Object.assign({}, globals.node)
+        },
+        rules: {
+            "compat/compat": "off"
+        }
+    },
+    {
+        files: browserTestModules,
+        languageOptions: {
+            ecmaVersion: "latest",
+            sourceType: "module",
+            globals: Object.assign({}, globals.browser)
+        },
+        rules: {
+            // Only ever loaded by the Vitest browser page (Chromium).
+            "compat/compat": "off"
+        }
+    },
+    {
+        files: nodeCommonJs,
+        languageOptions: {
+            ecmaVersion: "latest",
+            sourceType: "commonjs",
+            globals: Object.assign({}, globals.node)
+        },
+        rules: {
+            "compat/compat": "off",
+            "no-implicit-globals": "off"
         }
     }
 ];

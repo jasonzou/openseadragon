@@ -31,8 +31,8 @@
  * NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
-
-(function($) {
+import $ from "./openseadragon.js";
+import { Point } from "./point";
 
 /**
  * @class Rect
@@ -52,116 +52,121 @@
  * @param {Number} [height=0] The vector component 'height'.
  * @param {Number} [degrees=0] Rotation of the rectangle around (x,y) in degrees.
  */
-$.Rect = function(x, y, width, height, degrees) {
+export class Rect {
     /**
      * The vector component 'x'.
      * @member {Number} x
      * @memberof OpenSeadragon.Rect#
      */
-    this.x = typeof (x) === "number" ? x : 0;
+    x: number;
     /**
      * The vector component 'y'.
      * @member {Number} y
      * @memberof OpenSeadragon.Rect#
      */
-    this.y = typeof (y) === "number" ? y : 0;
+    y: number;
     /**
      * The vector component 'width'.
      * @member {Number} width
      * @memberof OpenSeadragon.Rect#
      */
-    this.width  = typeof (width) === "number" ? width : 0;
+    width: number;
     /**
      * The vector component 'height'.
      * @member {Number} height
      * @memberof OpenSeadragon.Rect#
      */
-    this.height = typeof (height) === "number" ? height : 0;
-
+    height: number;
     /**
      * The rotation of the rectangle, in degrees.
      * @member {Number} degrees
      * @memberof OpenSeadragon.Rect#
      */
-    this.degrees = typeof (degrees) === "number" ? degrees : 0;
+    degrees: number;
 
-    // Normalizes the rectangle.
-    this.degrees = $.positiveModulo(this.degrees, 360);
-    let newTopLeft, newWidth;
-    if (this.degrees >= 270) {
-        newTopLeft = this.getTopRight();
-        this.x = newTopLeft.x;
-        this.y = newTopLeft.y;
-        newWidth = this.height;
-        this.height = this.width;
-        this.width = newWidth;
-        this.degrees -= 270;
-    } else if (this.degrees >= 180) {
-        newTopLeft = this.getBottomRight();
-        this.x = newTopLeft.x;
-        this.y = newTopLeft.y;
-        this.degrees -= 180;
-    } else if (this.degrees >= 90) {
-        newTopLeft = this.getBottomLeft();
-        this.x = newTopLeft.x;
-        this.y = newTopLeft.y;
-        newWidth = this.height;
-        this.height = this.width;
-        this.width = newWidth;
-        this.degrees -= 90;
+    constructor(x?: number, y?: number, width?: number, height?: number, degrees?: number) {
+        this.x = typeof x === "number" ? x : 0;
+        this.y = typeof y === "number" ? y : 0;
+        this.width = typeof width === "number" ? width : 0;
+        this.height = typeof height === "number" ? height : 0;
+        this.degrees = typeof degrees === "number" ? degrees : 0;
+
+        // Normalizes the rectangle.
+        this.degrees = $.positiveModulo(this.degrees, 360);
+        let newTopLeft: Point;
+        let newWidth: number;
+        if (this.degrees >= 270) {
+            newTopLeft = this.getTopRight();
+            this.x = newTopLeft.x;
+            this.y = newTopLeft.y;
+            newWidth = this.height;
+            this.height = this.width;
+            this.width = newWidth;
+            this.degrees -= 270;
+        } else if (this.degrees >= 180) {
+            newTopLeft = this.getBottomRight();
+            this.x = newTopLeft.x;
+            this.y = newTopLeft.y;
+            this.degrees -= 180;
+        } else if (this.degrees >= 90) {
+            newTopLeft = this.getBottomLeft();
+            this.x = newTopLeft.x;
+            this.y = newTopLeft.y;
+            newWidth = this.height;
+            this.height = this.width;
+            this.width = newWidth;
+            this.degrees -= 90;
+        }
     }
-};
 
-/**
- * Builds a rectangle having the 3 specified points as summits.
- * @static
- * @memberof OpenSeadragon.Rect
- * @param {OpenSeadragon.Point} topLeft
- * @param {OpenSeadragon.Point} topRight
- * @param {OpenSeadragon.Point} bottomLeft
- * @returns {OpenSeadragon.Rect}
- */
-$.Rect.fromSummits = function(topLeft, topRight, bottomLeft) {
-    const width = topLeft.distanceTo(topRight);
-    const height = topLeft.distanceTo(bottomLeft);
-    const diff = topRight.minus(topLeft);
-    let radians = Math.atan(diff.y / diff.x);
-    if (diff.x < 0) {
-        radians += Math.PI;
-    } else if (diff.y < 0) {
-        radians += 2 * Math.PI;
+    /**
+     * Builds a rectangle having the 3 specified points as summits.
+     * @static
+     * @memberof OpenSeadragon.Rect
+     * @param {OpenSeadragon.Point} topLeft
+     * @param {OpenSeadragon.Point} topRight
+     * @param {OpenSeadragon.Point} bottomLeft
+     * @returns {OpenSeadragon.Rect}
+     */
+    static fromSummits(topLeft: Point, topRight: Point, bottomLeft: Point): Rect {
+        const width = topLeft.distanceTo(topRight);
+        const height = topLeft.distanceTo(bottomLeft);
+        const diff = topRight.minus(topLeft);
+        let radians = Math.atan(diff.y / diff.x);
+        if (diff.x < 0) {
+            radians += Math.PI;
+        } else if (diff.y < 0) {
+            radians += 2 * Math.PI;
+        }
+        return new Rect(
+            topLeft.x,
+            topLeft.y,
+            width,
+            height,
+            radians / Math.PI * 180);
     }
-    return new $.Rect(
-        topLeft.x,
-        topLeft.y,
-        width,
-        height,
-        radians / Math.PI * 180);
-};
 
-/** @lends OpenSeadragon.Rect.prototype */
-$.Rect.prototype = {
     /**
      * @function
      * @returns {OpenSeadragon.Rect} a duplicate of this Rect
      */
-    clone: function() {
-        return new $.Rect(
+    clone(): Rect {
+        return new Rect(
             this.x,
             this.y,
             this.width,
             this.height,
             this.degrees);
-    },
+    }
 
     /**
      * The aspect ratio is simply the ratio of width to height.
      * @function
      * @returns {Number} The ratio of width to height.
      */
-    getAspectRatio: function() {
+    getAspectRatio(): number {
         return this.width / this.height;
-    },
+    }
 
     /**
      * Provides the coordinates of the upper-left corner of the rectangle as a
@@ -170,12 +175,12 @@ $.Rect.prototype = {
      * @returns {OpenSeadragon.Point} The coordinate of the upper-left corner of
      *  the rectangle.
      */
-    getTopLeft: function() {
-        return new $.Point(
+    getTopLeft(): Point {
+        return new Point(
             this.x,
             this.y
         );
-    },
+    }
 
     /**
      * Provides the coordinates of the bottom-right corner of the rectangle as a
@@ -184,10 +189,10 @@ $.Rect.prototype = {
      * @returns {OpenSeadragon.Point} The coordinate of the bottom-right corner of
      *  the rectangle.
      */
-    getBottomRight: function() {
-        return new $.Point(this.x + this.width, this.y + this.height)
+    getBottomRight(): Point {
+        return new Point(this.x + this.width, this.y + this.height)
             .rotate(this.degrees, this.getTopLeft());
-    },
+    }
 
     /**
      * Provides the coordinates of the top-right corner of the rectangle as a
@@ -196,10 +201,10 @@ $.Rect.prototype = {
      * @returns {OpenSeadragon.Point} The coordinate of the top-right corner of
      *  the rectangle.
      */
-    getTopRight: function() {
-        return new $.Point(this.x + this.width, this.y)
+    getTopRight(): Point {
+        return new Point(this.x + this.width, this.y)
             .rotate(this.degrees, this.getTopLeft());
-    },
+    }
 
     /**
      * Provides the coordinates of the bottom-left corner of the rectangle as a
@@ -208,10 +213,10 @@ $.Rect.prototype = {
      * @returns {OpenSeadragon.Point} The coordinate of the bottom-left corner of
      *  the rectangle.
      */
-    getBottomLeft: function() {
-        return new $.Point(this.x, this.y + this.height)
+    getBottomLeft(): Point {
+        return new Point(this.x, this.y + this.height)
             .rotate(this.degrees, this.getTopLeft());
-    },
+    }
 
     /**
      * Computes the center of the rectangle.
@@ -219,12 +224,12 @@ $.Rect.prototype = {
      * @returns {OpenSeadragon.Point} The center of the rectangle as represented
      *  as represented by a 2-dimensional vector (x,y)
      */
-    getCenter: function() {
-        return new $.Point(
+    getCenter(): Point {
+        return new Point(
             this.x + this.width / 2.0,
             this.y + this.height / 2.0
         ).rotate(this.degrees, this.getTopLeft());
-    },
+    }
 
     /**
      * Returns the width and height component as a vector OpenSeadragon.Point
@@ -232,9 +237,9 @@ $.Rect.prototype = {
      * @returns {OpenSeadragon.Point} The 2 dimensional vector representing the
      *  width and height of the rectangle.
      */
-    getSize: function() {
-        return new $.Point(this.width, this.height);
-    },
+    getSize(): Point {
+        return new Point(this.width, this.height);
+    }
 
     /**
      * Determines if two Rectangles have equivalent components.
@@ -242,14 +247,14 @@ $.Rect.prototype = {
      * @param {OpenSeadragon.Rect} rectangle The Rectangle to compare to.
      * @returns {Boolean} 'true' if all components are equal, otherwise 'false'.
      */
-    equals: function(other) {
-        return (other instanceof $.Rect) &&
+    equals(other: Rect): boolean {
+        return (other instanceof Rect) &&
             this.x === other.x &&
             this.y === other.y &&
             this.width === other.width &&
             this.height === other.height &&
             this.degrees === other.degrees;
-    },
+    }
 
     /**
     * Multiply all dimensions (except degrees) in this Rect by a factor and
@@ -259,14 +264,14 @@ $.Rect.prototype = {
     * @returns {OpenSeadragon.Rect} A new rect representing the multiplication
     *  of the vector components by the factor
     */
-    times: function(factor) {
-        return new $.Rect(
+    times(factor: number): Rect {
+        return new Rect(
             this.x * factor,
             this.y * factor,
             this.width * factor,
             this.height * factor,
             this.degrees);
-    },
+    }
 
     /**
     * Translate/move this Rect by a vector and return new Rect.
@@ -274,14 +279,14 @@ $.Rect.prototype = {
     * @param {OpenSeadragon.Point} delta The translation vector.
     * @returns {OpenSeadragon.Rect} A new rect with altered position
     */
-    translate: function(delta) {
-        return new $.Rect(
+    translate(delta: Point): Rect {
+        return new Rect(
             this.x + delta.x,
             this.y + delta.y,
             this.width,
             this.height,
             this.degrees);
-    },
+    }
 
     /**
      * Returns the smallest rectangle that will contain this and the given
@@ -289,7 +294,7 @@ $.Rect.prototype = {
      * @param {OpenSeadragon.Rect} rect
      * @returns {OpenSeadragon.Rect} The new rectangle.
      */
-    union: function(rect) {
+    union(rect: Rect): Rect {
         const thisBoundingBox = this.getBoundingBox();
         const otherBoundingBox = rect.getBoundingBox();
 
@@ -302,12 +307,12 @@ $.Rect.prototype = {
             thisBoundingBox.y + thisBoundingBox.height,
             otherBoundingBox.y + otherBoundingBox.height);
 
-        return new $.Rect(
+        return new Rect(
             left,
             top,
             right - left,
             bottom - top);
-    },
+    }
 
     /**
      * Returns the bounding box of the intersection of this rectangle with the
@@ -316,7 +321,7 @@ $.Rect.prototype = {
      * @returns {OpenSeadragon.Rect} the bounding box of the intersection
      * or null if the rectangles don't intersect.
      */
-    intersection: function(rect) {
+    intersection(rect: Rect): Rect | null {
         // Simplified version of Weiler Atherton clipping algorithm
         // https://en.wikipedia.org/wiki/Weiler%E2%80%93Atherton_clipping_algorithm
         // Because we just want the bounding box of the intersection,
@@ -326,7 +331,7 @@ $.Rect.prototype = {
         // 3. all the intersections of rect and this
         const EPSILON = 0.0000000001;
 
-        const intersectionPoints = [];
+        const intersectionPoints: Point[] = [];
 
         const thisTopLeft = this.getTopLeft();
         if (rect.containsPoint(thisTopLeft, EPSILON)) {
@@ -377,7 +382,7 @@ $.Rect.prototype = {
         }
 
         // Get intersection point of segments [a,b] and [c,d]
-        function getIntersection(a, b, c, d) {
+        function getIntersection(a: Point, b: Point, c: Point, d: Point): Point | null {
             // http://stackoverflow.com/a/1968345/1440403
             const abVector = b.minus(a);
             const cdVector = d.minus(c);
@@ -392,7 +397,7 @@ $.Rect.prototype = {
 
             if (-EPSILON <= s && s <= 1 - EPSILON &&
                 -EPSILON <= t && t <= 1 - EPSILON) {
-                return new $.Point(a.x + t * abVector.x, a.y + t * abVector.y);
+                return new Point(a.x + t * abVector.x, a.y + t * abVector.y);
             }
             return null;
         }
@@ -420,11 +425,11 @@ $.Rect.prototype = {
                 maxY = point.y;
             }
         }
-        return new $.Rect(minX, minY, maxX - minX, maxY - minY);
-    },
+        return new Rect(minX, minY, maxX - minX, maxY - minY);
+    }
 
-    // private
-    _getSegments: function() {
+    /** @internal */
+    private _getSegments(): Array<[Point, Point]> {
         const topLeft = this.getTopLeft();
         const topRight = this.getTopRight();
         const bottomLeft = this.getBottomLeft();
@@ -433,7 +438,7 @@ $.Rect.prototype = {
             [topRight, bottomRight],
             [bottomRight, bottomLeft],
             [bottomLeft, topLeft]];
-    },
+    }
 
     /**
      * Rotates a rectangle around a point.
@@ -443,7 +448,7 @@ $.Rect.prototype = {
      * Defaults to the center of the rectangle.
      * @returns {OpenSeadragon.Rect}
      */
-    rotate: function(degrees, pivot) {
+    rotate(degrees: number, pivot?: Point): Rect {
         degrees = $.positiveModulo(degrees, 360);
         if (degrees === 0) {
             return this.clone();
@@ -465,20 +470,20 @@ $.Rect.prototype = {
         } else if (diff.y < 0) {
             radians += 2 * Math.PI;
         }
-        return new $.Rect(
+        return new Rect(
             newTopLeft.x,
             newTopLeft.y,
             this.width,
             this.height,
             radians / Math.PI * 180);
-    },
+    }
 
     /**
      * Retrieves the smallest horizontal (degrees=0) rectangle which contains
      * this rectangle.
      * @returns {OpenSeadragon.Rect}
      */
-    getBoundingBox: function() {
+    getBoundingBox(): Rect {
         if (this.degrees === 0) {
             return this.clone();
         }
@@ -490,26 +495,26 @@ $.Rect.prototype = {
         const maxX = Math.max(topLeft.x, topRight.x, bottomLeft.x, bottomRight.x);
         const minY = Math.min(topLeft.y, topRight.y, bottomLeft.y, bottomRight.y);
         const maxY = Math.max(topLeft.y, topRight.y, bottomLeft.y, bottomRight.y);
-        return new $.Rect(
+        return new Rect(
             minX,
             minY,
             maxX - minX,
             maxY - minY);
-    },
+    }
 
     /**
      * Retrieves the smallest horizontal (degrees=0) rectangle which contains
      * this rectangle and has integers x, y, width and height
      * @returns {OpenSeadragon.Rect}
      */
-    getIntegerBoundingBox: function() {
+    getIntegerBoundingBox(): Rect {
         const boundingBox = this.getBoundingBox();
         const x = Math.floor(boundingBox.x);
         const y = Math.floor(boundingBox.y);
         const width = Math.ceil(boundingBox.width + boundingBox.x - x);
         const height = Math.ceil(boundingBox.height + boundingBox.y - y);
-        return new $.Rect(x, y, width, height);
-    },
+        return new Rect(x, y, width, height);
+    }
 
     /**
      * Determines whether a point is inside this rectangle (edge included).
@@ -519,7 +524,7 @@ $.Rect.prototype = {
      * @returns {Boolean} true if the point is inside this rectangle, false
      * otherwise.
      */
-    containsPoint: function(point, epsilon) {
+    containsPoint(point: Point, epsilon?: number): boolean {
         epsilon = epsilon || 0;
 
         // See http://stackoverflow.com/a/2752754/1440403 for explanation
@@ -540,7 +545,7 @@ $.Rect.prototype = {
 
             ((point.x - bottomLeft.x) * leftDiff.x +
             (point.y - bottomLeft.y) * leftDiff.y <= epsilon);
-    },
+    }
 
     /**
      * Provides a string representation of the rectangle which is useful for
@@ -548,7 +553,7 @@ $.Rect.prototype = {
      * @function
      * @returns {String} A string representation of the rectangle.
      */
-    toString: function() {
+    toString(): string {
         return "[" +
             (Math.round(this.x * 100) / 100) + ", " +
             (Math.round(this.y * 100) / 100) + ", " +
@@ -557,7 +562,6 @@ $.Rect.prototype = {
             (Math.round(this.degrees * 100) / 100) + "deg" +
             "]";
     }
-};
+}
 
-
-}(OpenSeadragon));
+$.Rect = Rect;

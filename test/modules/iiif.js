@@ -1,4 +1,5 @@
-(function() {
+import { describe, expect, test } from "vitest";
+describe('IIIF', function() {
 
     const id = "http://example.com/identifier";
 
@@ -181,161 +182,153 @@
             "profile": "level1",
         };
 
-    QUnit.module('IIIF');
 
-    QUnit.test('IIIFTileSource.configure determines correct version', function(assert) {
+    test('IIIFTileSource.configure determines correct version', function() {
         const options1_0xml = configure(infoXml10level0);
-        assert.ok(options1_0xml.version);
-        assert.equal(options1_0xml.version, 1, 'Version is 1 for version 1.0 info.xml');
+        expect(options1_0xml.version).toBeTruthy();
+        expect(options1_0xml.version, 'Version is 1 for version 1.0 info.xml').toBe(1);
 
         const options1_0 = configure(infoJson10level0);
-        assert.ok(options1_0.version);
-        assert.equal(options1_0.version, 1, 'Version is 1 for version 1.0 info.json');
+        expect(options1_0.version).toBeTruthy();
+        expect(options1_0.version, 'Version is 1 for version 1.0 info.json').toBe(1);
 
         const options1_1 = configure(infoJson11level0);
-        assert.ok(options1_1.version);
-        assert.equal(options1_1.version, 1, 'Version is 1 for version 1.1 info.json');
+        expect(options1_1.version).toBeTruthy();
+        expect(options1_1.version, 'Version is 1 for version 1.1 info.json').toBe(1);
 
         const options2 = configure(infoJson2level0);
-        assert.ok(options2.version);
-        assert.equal(options2.version, 2, 'Version is 2 for version 2 info.json');
+        expect(options2.version).toBeTruthy();
+        expect(options2.version, 'Version is 2 for version 2 info.json').toBe(2);
 
         const options3 = configure(infoJson3level0);
-        assert.ok(options3.version);
-        assert.equal(options3.version, 3, 'Version is 3 for version 3 info.json');
+        expect(options3.version).toBeTruthy();
+        expect(options3.version, 'Version is 3 for version 3 info.json').toBe(3);
 
         const options3withContextExtension = configure(infoJson3level0ContextExtension);
-        assert.ok(options3withContextExtension.version);
-        assert.equal(options3withContextExtension.version, 3, 'Version is 3 for version 3 info.json');
+        expect(options3withContextExtension.version).toBeTruthy();
+        expect(options3withContextExtension.version, 'Version is 3 for version 3 info.json').toBe(3);
     });
 
-    QUnit.test('IIIFTileSource private function canBeTiled works as expected', function(assert) {
+    test('IIIFTileSource private function canBeTiled works as expected', function() {
         const canBeTiled = function( data ) {
             const source = getSource( data );
             return source.__testonly__.canBeTiled( source );
         };
 
-        assert.notOk(canBeTiled(infoXml10level0));
-        assert.ok(canBeTiled(infoXml10level1));
-        assert.notOk(canBeTiled(infoJson10level0));
-        assert.ok(canBeTiled(infoJson10level1));
-        assert.notOk(canBeTiled(infoJson11level0));
-        assert.ok(canBeTiled(infoJson11level1));
-        assert.notOk(canBeTiled(infoJson2level0));
-        assert.ok(canBeTiled(infoJson2level0sizeByW));
-        assert.ok(canBeTiled(infoJson2level1));
-        assert.notOk(canBeTiled(infoJson3level0));
-        assert.notOk(canBeTiled(infoJson3level0sizeByW));
-        assert.ok(canBeTiled(infoJson3level0sizeByWh));
-        assert.ok(canBeTiled(infoJson3level1));
+        expect(canBeTiled(infoXml10level0)).toBeFalsy();
+        expect(canBeTiled(infoXml10level1)).toBeTruthy();
+        expect(canBeTiled(infoJson10level0)).toBeFalsy();
+        expect(canBeTiled(infoJson10level1)).toBeTruthy();
+        expect(canBeTiled(infoJson11level0)).toBeFalsy();
+        expect(canBeTiled(infoJson11level1)).toBeTruthy();
+        expect(canBeTiled(infoJson2level0)).toBeFalsy();
+        expect(canBeTiled(infoJson2level0sizeByW)).toBeTruthy();
+        expect(canBeTiled(infoJson2level1)).toBeTruthy();
+        expect(canBeTiled(infoJson3level0)).toBeFalsy();
+        expect(canBeTiled(infoJson3level0sizeByW)).toBeFalsy();
+        expect(canBeTiled(infoJson3level0sizeByWh)).toBeTruthy();
+        expect(canBeTiled(infoJson3level1)).toBeTruthy();
     });
 
-    QUnit.test('IIIFTileSource private function constructLevels creates correct URLs for legacy pyramid', function( assert ) {
+    test('IIIFTileSource private function constructLevels creates correct URLs for legacy pyramid', function(  ) {
         const constructLevels = function( data ) {
             const source = getSource( data );
             return source.__testonly__.constructLevels( source );
         };
         const levelsVersion2 = constructLevels(infoJson2level0);
-        assert.ok(Array.isArray(levelsVersion2));
-        assert.equal(levelsVersion2.length, 2, 'Constructed levels contain 2 entries');
-        assert.equal(levelsVersion2[0].url, 'http://example.com/identifier/full/1000,/0/default.jpg');
-        assert.equal(levelsVersion2[1].url, 'http://example.com/identifier/full/2000,/0/default.jpg');
+        expect(Array.isArray(levelsVersion2)).toBeTruthy();
+        expect(levelsVersion2.length, 'Constructed levels contain 2 entries').toBe(2);
+        expect(levelsVersion2[0].url).toBe('http://example.com/identifier/full/1000,/0/default.jpg');
+        expect(levelsVersion2[1].url).toBe('http://example.com/identifier/full/2000,/0/default.jpg');
         // FIXME see below
-        // assert.equal(levelsVersion2[1].url, 'http://example.com/identifier/full/full/0/default.jpg');
+        // expect(levelsVersion2[1].url).toBe('http://example.com/identifier/full/full/0/default.jpg');
 
         const levelsVersion3 = constructLevels(infoJson3level0);
-        assert.ok(Array.isArray(levelsVersion3));
-        assert.equal(levelsVersion3.length, 2, 'Constructed levels contain 2 entries');
-        assert.equal(levelsVersion3[0].url, 'http://example.com/identifier/full/1000,500/0/default.jpg');
-        assert.equal(levelsVersion3[1].url, 'http://example.com/identifier/full/2000,1000/0/default.jpg');
+        expect(Array.isArray(levelsVersion3)).toBeTruthy();
+        expect(levelsVersion3.length, 'Constructed levels contain 2 entries').toBe(2);
+        expect(levelsVersion3[0].url).toBe('http://example.com/identifier/full/1000,500/0/default.jpg');
+        expect(levelsVersion3[1].url).toBe('http://example.com/identifier/full/2000,1000/0/default.jpg');
         /*
          * FIXME: following https://iiif.io/api/image/3.0/#47-canonical-uri-syntax and
          * https://iiif.io/api/image/2.1/#canonical-uri-syntax, I'd expect 'max' to be required to
          * be served by a level 0 compliant service instead of 'w,h', 'full' instead of 'w,' respectively.
          */
-        //assert.equal(levelsVersion3[1].url, 'http://example.com/identifier/full/max/0/default.jpg');
+        //expect(levelsVersion3[1].url).toBe('http://example.com/identifier/full/max/0/default.jpg');
     });
 
-    QUnit.test('IIIFTileSource.getTileUrl returns the correct URLs', function( assert ) {
+    test('IIIFTileSource.getTileUrl returns the correct URLs', function(  ) {
         const source11Level1 = getSource(infoJson11level1);
-        assert.equal(source11Level1.getTileUrl(0, 0, 0), "http://example.com/identifier/full/8,/0/native.jpg");
-        assert.equal(source11Level1.getTileUrl(7, 0, 0), "http://example.com/identifier/0,0,1024,1000/512,500/0/native.jpg");
-        assert.equal(source11Level1.getTileUrl(7, 1, 0), "http://example.com/identifier/1024,0,976,1000/488,500/0/native.jpg");
-        assert.equal(source11Level1.getTileUrl(8, 0, 0), "http://example.com/identifier/0,0,512,512/512,512/0/native.jpg");
+        expect(source11Level1.getTileUrl(0, 0, 0)).toBe("http://example.com/identifier/full/8,/0/native.jpg");
+        expect(source11Level1.getTileUrl(7, 0, 0)).toBe("http://example.com/identifier/0,0,1024,1000/512,500/0/native.jpg");
+        expect(source11Level1.getTileUrl(7, 1, 0)).toBe("http://example.com/identifier/1024,0,976,1000/488,500/0/native.jpg");
+        expect(source11Level1.getTileUrl(8, 0, 0)).toBe("http://example.com/identifier/0,0,512,512/512,512/0/native.jpg");
 
         const source2Level1 = getSource(infoJson2level1);
-        assert.equal(source2Level1.getTileUrl(0, 0, 0), "http://example.com/identifier/full/8,/0/default.jpg");
-        assert.equal(source2Level1.getTileUrl(7, 0, 0), "http://example.com/identifier/0,0,1024,1000/512,500/0/default.jpg");
-        assert.equal(source2Level1.getTileUrl(7, 1, 0), "http://example.com/identifier/1024,0,976,1000/488,500/0/default.jpg");
-        assert.equal(source2Level1.getTileUrl(8, 0, 0), "http://example.com/identifier/0,0,512,512/512,512/0/default.jpg");
-        assert.equal(source2Level1.getTileUrl(8, 3, 0), "http://example.com/identifier/1536,0,464,512/464,512/0/default.jpg");
-        assert.equal(source2Level1.getTileUrl(8, 0, 1), "http://example.com/identifier/0,512,512,488/512,488/0/default.jpg");
-        assert.equal(source2Level1.getTileUrl(8, 3, 1), "http://example.com/identifier/1536,512,464,488/464,488/0/default.jpg");
+        expect(source2Level1.getTileUrl(0, 0, 0)).toBe("http://example.com/identifier/full/8,/0/default.jpg");
+        expect(source2Level1.getTileUrl(7, 0, 0)).toBe("http://example.com/identifier/0,0,1024,1000/512,500/0/default.jpg");
+        expect(source2Level1.getTileUrl(7, 1, 0)).toBe("http://example.com/identifier/1024,0,976,1000/488,500/0/default.jpg");
+        expect(source2Level1.getTileUrl(8, 0, 0)).toBe("http://example.com/identifier/0,0,512,512/512,512/0/default.jpg");
+        expect(source2Level1.getTileUrl(8, 3, 0)).toBe("http://example.com/identifier/1536,0,464,512/464,512/0/default.jpg");
+        expect(source2Level1.getTileUrl(8, 0, 1)).toBe("http://example.com/identifier/0,512,512,488/512,488/0/default.jpg");
+        expect(source2Level1.getTileUrl(8, 3, 1)).toBe("http://example.com/identifier/1536,512,464,488/464,488/0/default.jpg");
 
         const source2Level0 = getSource(infoJson2level0);
-        assert.equal(source2Level0.getTileUrl(0, 0, 0), "http://example.com/identifier/full/1000,/0/default.jpg");
-        assert.equal(source2Level0.getTileUrl(1, 0, 0), "http://example.com/identifier/full/2000,/0/default.jpg");
+        expect(source2Level0.getTileUrl(0, 0, 0)).toBe("http://example.com/identifier/full/1000,/0/default.jpg");
+        expect(source2Level0.getTileUrl(1, 0, 0)).toBe("http://example.com/identifier/full/2000,/0/default.jpg");
 
         const source3Level0WithTiles = getSource(infoJson3level0WithTiles);
-        assert.equal(source3Level0WithTiles.getTileUrl(0, 0, 0), "http://example.com/identifier/0,0,1024,1000/256,250/0/default.jpg");
-        assert.equal(source3Level0WithTiles.getTileUrl(1, 1, 0), "http://example.com/identifier/512,0,512,512/256,256/0/default.jpg");
-        assert.equal(source3Level0WithTiles.getTileUrl(2, 0, 0), "http://example.com/identifier/0,0,256,256/256,256/0/default.jpg");
+        expect(source3Level0WithTiles.getTileUrl(0, 0, 0)).toBe("http://example.com/identifier/0,0,1024,1000/256,250/0/default.jpg");
+        expect(source3Level0WithTiles.getTileUrl(1, 1, 0)).toBe("http://example.com/identifier/512,0,512,512/256,256/0/default.jpg");
+        expect(source3Level0WithTiles.getTileUrl(2, 0, 0)).toBe("http://example.com/identifier/0,0,256,256/256,256/0/default.jpg");
 
         const source3Level1 = getSource(infoJson3level1);
-        assert.equal(source3Level1.getTileUrl(0, 0, 0), "http://example.com/identifier/full/8,4/0/default.jpg");
-        assert.equal(source3Level1.getTileUrl(7, 0, 0), "http://example.com/identifier/0,0,1024,1000/512,500/0/default.jpg");
-        assert.equal(source3Level1.getTileUrl(7, 1, 0), "http://example.com/identifier/1024,0,976,1000/488,500/0/default.jpg");
-        assert.equal(source3Level1.getTileUrl(8, 0, 0), "http://example.com/identifier/0,0,512,512/512,512/0/default.jpg");
-        assert.equal(source3Level1.getTileUrl(8, 3, 0), "http://example.com/identifier/1536,0,464,512/464,512/0/default.jpg");
-        assert.equal(source3Level1.getTileUrl(8, 0, 1), "http://example.com/identifier/0,512,512,488/512,488/0/default.jpg");
-        assert.equal(source3Level1.getTileUrl(8, 3, 1), "http://example.com/identifier/1536,512,464,488/464,488/0/default.jpg");
+        expect(source3Level1.getTileUrl(0, 0, 0)).toBe("http://example.com/identifier/full/8,4/0/default.jpg");
+        expect(source3Level1.getTileUrl(7, 0, 0)).toBe("http://example.com/identifier/0,0,1024,1000/512,500/0/default.jpg");
+        expect(source3Level1.getTileUrl(7, 1, 0)).toBe("http://example.com/identifier/1024,0,976,1000/488,500/0/default.jpg");
+        expect(source3Level1.getTileUrl(8, 0, 0)).toBe("http://example.com/identifier/0,0,512,512/512,512/0/default.jpg");
+        expect(source3Level1.getTileUrl(8, 3, 0)).toBe("http://example.com/identifier/1536,0,464,512/464,512/0/default.jpg");
+        expect(source3Level1.getTileUrl(8, 0, 1)).toBe("http://example.com/identifier/0,512,512,488/512,488/0/default.jpg");
+        expect(source3Level1.getTileUrl(8, 3, 1)).toBe("http://example.com/identifier/1536,512,464,488/464,488/0/default.jpg");
 
         const source3DescendingSizeOrder = getSource(infoJson3DescendingSizeOrder);
-        assert.equal(source3DescendingSizeOrder.getTileUrl(0, 0, 0), "http://example.com/identifier/full/500,250/0/default.jpg");
-        assert.equal(source3DescendingSizeOrder.getTileUrl(1, 1, 0), "http://example.com/identifier/1024,0,976,1000/488,500/0/default.jpg");
-        assert.equal(source3DescendingSizeOrder.getTileUrl(2, 0, 0), "http://example.com/identifier/0,0,512,512/512,512/0/default.jpg");
+        expect(source3DescendingSizeOrder.getTileUrl(0, 0, 0)).toBe("http://example.com/identifier/full/500,250/0/default.jpg");
+        expect(source3DescendingSizeOrder.getTileUrl(1, 1, 0)).toBe("http://example.com/identifier/1024,0,976,1000/488,500/0/default.jpg");
+        expect(source3DescendingSizeOrder.getTileUrl(2, 0, 0)).toBe("http://example.com/identifier/0,0,512,512/512,512/0/default.jpg");
     });
 
-    QUnit.test('IIIFTileSource ignores an empty sizes array', function( assert ) {
+    test('IIIFTileSource ignores an empty sizes array', function(  ) {
         const source = getSource(infoJson2level1EmptySizes);
         const reference = getSource(infoJson2level1);
 
-        assert.equal(source.levelSizes, undefined, 'No resolution levels are derived from an empty sizes array');
-        assert.notOk(source.emulateLegacyImagePyramid, 'An empty sizes array does not trigger a legacy pyramid');
-        assert.equal(source.maxLevel, reference.maxLevel, 'Max level matches a source with no sizes array');
-        assert.equal(source.getTileWidth(source.maxLevel), reference.getTileWidth(reference.maxLevel),
-            'Tile width matches a source with no sizes array');
-        assert.equal(source.getTileUrl(8, 0, 0), reference.getTileUrl(8, 0, 0),
-            'Tile URLs match a source with no sizes array');
+        expect(source.levelSizes, 'No resolution levels are derived from an empty sizes array').toBe(undefined);
+        expect(source.emulateLegacyImagePyramid, 'An empty sizes array does not trigger a legacy pyramid').toBeFalsy();
+        expect(source.maxLevel, 'Max level matches a source with no sizes array').toBe(reference.maxLevel);
+        expect(source.getTileWidth(source.maxLevel), 'Tile width matches a source with no sizes array').toBe(reference.getTileWidth(reference.maxLevel));
+        expect(source.getTileUrl(8, 0, 0), 'Tile URLs match a source with no sizes array').toBe(reference.getTileUrl(8, 0, 0));
     });
 
-    QUnit.test('IIIFTileSource.getTileUrl honours tileQuality option', function( assert ) {
+    test('IIIFTileSource.getTileUrl honours tileQuality option', function(  ) {
         const withQuality = function( info, quality ) {
             return OpenSeadragon.extend({}, info, { tileQuality: quality });
         };
 
         const source11Grey = getSource(withQuality(infoJson11level1, "grey"));
-        assert.equal(source11Grey.getTileUrl(0, 0, 0), "http://example.com/identifier/full/8,/0/grey.jpg",
-            "Version 1 source uses supplied tileQuality instead of 'native'");
+        expect(source11Grey.getTileUrl(0, 0, 0), "Version 1 source uses supplied tileQuality instead of 'native'").toBe("http://example.com/identifier/full/8,/0/grey.jpg");
 
         const source2Gray = getSource(withQuality(infoJson2level1, "gray"));
-        assert.equal(source2Gray.getTileUrl(0, 0, 0), "http://example.com/identifier/full/8,/0/gray.jpg",
-            "Version 2 source uses supplied tileQuality instead of 'default'");
+        expect(source2Gray.getTileUrl(0, 0, 0), "Version 2 source uses supplied tileQuality instead of 'default'").toBe("http://example.com/identifier/full/8,/0/gray.jpg");
 
         const source3Bitonal = getSource(withQuality(infoJson3level1, "bitonal"));
-        assert.equal(source3Bitonal.getTileUrl(0, 0, 0), "http://example.com/identifier/full/8,4/0/bitonal.jpg",
-            "Version 3 source uses supplied tileQuality instead of 'default'");
+        expect(source3Bitonal.getTileUrl(0, 0, 0), "Version 3 source uses supplied tileQuality instead of 'default'").toBe("http://example.com/identifier/full/8,4/0/bitonal.jpg");
 
         const source2Level0Gray = getSource(withQuality(infoJson2level0, "gray"));
-        assert.equal(source2Level0Gray.getTileUrl(0, 0, 0), "http://example.com/identifier/full/1000,/0/gray.jpg",
-            "Version 2 legacy pyramid uses supplied tileQuality instead of 'default'");
+        expect(source2Level0Gray.getTileUrl(0, 0, 0), "Version 2 legacy pyramid uses supplied tileQuality instead of 'default'").toBe("http://example.com/identifier/full/1000,/0/gray.jpg");
 
         const source3Level0Bitonal = getSource(withQuality(infoJson3level0, "bitonal"));
-        assert.equal(source3Level0Bitonal.getTileUrl(0, 0, 0), "http://example.com/identifier/full/1000,500/0/bitonal.jpg",
-            "Version 3 legacy pyramid uses supplied tileQuality instead of 'default'");
+        expect(source3Level0Bitonal.getTileUrl(0, 0, 0), "Version 3 legacy pyramid uses supplied tileQuality instead of 'default'").toBe("http://example.com/identifier/full/1000,500/0/bitonal.jpg");
     });
 
-    QUnit.test('IIIFTileSource warns on unknown tileQuality but still uses it', function( assert ) {
+    test('IIIFTileSource warns on unknown tileQuality but still uses it', function(  ) {
         const originalWarn = OpenSeadragon.console.warn;
         const calls = [];
         OpenSeadragon.console.warn = function() {
@@ -344,17 +337,15 @@
         try {
             const data = OpenSeadragon.extend({}, infoJson3level1, { tileQuality: "sepia" });
             const source = getSource(data);
-            assert.equal(calls.length, 1, "Unknown quality triggers exactly one warning");
-            assert.ok(calls[0][0].indexOf("[IIIFTileSource]") === 0, "Warning is namespaced");
-            assert.equal(source.getTileUrl(0, 0, 0),
-                "http://example.com/identifier/full/8,4/0/sepia.jpg",
-                "Unknown quality is still used in tile URL");
+            expect(calls.length, "Unknown quality triggers exactly one warning").toBe(1);
+            expect(calls[0][0].indexOf("[IIIFTileSource]") === 0, "Warning is namespaced").toBeTruthy();
+            expect(source.getTileUrl(0, 0, 0), "Unknown quality is still used in tile URL").toBe("http://example.com/identifier/full/8,4/0/sepia.jpg");
         } finally {
             OpenSeadragon.console.warn = originalWarn;
         }
     });
 
-    QUnit.test('IIIFTileSource accepts extraQualities (v3) without warning', function( assert ) {
+    test('IIIFTileSource accepts extraQualities (v3) without warning', function(  ) {
         const originalWarn = OpenSeadragon.console.warn;
         const calls = [];
         OpenSeadragon.console.warn = function() {
@@ -366,16 +357,14 @@
                 tileQuality: "sepia"
             });
             const source = getSource(data);
-            assert.equal(calls.length, 0, "Quality listed in extraQualities does not warn");
-            assert.equal(source.getTileUrl(0, 0, 0),
-                "http://example.com/identifier/full/8,4/0/sepia.jpg",
-                "extraQualities value is used in tile URL");
+            expect(calls.length, "Quality listed in extraQualities does not warn").toBe(0);
+            expect(source.getTileUrl(0, 0, 0), "extraQualities value is used in tile URL").toBe("http://example.com/identifier/full/8,4/0/sepia.jpg");
         } finally {
             OpenSeadragon.console.warn = originalWarn;
         }
     });
 
-    QUnit.test('IIIFTileSource accepts profile.qualities (v2) without warning', function( assert ) {
+    test('IIIFTileSource accepts profile.qualities (v2) without warning', function(  ) {
         const originalWarn = OpenSeadragon.console.warn;
         const calls = [];
         OpenSeadragon.console.warn = function() {
@@ -389,13 +378,11 @@
             ];
             base.tileQuality = "sepia";
             const source = getSource(base);
-            assert.equal(calls.length, 0, "Quality listed in profile.qualities does not warn");
-            assert.equal(source.getTileUrl(0, 0, 0),
-                "http://example.com/identifier/full/8,/0/sepia.jpg",
-                "profile.qualities value is used in tile URL");
+            expect(calls.length, "Quality listed in profile.qualities does not warn").toBe(0);
+            expect(source.getTileUrl(0, 0, 0), "profile.qualities value is used in tile URL").toBe("http://example.com/identifier/full/8,/0/sepia.jpg");
         } finally {
             OpenSeadragon.console.warn = originalWarn;
         }
     });
 
-})();
+});

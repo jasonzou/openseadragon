@@ -1,33 +1,33 @@
-/* global QUnit, $, TouchUtil, Util, testLog */
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
+/* global $, TouchUtil, Util, testLog */
 
-(function () {
+describe('Events', function() {
     let viewer;
     const sleep = time => new Promise(res => setTimeout(res, time));
 
-    QUnit.module( 'Events', {
-        beforeEach: function () {
-            $( '<div id="eventsexample"></div>' ).appendTo( "#qunit-fixture" );
+    beforeEach(function () {
+        $( '<div id="eventsexample"></div>' ).appendTo( "#test-fixture" );
 
-            testLog.reset();
+        testLog.reset();
 
-            // eslint-disable-next-line new-cap
-            viewer = OpenSeadragon( {
-                id: 'eventsexample',
-                prefixUrl: '/build/openseadragon/images/',
-                springStiffness: 100 // Faster animation = faster tests
-            } );
-        },
-        afterEach: function () {
-            if (viewer){
-                viewer.destroy();
-            }
-            viewer = null;
+        // eslint-disable-next-line new-cap
+        viewer = OpenSeadragon( {
+            id: 'eventsexample',
+            prefixUrl: '/build/openseadragon/images/',
+            springStiffness: 100 // Faster animation = faster tests
+        } );
+    });
+
+    afterEach(function () {
+        if (viewer){
+            viewer.destroy();
         }
-    } );
+        viewer = null;
+    });
 
     // ----------
-    QUnit.test( 'MouseTracker: DOM event propagation', function (assert) {
-        const done = assert.async();
+    test( 'MouseTracker: DOM event propagation', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const $canvas = $( viewer.element ).find( '.openseadragon-canvas' ).not( '.navigator .openseadragon-canvas' );
         let simEvent = {};
         const offset = $canvas.offset();
@@ -132,18 +132,18 @@
 
         const assessGestureExpectations = function (expected) {
             if ('preProcessEventCount' in expected) {
-                assert.equal( preProcessEventCount, expected.preProcessEventCount, expected.description + 'preProcessEventHandler event count matches expected (' + expected.preProcessEventCount + ')' );
+                expect.soft(preProcessEventCount, expected.description + 'preProcessEventHandler event count matches expected (' + expected.preProcessEventCount + ')').toBe(expected.preProcessEventCount);
             }
             if ('moveCount' in expected) {
-                assert.equal( moveCount, expected.moveCount, expected.description + 'moveHandler event count matches expected (' + expected.moveCount + ')' );
+                expect.soft(moveCount, expected.description + 'moveHandler event count matches expected (' + expected.moveCount + ')').toBe(expected.moveCount);
             }
 
             if ('secondaryMoveCount' in expected) {
-                assert.equal( secondaryMoveCount, expected.secondaryMoveCount, expected.description + 'secondary moveHandler event count matches expected (' + expected.secondaryMoveCount + ')' );
+                expect.soft(secondaryMoveCount, expected.description + 'secondary moveHandler event count matches expected (' + expected.secondaryMoveCount + ')').toBe(expected.secondaryMoveCount);
             }
 
             if ('parentMoveCount' in expected) {
-                assert.equal( parentMoveCount, expected.parentMoveCount, expected.description + 'parent moveHandler event count matches expected (' + expected.parentMoveCount + ')' );
+                expect.soft(parentMoveCount, expected.description + 'parent moveHandler event count matches expected (' + expected.parentMoveCount + ')').toBe(expected.parentMoveCount);
             }
         };
 
@@ -225,11 +225,12 @@
 
         viewer.addHandler( 'open', onOpen );
         viewer.open( '/test/data/testpattern.dzi' );
+        await finished;
     } );
 
     // ----------
-    QUnit.test( 'MouseTracker: mouse gestures', function (assert) {
-        const done = assert.async();
+    test( 'MouseTracker: mouse gestures', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const $canvas = $( viewer.element ).find( '.openseadragon-canvas' ).not( '.navigator .openseadragon-canvas' );
         let simEvent = {};
         const offset = $canvas.offset();
@@ -480,64 +481,64 @@
         const assessGestureExpectations = function (expected) {
             const pointersList = tracker.getActivePointersListByType('mouse');
             if ('enterCount' in expected) {
-                assert.equal( enterCount, expected.enterCount, expected.description + 'enterHandler event count matches expected (' + expected.enterCount + ')' );
+                expect.soft(enterCount, expected.description + 'enterHandler event count matches expected (' + expected.enterCount + ')').toBe(expected.enterCount);
             }
             if ('leaveCount' in expected) {
-                assert.equal( leaveCount, expected.leaveCount, expected.description + 'leaveHandler event count matches expected (' + expected.leaveCount + ')' );
+                expect.soft(leaveCount, expected.description + 'leaveHandler event count matches expected (' + expected.leaveCount + ')').toBe(expected.leaveCount);
             }
             if ('pressCount' in expected) {
-                assert.equal( pressCount, expected.pressCount, expected.description + 'pressHandler event count matches expected (' + expected.pressCount + ')' );
+                expect.soft(pressCount, expected.description + 'pressHandler event count matches expected (' + expected.pressCount + ')').toBe(expected.pressCount);
             }
             if ('releaseCount' in expected) {
-                assert.equal( releaseCount, expected.releaseCount, expected.description + 'releaseHandler event count matches expected (' + expected.releaseCount + ')' );
+                expect.soft(releaseCount, expected.description + 'releaseHandler event count matches expected (' + expected.releaseCount + ')').toBe(expected.releaseCount);
             }
             if ('rightPressCount' in expected) {
-                assert.equal( rightPressCount, expected.rightPressCount, expected.description + 'nonPrimaryPressHandler event count (secondary/right button) matches expected (' + expected.rightPressCount + ')' );
+                expect.soft(rightPressCount, expected.description + 'nonPrimaryPressHandler event count (secondary/right button) matches expected (' + expected.rightPressCount + ')').toBe(expected.rightPressCount);
             }
             if ('rightReleaseCount' in expected) {
-                assert.equal( rightReleaseCount, expected.rightReleaseCount, expected.description + 'nonPrimaryReleaseHandler event count (secondary/right button) matches expected (' + expected.rightReleaseCount + ')' );
+                expect.soft(rightReleaseCount, expected.description + 'nonPrimaryReleaseHandler event count (secondary/right button) matches expected (' + expected.rightReleaseCount + ')').toBe(expected.rightReleaseCount);
             }
             if ('middlePressCount' in expected) {
-                assert.equal( middlePressCount, expected.middlePressCount, expected.description + 'nonPrimaryPressHandler event count (aux/middle button) matches expected (' + expected.middlePressCount + ')' );
+                expect.soft(middlePressCount, expected.description + 'nonPrimaryPressHandler event count (aux/middle button) matches expected (' + expected.middlePressCount + ')').toBe(expected.middlePressCount);
             }
             if ('middleReleaseCount' in expected) {
-                assert.equal( middleReleaseCount, expected.middleReleaseCount, expected.description + 'nonPrimaryReleaseHandler event count (aux/middle button) matches expected (' + expected.middleReleaseCount + ')' );
+                expect.soft(middleReleaseCount, expected.description + 'nonPrimaryReleaseHandler event count (aux/middle button) matches expected (' + expected.middleReleaseCount + ')').toBe(expected.middleReleaseCount);
             }
             if ('moveCount' in expected) {
-                assert.equal( moveCount, expected.moveCount, expected.description + 'moveHandler event count matches expected (' + expected.moveCount + ')' );
+                expect.soft(moveCount, expected.description + 'moveHandler event count matches expected (' + expected.moveCount + ')').toBe(expected.moveCount);
             }
             if ('clickCount' in expected) {
-                assert.equal( clickCount, expected.clickCount, expected.description + 'clickHandler event count matches expected (' + expected.clickCount + ')' );
+                expect.soft(clickCount, expected.description + 'clickHandler event count matches expected (' + expected.clickCount + ')').toBe(expected.clickCount);
             }
             if ('dblClickCount' in expected) {
-                assert.equal( dblClickCount, expected.dblClickCount, expected.description + 'dblClickHandler event count matches expected (' + expected.dblClickCount + ')' );
+                expect.soft(dblClickCount, expected.description + 'dblClickHandler event count matches expected (' + expected.dblClickCount + ')').toBe(expected.dblClickCount);
             }
             if ('dragCount' in expected) {
-                assert.equal( dragCount, expected.dragCount, expected.description + 'dragHandler event count matches expected (' + expected.dragCount + ')' );
+                expect.soft(dragCount, expected.description + 'dragHandler event count matches expected (' + expected.dragCount + ')').toBe(expected.dragCount);
             }
             if ('dragEndCount' in expected) {
-                assert.equal( dragEndCount, expected.dragEndCount, expected.description + 'dragEndHandler event count matches expected (' + expected.dragEndCount + ')' );
+                expect.soft(dragEndCount, expected.description + 'dragEndHandler event count matches expected (' + expected.dragEndCount + ')').toBe(expected.dragEndCount);
             }
             if ('insideElementPressed' in expected) {
-                assert.equal( insideElementPressed, expected.insideElementPressed, expected.description + 'releaseHandler event.insideElementPressed matches expected (' + expected.insideElementPressed + ')' );
+                expect.soft(insideElementPressed, expected.description + 'releaseHandler event.insideElementPressed matches expected (' + expected.insideElementPressed + ')').toBe(expected.insideElementPressed);
             }
             if ('insideElementReleased' in expected) {
-                assert.equal( insideElementReleased, expected.insideElementReleased, expected.description + 'releaseHandler event.insideElementReleased matches expected (' + expected.insideElementReleased + ')' );
+                expect.soft(insideElementReleased, expected.description + 'releaseHandler event.insideElementReleased matches expected (' + expected.insideElementReleased + ')').toBe(expected.insideElementReleased);
             }
             if ('contacts' in expected) {
-                assert.equal( pointersList.contacts, expected.contacts, expected.description + 'Remaining pointer contact count matches expected (' + expected.contacts + ')' );
+                expect.soft(pointersList.contacts, expected.description + 'Remaining pointer contact count matches expected (' + expected.contacts + ')').toBe(expected.contacts);
             }
             if ('trackedPointers' in expected) {
-                assert.equal( pointersList.getLength(), expected.trackedPointers, expected.description + 'Remaining tracked pointer count matches expected (' + expected.trackedPointers + ')' );
+                expect.soft(pointersList.getLength(), expected.description + 'Remaining tracked pointer count matches expected (' + expected.trackedPointers + ')').toBe(expected.trackedPointers);
             }
             if ('quickClick' in expected) {
-                assert.equal( quickClick, expected.quickClick, expected.description + 'clickHandler event.quick matches expected (' + expected.quickClick + ')' );
+                expect.soft(quickClick, expected.description + 'clickHandler event.quick matches expected (' + expected.quickClick + ')').toBe(expected.quickClick);
             }
             if ('speed' in expected) {
-                Util.assessNumericValue(assert, speed, expected.speed, 1.0, expected.description + 'Drag speed');
+                Util.assessNumericValue(speed, expected.speed, 1.0, expected.description + 'Drag speed');
             }
             if ('direction' in expected) {
-                Util.assessNumericValue(assert, direction, expected.direction, 0.2, expected.description + 'Drag direction');
+                Util.assessNumericValue(direction, expected.direction, 0.2, expected.description + 'Drag direction');
             }
         };
 
@@ -848,12 +849,13 @@
 
         viewer.addHandler( 'open', onOpen );
         viewer.open( '/test/data/testpattern.dzi' );
+        await finished;
     } );
 
     // ----------
     if ('TouchEvent' in window) {
-        QUnit.test( 'MouseTracker: touch events', function (assert) {
-            const done = assert.async();
+        test( 'MouseTracker: touch events', async function () {
+            const { promise: finished, resolve: done } = Promise.withResolvers();
             const tracker = viewer.innerTracker;
             let touches;
 
@@ -865,13 +867,13 @@
             const assessTouchExpectations = function ( expected ) {
                 const pointersList = tracker.getActivePointersListByType( 'touch' );
                 if ('captureCount' in expected) {
-                    assert.equal( pointersList.captureCount, expected.captureCount, expected.description + 'Pointer capture count matches expected (' + expected.captureCount + ')' );
+                    expect.soft(pointersList.captureCount, expected.description + 'Pointer capture count matches expected (' + expected.captureCount + ')').toBe(expected.captureCount);
                 }
                 if ('contacts' in expected) {
-                    assert.equal( pointersList.contacts, expected.contacts, expected.description + 'Pointer contact count matches expected (' + expected.contacts + ')' );
+                    expect.soft(pointersList.contacts, expected.description + 'Pointer contact count matches expected (' + expected.contacts + ')').toBe(expected.contacts);
                 }
                 if ('trackedPointers' in expected) {
-                    assert.equal( pointersList.getLength(), expected.trackedPointers, expected.description + 'Tracked pointer count matches expected (' + expected.trackedPointers + ')' );
+                    expect.soft(pointersList.getLength(), expected.description + 'Tracked pointer count matches expected (' + expected.trackedPointers + ')').toBe(expected.trackedPointers);
                 }
             };
 
@@ -923,12 +925,13 @@
 
             viewer.addHandler( 'open', onOpen );
             viewer.open( '/test/data/testpattern.dzi' );
+            await finished;
         } );
     }
 
     // ----------
-    QUnit.test('Viewer: preventDefaultAction', function(assert) {
-        const done = assert.async();
+    test('Viewer: preventDefaultAction', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const $canvas = $(viewer.element).find('.openseadragon-canvas')
             .not('.navigator .openseadragon-canvas');
         const epsilon = 0.0000001;
@@ -976,9 +979,9 @@
 
             let zoom = viewer.viewport.getZoom();
             let bounds = viewer.viewport.getBounds();
-            Util.assessNumericValue(assert, zoom, originalZoom, epsilon,
+            Util.assessNumericValue(zoom, originalZoom, epsilon,
                 "Zoom should be prevented");
-            Util.assertRectangleEquals(assert, bounds, originalBounds, epsilon,
+            Util.assertRectangleEquals(bounds, originalBounds, epsilon,
                 'Pan should be prevented');
 
             viewer.removeHandler("canvas-click", onCanvasClick);
@@ -988,10 +991,9 @@
 
             zoom = viewer.viewport.getZoom();
             bounds = viewer.viewport.getBounds();
-            Util.assessNumericValue(assert, zoom, 0.002, epsilon,
+            Util.assessNumericValue(zoom, 0.002, epsilon,
                 "Zoom should not be prevented");
             Util.assertRectangleEquals(
-                assert,
                 new OpenSeadragon.Rect(-384.5, -0.25, 500, 0.5),
                 bounds,
                 epsilon,
@@ -1003,11 +1005,12 @@
 
         viewer.addHandler('open', onOpen);
         viewer.open('/test/data/testpattern.dzi');
+        await finished;
     });
 
     // ----------
-    QUnit.test('Viewer: preventDefaultAction in dblClickHandler', function(assert) {
-        const done = assert.async();
+    test('Viewer: preventDefaultAction in dblClickHandler', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const epsilon = 0.0000001;
         const $canvas = $( viewer.element ).find( '.openseadragon-canvas' ).not( '.navigator .openseadragon-canvas' ),
             simEvent = {},
@@ -1069,7 +1072,7 @@
             simulateDblTap();
 
             let zoom = viewer.viewport.getZoom();
-            Util.assessNumericValue(assert, zoom, originalZoom, epsilon,
+            Util.assessNumericValue(zoom, originalZoom, epsilon,
                 "Zoom on double tap should be prevented");
 
             // Reset event handler to original
@@ -1079,7 +1082,7 @@
             originalZoom *= viewer.zoomPerClick;
 
             zoom = viewer.viewport.getZoom();
-            Util.assessNumericValue(assert, zoom, originalZoom, epsilon,
+            Util.assessNumericValue(zoom, originalZoom, epsilon,
                 "Zoom on double tap should not be prevented");
 
 
@@ -1092,11 +1095,12 @@
 
         viewer.addHandler('open', onOpen);
         viewer.open('/test/data/testpattern.dzi');
+        await finished;
     });
 
     // ----------
-    QUnit.test( 'EventSource/MouseTracker/Viewer: event.originalEvent event.userData canvas-drag canvas-drag-end canvas-release canvas-click', function (assert) {
-        const done = assert.async();
+    test( 'EventSource/MouseTracker/Viewer: event.originalEvent event.userData canvas-drag canvas-drag-end canvas-release canvas-click', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const $canvas = $( viewer.element ).find( '.openseadragon-canvas' ).not( '.navigator .openseadragon-canvas' );
         let mouseTracker = null;
         const userData = { item1: 'Test user data', item2: Math.random() };
@@ -1199,15 +1203,15 @@
             viewer.removeHandler( 'canvas-release', onEventSourceRelease );
             viewer.removeHandler( 'canvas-click', onEventSourceClick );
 
-            assert.equal( dragsHandledEventSource, dragCount, "'canvas-drag' event count matches 'mousemove' event count (" + dragCount + ")" );
-            assert.equal( dragEndsHandledEventSource, dragEndsExpected, "'canvas-drag-end' event count matches expected (" + dragEndsExpected + ")" );
-            assert.equal( releasesHandledEventSource, releasesExpected, "'canvas-release' event count matches expected (" + releasesExpected + ")" );
-            assert.equal( clicksHandledEventSource, releasesExpected, "'canvas-click' event count matches expected (" + releasesExpected + ")" );
-            assert.equal( originalEventsPassedViewer, eventsHandledViewer, "Original event received count matches expected (" + eventsHandledViewer + ")" );
+            expect.soft(dragsHandledEventSource, "'canvas-drag' event count matches 'mousemove' event count (" + dragCount + ")").toBe(dragCount);
+            expect.soft(dragEndsHandledEventSource, "'canvas-drag-end' event count matches expected (" + dragEndsExpected + ")").toBe(dragEndsExpected);
+            expect.soft(releasesHandledEventSource, "'canvas-release' event count matches expected (" + releasesExpected + ")").toBe(releasesExpected);
+            expect.soft(clicksHandledEventSource, "'canvas-click' event count matches expected (" + releasesExpected + ")").toBe(releasesExpected);
+            expect.soft(originalEventsPassedViewer, "Original event received count matches expected (" + eventsHandledViewer + ")").toBe(eventsHandledViewer);
 
-            assert.equal( eventSourcePassedMouseTracker, eventsHandledMouseTracker, "Event source received count matches expected (" + eventsHandledMouseTracker + ")" );
-            assert.equal( originalEventsPassedMouseTracker, eventsHandledMouseTracker, "Original event received count matches expected (" + eventsHandledMouseTracker + ")" );
-            assert.deepEqual( event.userData, originalUserData, 'MouseTracker userData was untouched' );
+            expect.soft(eventSourcePassedMouseTracker, "Event source received count matches expected (" + eventsHandledMouseTracker + ")").toBe(eventsHandledMouseTracker);
+            expect.soft(originalEventsPassedMouseTracker, "Original event received count matches expected (" + eventsHandledMouseTracker + ")").toBe(eventsHandledMouseTracker);
+            expect.soft(event.userData, 'MouseTracker userData was untouched').toStrictEqual(originalUserData);
 
             viewer.close();
             done();
@@ -1259,17 +1263,18 @@
 
         viewer.addHandler( 'open', onOpen );
         viewer.open( '/test/data/testpattern.dzi' );
+        await finished;
     } );
 
     // ----------
-    QUnit.test( 'EventSource: addHandler without userData', function (assert) {
-        const done = assert.async();
+    test( 'EventSource: addHandler without userData', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function ( event ) {
             viewer.removeHandler( 'open', openHandler );
-            assert.ok( event, 'Event handler received event data' );
+            expect.soft(event, 'Event handler received event data').toBeTruthy();
             if ( event ) {
-                assert.strictEqual( event.eventSource, viewer, 'eventSource sent, eventSource is viewer' );
-                assert.strictEqual( event.userData, null, 'User data defaulted to null' );
+                expect.soft(event.eventSource, 'eventSource sent, eventSource is viewer').toBe(viewer);
+                expect.soft(event.userData, 'User data defaulted to null').toBe(null);
             }
             viewer.close();
             done();
@@ -1277,20 +1282,21 @@
 
         viewer.addHandler( 'open', openHandler );
         viewer.open( '/test/data/testpattern.dzi' );
+        await finished;
     } );
 
     // ----------
-    QUnit.test( 'EventSource: addHandler with userData', function (assert) {
-        const done = assert.async();
+    test( 'EventSource: addHandler with userData', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const userData = { item1: 'Test user data', item2: Math.random() },
             originalUserData = { item1: userData.item1, item2: userData.item2 };
 
         const openHandler = function ( event ) {
             viewer.removeHandler( 'open', openHandler );
-            assert.ok( event, 'Event handler received event data' );
-            assert.ok( event && event.userData, 'Event handler received user data' );
+            expect.soft(event, 'Event handler received event data').toBeTruthy();
+            expect.soft(event && event.userData, 'Event handler received user data').toBeTruthy();
             if ( event && event.userData ) {
-                assert.deepEqual( event.userData, originalUserData, 'User data was untouched' );
+                expect.soft(event.userData, 'User data was untouched').toStrictEqual(originalUserData);
             }
             viewer.close();
             done();
@@ -1298,10 +1304,11 @@
 
         viewer.addHandler( 'open', openHandler, userData );
         viewer.open( '/test/data/testpattern.dzi' );
+        await finished;
     } );
 
     // ----------
-    QUnit.test('EventSource: addOnceHandler', function(assert) {
+    test('EventSource: addOnceHandler', function() {
         const eventSource = new OpenSeadragon.EventSource();
         const userData = 'data';
         const eventData = {
@@ -1310,23 +1317,18 @@
         let handlerCalledCount = 0;
         eventSource.addOnceHandler('test-event', function(event) {
             handlerCalledCount++;
-            assert.strictEqual(event.foo, eventData.foo,
-                'Event data should be transmitted to the event.');
-            assert.strictEqual(event.userData, userData,
-                'User data should be transmitted to the event.');
+            expect.soft(event.foo, 'Event data should be transmitted to the event.').toBe(eventData.foo);
+            expect.soft(event.userData, 'User data should be transmitted to the event.').toBe(userData);
         }, userData);
-        assert.strictEqual(0, handlerCalledCount,
-            'Handler should not have been called yet.');
+        expect(0, 'Handler should not have been called yet.').toBe(handlerCalledCount);
         eventSource.raiseEvent('test-event', eventData);
-        assert.strictEqual(1, handlerCalledCount,
-            'Handler should have been called once.');
+        expect(1, 'Handler should have been called once.').toBe(handlerCalledCount);
         eventSource.raiseEvent('test-event', eventData);
-        assert.strictEqual(1, handlerCalledCount,
-            'Handler should still have been called once.');
+        expect(1, 'Handler should still have been called once.').toBe(handlerCalledCount);
     });
 
     // ----------
-    QUnit.test('EventSource: addOnceHandler 2 times', function(assert) {
+    test('EventSource: addOnceHandler 2 times', function() {
         const eventSource = new OpenSeadragon.EventSource();
         const userData = 'data';
         const eventData = {
@@ -1335,40 +1337,32 @@
         let handlerCalledCount = 0;
         eventSource.addOnceHandler('test-event', function(event) {
             handlerCalledCount++;
-            assert.strictEqual(event.foo, eventData.foo,
-                'Event data should be transmitted to the event.');
-            assert.strictEqual(event.userData, userData,
-                'User data should be transmitted to the event.');
+            expect.soft(event.foo, 'Event data should be transmitted to the event.').toBe(eventData.foo);
+            expect.soft(event.userData, 'User data should be transmitted to the event.').toBe(userData);
         }, userData, 2);
-        assert.strictEqual(0, handlerCalledCount,
-            'Handler should not have been called yet.');
+        expect(0, 'Handler should not have been called yet.').toBe(handlerCalledCount);
         eventSource.raiseEvent('test-event', eventData);
-        assert.strictEqual(1, handlerCalledCount,
-            'Handler should have been called once.');
+        expect(1, 'Handler should have been called once.').toBe(handlerCalledCount);
         eventSource.raiseEvent('test-event', eventData);
-        assert.strictEqual(2, handlerCalledCount,
-            'Handler should have been called twice.');
+        expect(2, 'Handler should have been called twice.').toBe(handlerCalledCount);
         eventSource.raiseEvent('test-event', eventData);
-        assert.strictEqual(2, handlerCalledCount,
-            'Handler should still have been called twice.');
+        expect(2, 'Handler should still have been called twice.').toBe(handlerCalledCount);
     });
 
     // ----------
-    QUnit.test( 'Viewer: event count test with \'tile-drawing\'', function (assert) {
-        const done = assert.async();
+    test( 'Viewer: event count test with \'tile-drawing\'', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         if(viewer.drawer.getType() !== 'canvas'){
-            assert.expect(0);
+            expect.assertions(0);
             done();
-            return;
+            return finished;
         }
 
-        assert.ok(viewer.numberOfHandlers('tile-drawing') === 0,
-            "'tile-drawing' event is empty by default.");
+        expect(viewer.numberOfHandlers('tile-drawing') === 0, "'tile-drawing' event is empty by default.").toBeTruthy();
 
         const tileDrawing = function ( event ) {
             viewer.removeHandler( 'tile-drawing', tileDrawing );
-            assert.ok(viewer.numberOfHandlers('tile-drawing') === 0,
-                "'tile-drawing' deleted: count is 0.");
+            expect.soft(viewer.numberOfHandlers('tile-drawing') === 0, "'tile-drawing' deleted: count is 0.").toBeTruthy();
 
             viewer.close();
             done();
@@ -1377,36 +1371,34 @@
         const tileDrawingDummy = function ( event ) {};
 
         viewer.addHandler( 'tile-drawing', tileDrawing );
-        assert.ok(viewer.numberOfHandlers('tile-drawing') === 1,
-            "'tile-drawing' event set to 1.");
+        expect(viewer.numberOfHandlers('tile-drawing') === 1, "'tile-drawing' event set to 1.").toBeTruthy();
 
         viewer.addHandler( 'tile-drawing', tileDrawingDummy );
-        assert.ok(viewer.numberOfHandlers('tile-drawing') === 2,
-            "'tile-drawing' event set to 2.");
+        expect(viewer.numberOfHandlers('tile-drawing') === 2, "'tile-drawing' event set to 2.").toBeTruthy();
 
         viewer.removeHandler( 'tile-drawing', tileDrawingDummy );
-        assert.ok(viewer.numberOfHandlers('tile-drawing') === 1,
-            "'tile-drawing' deleted once: count is 1.");
+        expect(viewer.numberOfHandlers('tile-drawing') === 1, "'tile-drawing' deleted once: count is 1.").toBeTruthy();
 
         viewer.open( '/test/data/testpattern.dzi' );
+        await finished;
     } );
 
-    QUnit.test( 'Viewer: tile-drawing event', function (assert) {
-        const done = assert.async();
+    test( 'Viewer: tile-drawing event', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         if(viewer.drawer.getType() !== 'canvas'){
-            assert.expect(0);
+            expect.assertions(0);
             done();
-            return;
+            return finished;
         }
 
         const tileDrawing = function ( event ) {
             viewer.removeHandler( 'tile-drawing', tileDrawing );
-            assert.ok( event, 'Event handler should be invoked' );
+            expect.soft(event, 'Event handler should be invoked').toBeTruthy();
             if ( event ) {
                 // Make sure we have the expected elements set
-                assert.ok(event.context, "Context should be set");
-                assert.ok(event.tile, "Tile should be set");
-                assert.ok(event.rendered, "Rendered should be set");
+                expect.soft(event.context, "Context should be set").toBeTruthy();
+                expect.soft(event.tile, "Tile should be set").toBeTruthy();
+                expect.soft(event.rendered, "Rendered should be set").toBeTruthy();
             }
             viewer.close();
             done();
@@ -1414,67 +1406,71 @@
 
         viewer.addHandler( 'tile-drawing', tileDrawing );
         viewer.open( '/test/data/testpattern.dzi' );
+        await finished;
     } );
 
     // tile-loaded event tests
-    QUnit.test( 'Viewer: tile-loaded event without callback.', function (assert) {
-        const done = assert.async();
+    test( 'Viewer: tile-loaded event without callback.', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         function tileLoaded ( event ) {
             viewer.removeHandler( 'tile-loaded', tileLoaded);
             const tile = event.tile;
-            assert.ok( tile.loading, "The tile should be marked as loading.");
-            assert.notOk( tile.loaded, "The tile should not be marked as loaded.");
+            expect.soft(tile.loading, "The tile should be marked as loading.").toBeTruthy();
+            expect.soft(tile.loaded, "The tile should not be marked as loaded.").toBeFalsy();
             //make sure we require tile loaded status once the data is ready
             event.promise.then(function() {
-                assert.notOk( tile.loading, "The tile should not be marked as loading.");
-                assert.ok( tile.loaded, "The tile should be marked as loaded.");
+                expect.soft(tile.loading, "The tile should not be marked as loading.").toBeFalsy();
+                expect.soft(tile.loaded, "The tile should be marked as loaded.").toBeTruthy();
                 done();
             });
         }
 
         viewer.addHandler( 'tile-loaded', tileLoaded);
         viewer.open( '/test/data/testpattern.dzi' );
+        await finished;
     } );
 
-    QUnit.test( 'Viewer: tile-loaded event with 1 callback.', function (assert) {
-        const done = assert.async();
+    test( 'Viewer: tile-loaded event with 1 callback.', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         function tileLoaded ( event ) {
             viewer.removeHandler( 'tile-loaded', tileLoaded);
             const tile = event.tile;
-            assert.ok( tile.loading, "The tile should be marked as loading.");
-            assert.notOk( tile.loaded, "The tile should not be marked as loaded.");
+            expect.soft(tile.loading, "The tile should be marked as loading.").toBeTruthy();
+            expect.soft(tile.loaded, "The tile should not be marked as loaded.").toBeFalsy();
             event.promise.then( _ => {
-                assert.notOk( tile.loading, "The tile should not be marked as loading.");
-                assert.ok( tile.loaded, "The tile should be marked as loaded.");
+                expect.soft(tile.loading, "The tile should not be marked as loading.").toBeFalsy();
+                expect.soft(tile.loaded, "The tile should be marked as loaded.").toBeTruthy();
                 done();
             });
         }
 
         viewer.addHandler( 'tile-loaded', tileLoaded);
         viewer.open( '/test/data/testpattern.dzi' );
+        await finished;
     } );
 
-    QUnit.test( 'Viewer: asynchronous tile processing.', function (assert) {
-        let done = assert.async();
+    test( 'Viewer: asynchronous tile processing.', async function () {
+        const { promise: finished, resolve } = Promise.withResolvers();
+        let done = resolve; // set to null once called, so a second call fails loudly
         let handledOnce = false;
 
         const tileLoaded1 = async (event) => {
-            assert.ok( handledOnce, "tileLoaded1 with priority 5 should be called second.");
+            expect.soft(handledOnce, "tileLoaded1 with priority 5 should be called second.").toBeTruthy();
             const tile = event.tile;
             handledOnce = true;
-            assert.ok( tile.loading, "The tile should be marked as loading.");
-            assert.notOk( tile.loaded, "The tile should not be marked as loaded.");
+            expect.soft(tile.loading, "The tile should be marked as loading.").toBeTruthy();
+            expect.soft(tile.loaded, "The tile should not be marked as loaded.").toBeFalsy();
 
             event.promise.then(() => {
-                assert.notOk( tile.loading, "The tile should not be marked as loading.");
-                assert.ok( tile.loaded, "The tile should be marked as loaded.");
+                expect.soft(tile.loading, "The tile should not be marked as loading.").toBeFalsy();
+                expect.soft(tile.loaded, "The tile should be marked as loaded.").toBeTruthy();
                 done();
                 done = null;
             });
             await sleep(10);
         };
         const tileLoaded2 = async (event) => {
-            assert.notOk( handledOnce, "TileLoaded2 with priority 10 should be called first.");
+            expect.soft(handledOnce, "TileLoaded2 with priority 10 should be called first.").toBeFalsy();
             const tile = event.tile;
 
             //remove handlers immediatelly, processing is async -> removing in the second function could
@@ -1483,12 +1479,12 @@
             viewer.removeHandler( 'tile-loaded', tileLoaded2);
 
             handledOnce = true;
-            assert.ok( tile.loading, "The tile should be marked as loading.");
-            assert.notOk( tile.loaded, "The tile should not be marked as loaded.");
+            expect.soft(tile.loading, "The tile should be marked as loading.").toBeTruthy();
+            expect.soft(tile.loaded, "The tile should not be marked as loaded.").toBeFalsy();
 
             event.promise.then(() => {
-                assert.notOk( tile.loading, "The tile should not be marked as loading.");
-                assert.ok( tile.loaded, "The tile should be marked as loaded.");
+                expect.soft(tile.loading, "The tile should not be marked as loading.").toBeFalsy();
+                expect.soft(tile.loaded, "The tile should be marked as loaded.").toBeTruthy();
             });
             await sleep(30);
         };
@@ -1497,12 +1493,13 @@
         viewer.addHandler( 'tile-loaded', tileLoaded1, null, 5);
         viewer.addHandler( 'tile-loaded', tileLoaded2, null, 10);
         viewer.open( '/test/data/testpattern.dzi' );
+        await finished;
     } );
 
-    QUnit.test( 'Viewer: tile-unloaded event.', function(assert) {
+    test( 'Viewer: tile-unloaded event.', async function() {
         let tiledImage;
         const tiles = [];
-        const done = assert.async();
+        const { promise: finished, resolve: done } = Promise.withResolvers();
 
         function tileLoaded( event ) {
             tiledImage = event.tiledImage;
@@ -1518,16 +1515,15 @@
             viewer.removeHandler( 'tile-loaded', tileLoaded);
             viewer.removeHandler( 'tile-unloaded', tileUnloaded );
 
-            assert.equal( tiles.find(t => t === event.tile), event.tile,
-                "The unloaded tile should be one of the loaded tiles." );
-            assert.equal( tiledImage, event.tiledImage,
-                "The tiledImage of the unloaded tile should be the same than the one of the loaded one." );
+            expect.soft(tiles.find(t => t === event.tile), "The unloaded tile should be one of the loaded tiles.").toBe(event.tile);
+            expect.soft(tiledImage, "The tiledImage of the unloaded tile should be the same than the one of the loaded one.").toBe(event.tiledImage);
             done();
         }
 
         viewer.addHandler( 'tile-loaded', tileLoaded );
         viewer.addHandler( 'tile-unloaded', tileUnloaded );
         viewer.open( '/test/data/testpattern.dzi' );
+        await finished;
     } );
 
-} )();
+});

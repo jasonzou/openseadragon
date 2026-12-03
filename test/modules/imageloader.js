@@ -1,6 +1,7 @@
-/* global QUnit, $, testLog */
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
+/* global $, testLog */
 
-(function() {
+describe('ImageLoader', function() {
     let viewer;
     const baseOptions = {
             id:            'example',
@@ -8,24 +9,23 @@
             springStiffness: 100 // Faster animation = faster tests
         };
 
-    QUnit.module('ImageLoader', {
-        beforeEach: function () {
-            $('<div id="example"></div>').appendTo("#qunit-fixture");
+    beforeEach(function () {
+        $('<div id="example"></div>').appendTo("#test-fixture");
 
-            testLog.reset();
-        },
-        afterEach: function () {
-            if (viewer){
-                viewer.destroy();
-            }
+        testLog.reset();
+    });
 
-            viewer = null;
+    afterEach(function () {
+        if (viewer){
+            viewer.destroy();
         }
+
+        viewer = null;
     });
 
     // ----------
 
-    QUnit.test('Default timeout', function(assert) {
+    test('Default timeout', function() {
         const expected = OpenSeadragon.DEFAULT_SETTINGS.timeout;
         const options = OpenSeadragon.extend(true, baseOptions, {
                 imageLoaderLimit: 1
@@ -35,7 +35,7 @@
 
         let message = 'ImageLoader timeout should be set to the default value of ' + expected + ' when none is specified';
         let actual = imageLoader.timeout;
-        assert.equal(actual, expected, message);
+        expect(actual, message).toBe(expected);
 
         // Manually seize the ImageLoader
         imageLoader.jobsInProgress = imageLoader.jobLimit;
@@ -50,12 +50,12 @@
 
         message = 'ImageJob should inherit the ImageLoader timeout value';
         actual = imageLoader.jobQueue.shift().timeout;
-        assert.equal(actual, expected, message);
+        expect(actual, message).toBe(expected);
     });
 
     // ----------
 
-    QUnit.test('Configure timeout', function(assert) {
+    test('Configure timeout', function() {
         const expected = 123456;
         const options = OpenSeadragon.extend(true, baseOptions, {
                 imageLoaderLimit: 1,
@@ -66,7 +66,7 @@
 
         let message = 'ImageLoader timeout should be configurable';
         let actual = imageLoader.timeout;
-        assert.equal(actual, expected, message);
+        expect(actual, message).toBe(expected);
 
         imageLoader.jobsInProgress = imageLoader.jobLimit;
         imageLoader.addJob({
@@ -80,13 +80,13 @@
 
         message = 'ImageJob should inherit the ImageLoader timeout value';
         actual = imageLoader.jobQueue.shift().timeout;
-        assert.equal(actual, expected, message);
+        expect(actual, message).toBe(expected);
     });
 
     // ----------
 
-    QUnit.test('Timing out a job aborts the underlying request', function(assert) {
-        const done = assert.async();
+    test('Timing out a job aborts the underlying request', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
 
         const source = MockSeadragon.getTileSource();
         let abortedJob = null;
@@ -106,18 +106,19 @@
             ajaxWithCredentials: false,
             abort: function() {},
             callback: function(data, errorMsg) {
-                assert.ok(errorMsg, 'Timed out job reports an error.');
+                expect.soft(errorMsg, 'Timed out job reports an error.').toBeTruthy();
                 // Without this the XHR (or Image) keeps holding a connection slot until the server gives up.
-                assert.ok(abortedJob, 'Timing out calls downloadTileAbort on the tile source.');
+                expect.soft(abortedJob, 'Timing out calls downloadTileAbort on the tile source.').toBeTruthy();
                 done();
             }
         });
+        await finished;
     });
 
     // ----------
 
-    QUnit.test('Retrying a failed batched job does not corrupt jobsInProgress', function(assert) {
-        const done = assert.async();
+    test('Retrying a failed batched job does not corrupt jobsInProgress', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
 
         // Batching is opt-in per tile source, and retries are off by default; the double-decrement only shows
         // up when both are on.
@@ -147,22 +148,22 @@
             callback: function(data, errorMsg, request, dataType, tries) {
                 // The counter is incremented once, for the parent BatchImageJob. A failed child must not
                 // decrement it as well, or jobsInProgress drifts negative and jobLimit stops gating.
-                assert.ok(imageLoader.jobsInProgress >= 0,
-                    'jobsInProgress stays non-negative, was ' + imageLoader.jobsInProgress);
+                expect.soft(imageLoader.jobsInProgress >= 0, 'jobsInProgress stays non-negative, was ' + imageLoader.jobsInProgress).toBeTruthy();
                 // The child fails once as part of the batch and once as a standalone retry; the retry is only
                 // reported if the batch's finish/fail wrappers were removed when the job left the batch.
                 if (tries > 1) {
-                    assert.equal(tries, 2, 'The retry of a batched child reports back.');
+                    expect.soft(tries, 'The retry of a batched child reports back.').toBe(2);
                     done();
                 }
             }
         });
+        await finished;
     });
 
     // ----------
 
-    QUnit.test('A batch job timing out fails and retries its children', function(assert) {
-        const done = assert.async();
+    test('A batch job timing out fails and retries its children', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
 
         // The batch never completes its children, so the batch timeout is the only way out. A timed out
         // batch must still report the failure to each child (tile-load-failed, retries), not just release
@@ -196,24 +197,24 @@
             abort: function() {},
             callback: function(data, errorMsg, request, dataType, tries) {
                 calls++;
-                assert.ok(errorMsg, 'Child of a timed out batch reports an error.');
+                expect.soft(errorMsg, 'Child of a timed out batch reports an error.').toBeTruthy();
                 if (calls === 1) {
-                    assert.equal(tries, 1, 'The batch timeout completes the child once.');
+                    expect.soft(tries, 'The batch timeout completes the child once.').toBe(1);
                 } else {
-                    assert.equal(tries, 2, 'The child of a timed out batch is retried.');
+                    expect.soft(tries, 'The child of a timed out batch is retried.').toBe(2);
                     // The slot is accounted for the parent batch and for the standalone retry, exactly once
                     // each; a second parent callback would push this negative.
-                    assert.ok(imageLoader.jobsInProgress >= 0,
-                        'jobsInProgress stays non-negative, was ' + imageLoader.jobsInProgress);
+                    expect.soft(imageLoader.jobsInProgress >= 0, 'jobsInProgress stays non-negative, was ' + imageLoader.jobsInProgress).toBeTruthy();
                     done();
                 }
             }
         });
+        await finished;
     });
 
     // ----------
 
-    QUnit.test('Clearing the loader releases staged batch jobs', function(assert) {
+    test('Clearing the loader releases staged batch jobs', function() {
         const source = MockSeadragon.getTileSource();
         source.batchEnabled = function() { return true; };
         source.batchCompatible = function() { return true; };
@@ -236,19 +237,19 @@
             callback: function() {}
         });
 
-        assert.equal(imageLoader._batchBuckets.length, 1, 'Job was staged into a batch bucket.');
+        expect(imageLoader._batchBuckets.length, 'Job was staged into a batch bucket.').toBe(1);
 
         imageLoader.clear();
 
         // Dropping the bucket without aborting leaves tile.loading === true forever, so the tile is never
         // re-selected for download.
-        assert.ok(released, 'Clearing the loader aborts jobs still staged for batching.');
-        assert.equal(imageLoader._batchBuckets.length, 0, 'Batch buckets are dropped.');
+        expect(released, 'Clearing the loader aborts jobs still staged for batching.').toBeTruthy();
+        expect(imageLoader._batchBuckets.length, 'Batch buckets are dropped.').toBe(0);
     });
 
     // ----------
 
-    QUnit.test('Clearing the loader releases queued, unstarted batch jobs', function(assert) {
+    test('Clearing the loader releases queued, unstarted batch jobs', function() {
         const source = MockSeadragon.getTileSource();
         source.batchEnabled = function() { return true; };
         source.batchCompatible = function() { return true; };
@@ -274,20 +275,20 @@
             callback: function() {}
         });
 
-        assert.equal(imageLoader.jobQueue.length, 1, 'The batch job is waiting in the queue.');
+        expect(imageLoader.jobQueue.length, 'The batch job is waiting in the queue.').toBe(1);
 
         imageLoader.clear();
 
         // A batch job only gets its abort in start(), so before this it was dropped without releasing its
         // children and their tiles stayed "loading" forever - never re-selected for download.
-        assert.ok(released, 'Clearing the loader releases the children of a queued batch job.');
-        assert.equal(imageLoader.jobQueue.length, 0, 'The queue is emptied.');
+        expect(released, 'Clearing the loader releases the children of a queued batch job.').toBeTruthy();
+        expect(imageLoader.jobQueue.length, 'The queue is emptied.').toBe(0);
     });
 
     // ----------
 
-    QUnit.test('Completing a batch job starts the next waiting job', function(assert) {
-        const done = assert.async();
+    test('Completing a batch job starts the next waiting job', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
 
         const source = MockSeadragon.getTileSource();
         source.batchEnabled = function() { return true; };
@@ -323,19 +324,19 @@
                 if (tries > 1) {
                     // Only completeJob() used to start waiting work. A batch frees its slot in
                     // completeBatchJob(), so retries queued by its children were stranded permanently.
-                    assert.ok(true, 'The retry runs once the batch releases its slot.');
-                    assert.ok(imageLoader.jobsInProgress >= 0,
-                        'jobsInProgress stays non-negative, was ' + imageLoader.jobsInProgress);
+                    expect.soft(true, 'The retry runs once the batch releases its slot.').toBeTruthy();
+                    expect.soft(imageLoader.jobsInProgress >= 0, 'jobsInProgress stays non-negative, was ' + imageLoader.jobsInProgress).toBeTruthy();
                     done();
                 }
             }
         });
+        await finished;
     });
 
     // ----------
 
-    QUnit.test('Retrying a job completes it once per attempt', function(assert) {
-        const done = assert.async();
+    test('Retrying a job completes it once per attempt', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
 
         const source = MockSeadragon.getTileSource();
         let aborts = 0;
@@ -370,21 +371,21 @@
             // start() used to re-read this.abort, so attempt 2 wrapped attempt 1's closure and attempt 3
             // wrapped them both: one timeout then called fail() once per attempt already made, giving
             // 1 + 2 + 3 = 6 callbacks and leaving jobsInProgress at -3.
-            assert.equal(callbacks, 3, 'One completion per attempt.');
-            assert.equal(lastTries, 3, 'The job stops after tileRetryMax retries.');
-            assert.equal(aborts, 3, 'The tile source is told to abort once per attempt.');
-            assert.equal(releases, 3, 'The tile is released once per attempt.');
-            assert.equal(imageLoader.jobsInProgress, 0,
-                'Every reserved slot is given back exactly once, was ' + imageLoader.jobsInProgress);
-            assert.equal(imageLoader.failedTiles.length, 0, 'The job is not queued for retry twice.');
+            expect.soft(callbacks, 'One completion per attempt.').toBe(3);
+            expect.soft(lastTries, 'The job stops after tileRetryMax retries.').toBe(3);
+            expect.soft(aborts, 'The tile source is told to abort once per attempt.').toBe(3);
+            expect.soft(releases, 'The tile is released once per attempt.').toBe(3);
+            expect.soft(imageLoader.jobsInProgress, 'Every reserved slot is given back exactly once, was ' + imageLoader.jobsInProgress).toBe(0);
+            expect.soft(imageLoader.failedTiles.length, 'The job is not queued for retry twice.').toBe(0);
             done();
         }, 300);
+        await finished;
     });
 
     // ----------
 
-    QUnit.test('A tile source reporting a failure twice completes the job once', function(assert) {
-        const done = assert.async();
+    test('A tile source reporting a failure twice completes the job once', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
 
         const source = MockSeadragon.getTileSource();
         source.downloadTileStart = function(context) {
@@ -411,18 +412,18 @@
 
         setTimeout(function() {
             // 2 attempts (the first plus tileRetryMax), one completion each.
-            assert.equal(callbacks, 2, 'The duplicate report is ignored.');
-            assert.equal(imageLoader.jobsInProgress, 0,
-                'jobsInProgress is balanced, was ' + imageLoader.jobsInProgress);
+            expect.soft(callbacks, 'The duplicate report is ignored.').toBe(2);
+            expect.soft(imageLoader.jobsInProgress, 'jobsInProgress is balanced, was ' + imageLoader.jobsInProgress).toBe(0);
             done();
         }, 100);
+        await finished;
     });
 
     // ----------
 
     // Fails one plain job so it lands in failedTiles and _pumpQueue schedules its retry. All of that is
     // synchronous, because downloadTileStart fails immediately.
-    function failOneJob(assert, options, onCallback) {
+    function failOneJob(options, onCallback) {
         const source = MockSeadragon.getTileSource();
         const calls = { aborts: 0, callbacks: 0 };
         source.downloadTileStart = function(context) {
@@ -450,19 +451,19 @@
             }
         });
 
-        assert.equal(imageLoader._retryTimers.length, 1, 'The failed tile has a retry scheduled.');
-        assert.equal(imageLoader.failedTiles.length, 0, 'It was already taken out of failedTiles.');
+        expect.soft(imageLoader._retryTimers.length, 'The failed tile has a retry scheduled.').toBe(1);
+        expect.soft(imageLoader.failedTiles.length, 'It was already taken out of failedTiles.').toBe(0);
         return { imageLoader: imageLoader, calls: calls };
     }
 
     // ----------
 
-    QUnit.test('Per-frame clear keeps pending tile retries', function(assert) {
-        const done = assert.async();
+    test('Per-frame clear keeps pending tile retries', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
 
-        const fixture = failOneJob(assert, { tileRetryMax: 1, tileRetryDelay: 1 }, function(jobTries) {
+        const fixture = failOneJob({ tileRetryMax: 1, tileRetryDelay: 1 }, function(jobTries) {
             if (jobTries > 1) {
-                assert.ok(true, 'The retry still ran after a per-frame clear.');
+                expect.soft(true, 'The retry still ran after a per-frame clear.').toBeTruthy();
                 done();
             }
         });
@@ -472,40 +473,41 @@
         // back - dropping it here would leave the tile blank until TiledImage#reset().
         fixture.imageLoader.clear();
 
-        assert.equal(fixture.imageLoader._retryTimers.length, 1, 'The pending retry survives clear().');
+        expect(fixture.imageLoader._retryTimers.length, 'The pending retry survives clear().').toBe(1);
+        await finished;
     });
 
     // ----------
 
-    QUnit.test('Teardown clear cancels pending tile retries', function(assert) {
-        const done = assert.async();
+    test('Teardown clear cancels pending tile retries', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
 
         // Long enough that the retry is certainly still pending when we clear.
-        const fixture = failOneJob(assert, { tileRetryMax: 1, tileRetryDelay: 10000 });
+        const fixture = failOneJob({ tileRetryMax: 1, tileRetryDelay: 10000 });
         const imageLoader = fixture.imageLoader;
         const slotsBefore = imageLoader.jobsInProgress;
 
         imageLoader.clear(true);
 
-        assert.equal(imageLoader._retryTimers.length, 0, 'The pending retry timer is cancelled.');
-        assert.equal(imageLoader.failedTiles.length, 0, 'Tiles waiting for a retry are dropped.');
-        assert.equal(imageLoader.jobsInProgress, slotsBefore - 1,
-            'The slot the retry had reserved is given back exactly once.');
+        expect(imageLoader._retryTimers.length, 'The pending retry timer is cancelled.').toBe(0);
+        expect(imageLoader.failedTiles.length, 'Tiles waiting for a retry are dropped.').toBe(0);
+        expect(imageLoader.jobsInProgress, 'The slot the retry had reserved is given back exactly once.').toBe(slotsBefore - 1);
         // Aborting would route the job through fail() -> completeJob(), which re-queues it and decrements
         // jobsInProgress for a job that was never counted as in progress.
-        assert.equal(fixture.calls.aborts, 0, 'Dropped retries are not aborted.');
+        expect(fixture.calls.aborts, 'Dropped retries are not aborted.').toBe(0);
 
         const callbacksBefore = fixture.calls.callbacks;
         setTimeout(function() {
-            assert.equal(fixture.calls.callbacks, callbacksBefore, 'The cancelled retry never runs.');
+            expect.soft(fixture.calls.callbacks, 'The cancelled retry never runs.').toBe(callbacksBefore);
             done();
         }, 50);
+        await finished;
     });
 
     // ----------
 
-    QUnit.test('Teardown stops in-flight jobs from queueing fresh retries', function(assert) {
-        const done = assert.async();
+    test('Teardown stops in-flight jobs from queueing fresh retries', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
 
         const source = MockSeadragon.getTileSource();
         // Never finish/fail, so the attempt is still in flight when we tear down and only its timeout
@@ -531,26 +533,26 @@
             callback: function() { callbacks++; }
         });
 
-        assert.equal(imageLoader._retryTimers.length, 0, 'The attempt is in flight, not waiting to retry.');
+        expect(imageLoader._retryTimers.length, 'The attempt is in flight, not waiting to retry.').toBe(0);
 
         // Cancelling the pending timers is not enough on its own: a job that is already running lands
         // later and used to queue a brand new retry, so the loader kept working after close().
         imageLoader.clear(true);
 
         setTimeout(function() {
-            assert.equal(callbacks, 1, 'The in-flight attempt completes exactly once and stops there.');
-            assert.equal(imageLoader._retryTimers.length, 0, 'No retry is scheduled after teardown.');
-            assert.equal(imageLoader.failedTiles.length, 0, 'The torn-down job is not queued for retry.');
-            assert.equal(imageLoader.jobsInProgress, 0,
-                'jobsInProgress settles at zero, was ' + imageLoader.jobsInProgress);
+            expect.soft(callbacks, 'The in-flight attempt completes exactly once and stops there.').toBe(1);
+            expect.soft(imageLoader._retryTimers.length, 'No retry is scheduled after teardown.').toBe(0);
+            expect.soft(imageLoader.failedTiles.length, 'The torn-down job is not queued for retry.').toBe(0);
+            expect.soft(imageLoader.jobsInProgress, 'jobsInProgress settles at zero, was ' + imageLoader.jobsInProgress).toBe(0);
             done();
         }, 200);
+        await finished;
     });
 
     // ----------
 
-    QUnit.test('Retries still work for jobs added after a teardown', function(assert) {
-        const done = assert.async();
+    test('Retries still work for jobs added after a teardown', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
 
         const source = MockSeadragon.getTileSource();
         source.downloadTileStart = function(context) {
@@ -580,24 +582,24 @@
         });
 
         setTimeout(function() {
-            assert.equal(callbacks, 2, 'The new job is retried tileRetryMax times.');
-            assert.equal(imageLoader.jobsInProgress, 0,
-                'jobsInProgress is balanced, was ' + imageLoader.jobsInProgress);
+            expect.soft(callbacks, 'The new job is retried tileRetryMax times.').toBe(2);
+            expect.soft(imageLoader.jobsInProgress, 'jobsInProgress is balanced, was ' + imageLoader.jobsInProgress).toBe(0);
             done();
         }, 100);
+        await finished;
     });
 
     // ----------
 
-    QUnit.test('Closing the viewer cancels pending tile retries', function(assert) {
-        const fixture = failOneJob(assert, { tileRetryMax: 1, tileRetryDelay: 10000 });
+    test('Closing the viewer cancels pending tile retries', function() {
+        const fixture = failOneJob({ tileRetryMax: 1, tileRetryDelay: 10000 });
         const imageLoader = fixture.imageLoader;
 
         // close() tears down the world the retry would load into, so it must pass the teardown flag.
         viewer.close();
 
-        assert.equal(imageLoader._retryTimers.length, 0, 'close() cancels pending retry timers.');
-        assert.equal(imageLoader.failedTiles.length, 0, 'close() drops tiles waiting for a retry.');
+        expect(imageLoader._retryTimers.length, 'close() cancels pending retry timers.').toBe(0);
+        expect(imageLoader.failedTiles.length, 'close() drops tiles waiting for a retry.').toBe(0);
     });
 
-})();
+});

@@ -1,0 +1,793 @@
+# OpenSeadragon — `myviewer.md`
+
+Two documents in one file:
+
+1. **Part 1 — How to run and test.** Every command, checked against `package.json` and `scripts/` on 2026-12-03.
+2. **Part 2 — Migration plan: JavaScript → TypeScript + Rust/WebAssembly.** A proposal, not implemented yet. Its claims
+   were checked against the code on 2026-12-03; §13 lists the corrections made then.
+
+> **Test runner: Vitest (since 2026-12-03).** The suite in `test/modules/` is written with the native Vitest API
+> (`describe`/`test`/`expect`) and runs in headless Chromium. QUnit, Puppeteer, nyc, `test/test.html` and
+> `test/coverage.html` are gone; `npm test`, `npm run coverage` and CI all go through Vitest.
+
+---
+
+# Part 1 — How to run and test
+
+## Quick start
+
+| I want to… | Command |
+| --- | --- |
+| install and build once | `npm install` (then `npx playwright install chromium` once) |
+| run the test suite | `npx vitest run` (~40 s) |
+| re-run tests while editing | `npm run test:watch` |
+| run one test file, or tests by name | `npx vitest run navigator`, `npx vitest run -t "zoom"` |
+| check everything before pushing (what CI runs) | `npm test` |
+| serve the demo pages | `npm run dev` → `http://localhost:8000/test/demo/basic.html` |
+| lint, type-check | `npm run lint`, `npm run typecheck` |
+
+## Setup
+
+Requires Node `^22.13.0 || >=24`; CI uses 24.
+
+```bash
+npm install                           # also runs `prepare` -> `npm run build`, so build/openseadragon/ exists afterwards
+npx playwright install chromium       # once: Vitest runs the tests in this browser
+```
+
+## Build
+
+```bash
+npm run build          # vite build (bundles, minified copy, images) + node scripts/build-types.mjs (declarations)
+```
+
+Output lands in `build/openseadragon/` (`openseadragon.js`, `openseadragon.min.js`, `openseadragon.d.ts`, `images/`).
+`build` does not lint, type check or test. `npm test`, `npm run dev` and `npm run coverage` call Vite's `build()`
+directly; they never run `npm run build`.
+
+## Run (dev server)
+
+```bash
+npm run dev
+```
+
+Serves the repository at `http://localhost:8000` and rebuilds `build/openseadragon/` when a source file changes
+(the declarations are not rebuilt). Pages must be served, not opened via `file://`.
+
+- Demo: `http://localhost:8000/test/demo/basic.html` (other demos under `/test/demo/`)
+
+## Test with Vitest
+
+Vitest (`vitest.config.mjs`, browser mode, Playwright Chromium) runs every file in `test/modules/*.js`, found
+automatically; there is no list to maintain.
+
+```bash
+npx vitest run                              # whole suite, once
+npm run test:watch                          # re-run affected tests on change (= vitest)
+npx vitest run navigator                    # one file (the argument is a file-name substring)
+npx vitest run -t "zoom"                    # only tests whose full name matches
+npx vitest run --browser.headless=false     # watch the browser window (needs a display)
+```
+
+- The tests import `src/` directly, through the same Vite plugins as the build, so source changes need no rebuild.
+  They do need a build once: the navigation images come from `build/openseadragon/images/`, and
+  `test/modules/bundle.js` tests the published `build/openseadragon/openseadragon.min.js` (loaded in an iframe).
+- `vitest.config.mjs` sets a 10 s limit per test (`testTimeout`), a 1024x768 viewport and port 8000.
+- Measured on 2026-12-03 after the conversion: 44 files, 514 tests, about 40 s.
+
+### Port 8000
+
+The IIIF fixtures under `test/data/` hard-code `http://localhost:8000`, so Vitest serves the tests on that port
+(`api.port`, `strictPort`). It stops at once with `Port 8000 is already in use` if anything else listens there. Stop
+`npm run dev`, `npm test` and any other test run first: they cannot run side by side.
+
+## `npm test` (what CI runs)
+
+`npm test` = `node scripts/test.mjs`, which runs in order:
+
+1. `eslint`
+2. `tsc --noEmit -p tsconfig.json` (type check)
+3. `vite build`
+4. type declarations build
+5. Vitest, the whole suite (`vitest run`)
+6. dts checks (`tsc -p tsconfig.dts.json` + `tsd`); the `tsd` step alone takes minutes
+
+```bash
+npm test                                   # everything
+npm test -- --module="navigator"           # step 5 limited to one top-level describe() block
+```
+
+The `--module` value is a top-level `describe()` name, case-sensitive: `navigator`, `Drawer-webgl`, `Multi-Image-canvas`,
+`TileCache`, … A name that matches no test fails the run. The other steps, including the dts checks, always run in full,
+so iterate with `npx vitest run` and run `npm test` before pushing. CI (`.github/workflows/prs.yml`) installs Playwright
+Chromium and runs `npm test` on Node 24 with a 10-minute job limit.
+
+## Coverage
+
+```bash
+npm run coverage                           # whole suite
+npm run coverage -- --module=navigator     # one describe() block
+```
+
+Builds, then runs Vitest with Istanbul coverage (`@vitest/coverage-istanbul`, `test.coverage` in `vitest.config.mjs`) of
+`src/**/*.js` and `src/**/*.ts`, and writes text, lcov and HTML reports to `coverage/` (`coverage/index.html`).
+
+## Other useful commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run lint` | ESLint on `src`, `scripts`, `test/vitest`, `vite.config.mjs`, `vitest.config.mjs`. `test/modules` and `test/helpers` are not linted. |
+| `npm run typecheck` | `tsc --noEmit -p tsconfig.json` |
+| `npm run dts` | `dts:check` + `dts:smoke` (type declaration tests; needs a prior build, takes minutes) |
+| `npm run bundlesize` | Enforce the limits in `package.json` `bundlesize` (needs a prior build; 95 kB gzipped / 375 kB raw) |
+| `npm run bundlesize:visualize` | Explore what makes up the minified bundle |
+| `npm run audit-dts` | Heuristic JS-vs-`.d.ts` diff (not part of `test` or CI) |
+| `npm run package` | Grunt: zip/tar.gz into `build/releases/` |
+
+Do not run `grunt publish` without a sibling `../site-build` checkout; it deletes and replaces that checkout's built files.
+
+## Writing tests
+
+- A test file is `test/modules/<name>.js`: import `describe`, `test`, `expect` and the hooks from `vitest`, and wrap the
+  tests in a `describe('<Module name>', …)` block (the name `--module` selects). Vitest picks the file up by itself.
+- `test/vitest/setup.js` runs first in every file: it sets `window.OpenSeadragon` from `src/index.ts`, loads jQuery,
+  jQuery UI and jquery.simulate from `test/lib/`, and the helpers in `test/helpers/` (`Util`, `testLog`, `MockSeadragon`,
+  `TouchUtil`).
+- Tests render into `#test-fixture`, which the setup file replaces with an empty copy before every test.
+- Assertions inside event handlers, timers or promise callbacks use `expect.soft(...)`, which records the failure on the
+  running test. A throwing `expect` there can be swallowed by OSD's event code. Use plain `expect` in the test body.
+- An async test is `async` and awaits its completion, typically
+  `const { promise: finished, resolve: done } = Promise.withResolvers();` … `await finished;`.
+  `Util.timeWatcher(ms)` returns `{ done, finished }` and fails the test if `done()` is not called within `ms`.
+- Use absolute fixture URLs (`/test/data/...`). OSD's decode worker is a Blob URL and resolves page-relative URLs against
+  the document, not against the test file.
+- Each file runs in its own page and is an ES module (strict mode): no state is shared between files, and assigning to an
+  undeclared variable throws.
+- `build/` and `coverage/` are generated and gitignored.
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+| --- | --- |
+| `Port 8000 is already in use` | Another dev server or test run is active. Stop it (see "Port 8000"). |
+| `browserType.launch: Executable doesn't exist at .../ms-playwright/...` | Run `npx playwright install chromium`. |
+| `Test timed out in 10000ms` | The per-test limit in `vitest.config.mjs`; usually an event callback that never fired, or a `done()` that is never called. |
+| `no tests matched --module="…"` | The value must be a top-level `describe()` name, with the same case. |
+| `Bundle` tests fail, or images 404 | No build yet: run `npm run build` (or `npm install`). |
+
+---
+
+# Migration plan: JavaScript → TypeScript + Rust/WebAssembly
+
+_Written 2026-12-03, from the code as it is on `master` plus the uncommitted Vite/TS migration work. Line counts, file names and function names below come from the code. Numbers marked **(target)** are proposals to agree on, not measurements._
+
+_Checked against the working tree later the same day; §13 lists every correction made then. Test-runner wording: the suite was converted from QUnit to native Vitest the same day, so "add a test module" below means a file in `test/modules/` with a Vitest `describe` block, found automatically. The `test.html`/`coverage.html` listings no longer apply; `npm test -- --module=<describe name>` does (see Part 1)._
+
+## 0. Summary
+
+| Track | Goal | Shape |
+| --- | --- | --- |
+| **TypeScript** | All of `src/` in TypeScript; `types/index.d.ts` retired; every published declaration generated from source. | ~45 small PRs, one module (or one tightly coupled group) each, in dependency order. Runtime behaviour and the public API don't change. |
+| **Rust/WASM** | Rust implements selected CPU-heavy *functions*: image codecs first, then pixel processing, then (experimentally) tile-selection math. | Separate `.wasm` files next to the bundle, loaded asynchronously and only when enabled. A TypeScript version of every function stays as the fallback and the test reference. The main bundle, its 95 kB gzipped limit and the synchronous `OpenSeadragon(...)` startup don't change. |
+
+The tracks are linked by one rule: **a function moves to Rust only after its module is TypeScript.** The TypeScript signature is the contract the Rust code implements.
+
+Non-goals:
+- Rewriting classes, DOM, input, Canvas or WebGL code in Rust.
+- Changing the ES5 output target during this migration (see the note at the end of §5).
+- Breaking `$.Base.apply(this, args)` inheritance used by user plugins.
+
+---
+
+## 1. Inventory: what is left
+
+38 JavaScript modules remain in the bundle, plus `openseadragon.js`, the namespace (last row). `profiler.js` is also still JavaScript but isn't in the build. Three modules are already TypeScript (`matrix3`, `point`, `rectangle`). "Style" is how the module defines its classes today. "Iter" counts `for…of` loops and spread elements (`[...x]`, `f(...x)`) with comments stripped; rest parameters are not counted. It matters for §2.1. "Async" is a hand count with no fixed definition: no formula reproduces all of its values, so read it as a rough indication of how async-heavy a module is, not as a number to diff against.
+
+| Module | Lines | Exports on `$` | Style | Iter | Async | Test module |
+| --- | ---: | --- | --- | ---: | ---: | --- |
+| displayrectangle | 71 | DisplayRect | ES5, `Rect.apply` | 0 | 0 | `DisplayRect` |
+| spring | 263 | Spring | ES5 | 0 | 0 | `spring` |
+| priorityqueue | 353 | PriorityQueue | native class ×2 | 0 | 0 | none direct (`TypeConversion`) |
+| placement | 138 | Placement (frozen enum + `properties`) | object | 0 | 0 | `Placement` |
+| strings | 126 | functions via `$.extend($, …)` | object | 0 | 0 | `strings` |
+| fullscreen | 149 | functions via `$.extend($, fullScreenApi)` | object | 0 | 0 | none direct (`Basic`) |
+| eventsource | 332 | EventSource (mixed in by 8 classes) | ES5 | 0 | 2 | `EventSource`, `Events` |
+| tilesource | 1,092 | TileSource (+ static `determineType`) | ES5, inherited via `apply` | 0 | 3 | `TileSource`, `TileSourceDynamicUrl`, `AjaxPostData`, `Formats` |
+| tmstilesource | 145 | TmsTileSource | ES5 `apply` | 0 | 0 | `TmsTileSource` |
+| osmtilesource | 155 | OsmTileSource | ES5 `apply` | 0 | 0 | `OsmTileSource` |
+| zoomifytilesource | 156 | ZoomifyTileSource | ES5 `apply` | 0 | 0 | `Formats` |
+| iristilesource | 221 | IrisTileSource | ES5 `apply` | 0 | 1 | `Iris` |
+| iiptilesource | 308 | IIPTileSource | ES5 `extend` | 0 | 1 | `IIP` |
+| legacytilesource | 305 | LegacyTileSource | ES5 `apply` | 0 | 0 | `LegacyTileSource` |
+| dzitilesource | 382 | DziTileSource | ES5 `apply` | 0 | 0 | `DziTileSource` |
+| iiiftilesource | 731 | IIIFTileSource | ES5 `apply` | 0 | 0 | `IIIF` |
+| imagetilesource | 267 | ImageTileSource | native `class extends $.TileSource` | 0 | 0 | `ImageTileSource` |
+| tilesourcecollection | 42 | TileSourceCollection | ES5 | 0 | 0 | `TileSourceCollection` |
+| tile | 811 | Tile | ES5 | 0 | 4 | none direct (`TiledImage`, `TileCache`) |
+| imageloader | 776 | ImageLoader, ImageJob, BatchImageJob | ES5 | 3 | 0 | `ImageLoader` |
+| datatypeconverter | 934 | DataTypeConverter, `$.converter` (+ inline worker source) | native class ×2 | 3 | 8 | `TypeConversion` |
+| tilecache | 1,858 | TileCache, CacheRecord, InternalCacheRecord | native class ×3 | **13** | **29** | `TileCache`, `TileCache failure regressions` |
+| overlay | 502 | Overlay, OverlayPlacement, OverlayRotationMode | ES5 | 0 | 0 | `Overlays` |
+| drawerbase | 494 | DrawerBase (getters, static `isSupported`) | **native class** | 0 | 3 | `Drawer-…` |
+| htmldrawer | 329 | HTMLDrawer (registers converter edges) | native `extends DrawerBase` | 0 | 0 | `Drawer-…` |
+| canvasdrawer | 1,075 | CanvasDrawer | native `extends DrawerBase` | 3 | 0 | `Drawer-…` |
+| webgldrawer | 2,138 | WebGLDrawer (+ inner WebglContextManager) | native `extends DrawerBase` | 6 | 0 | `Drawer-…` |
+| control | 201 | Control, ControlAnchor | ES5 | 0 | 0 | `Control` |
+| controldock | 224 | ControlDock | ES5 | 0 | 0 | none direct (`Controls`) |
+| button | 638 | Button, ButtonState (EventSource mixin) | ES5 | 0 | 0 | `Button` |
+| buttongroup | 158 | ButtonGroup | ES5 | 0 | 0 | none direct |
+| referencestrip | 611 | ReferenceStrip | ES5 | 0 | 0 | `ReferenceStrip` |
+| viewport | 1,842 | Viewport | ES5 | 0 | 0 | `viewport`, `Units` |
+| world | 918 | World (EventSource) | ES5 | 5 | 6 | `World`, `Multi-Image-…` |
+| tiledimage | 2,744 | TiledImage (EventSource, getters/setters) | ES5 | 7 | 3 | `TiledImage` |
+| mousetracker | 3,822 | MouseTracker | ES5 | 0 | 0 | `Events`, `Cooperative Gestures` |
+| navigator | 696 | Navigator (`Viewer.apply` + `$.extend(…, Viewer.prototype)`) | ES5 | 0 | 0 | `navigator` |
+| viewer | 4,868 | Viewer (+ `$.determineDrawer` etc.) | ES5 | 1 | 0 | `Basic`, `ViewerRetrieval`, `Controls`, … |
+| openseadragon | 3,101 | the namespace, `DEFAULT_SETTINGS`, utilities | ES5 | 2 | 8 | `utils`, `Polyfills` |
+
+Modules marked "none direct" have no test file that targets them. Read the covering modules with `npx vitest run <file>` and add tests before converting them (§3, step 2).
+
+---
+
+## 2. Phase 0: fix the toolchain before converting more modules
+
+These tasks touch only build and lint configuration. Do each as its own PR, before phase 1.
+
+### 2.1 Turn on `downlevelIteration` in the ES5 transform (blocking)
+
+**Problem, reproduced:** `osd:typescript-es5` in `vite.config.mjs` calls `ts.transpileModule` with `target: ES5` and no `downlevelIteration`. In that mode TypeScript compiles `for (const v of set)` to an index loop and `[...set]` to `__spreadArray([], set, true)`. **Both produce empty results for `Set`/`Map`**, with no error, and `npm run typecheck` (which checks with target ES2019) won't flag it either. Reproduced on 2026-12-03 with the repo's TypeScript 5.9.3 and the plugin's exact options: `for (const v of new Set([1,2]))` and `[...new Set([1,2])]` both return `[]`, `[...new Map([[1,'a']])]` returns `[]`, and `[..."ab"]` throws `Cannot use 'in' operator to search for '0' in ab`. Arrays and object spread lower correctly. `transpileModule` reports no diagnostic; a type check at target ES5 would report `TS2802` on every such site, but nothing runs one.
+
+`matrix3`, `point` and `rectangle` don't iterate, which is why this hasn't shown up. The exposure today is small and specific: one site iterates a `Map` (`datatypeconverter.js`, `for (const [, entry] of _pendingConversions)`), `webgldrawer` spreads an array iterator five times (`[...Array(n).keys()]`), and `canvasdrawer` iterates `.entries()` once. The modules with the most iteration sites are `tilecache` (13), `tiledimage` (7), `webgldrawer` (6) and `world` (5); their array loops lower correctly today, but the first `Set` or `Map` added to one of them after conversion would silently do nothing. Rather than audit each site now and again after every change, fix it once in the build.
+
+**Fix:**
+1. In `typescriptEs5()` → `compilerOptions`, add `downlevelIteration: true`. This uses `Symbol.iterator` at runtime, which every browser in `.browserslistrc` (`defaults`) has.
+2. Add `importHelpers: true` with `tslib`, so `__extends`, `__awaiter`, `__generator`, `__values`, `__read` and `__spreadArray` are emitted once instead of in every module. It should only need to be a devDependency, since Vite should inline it into the bundle: confirm that the UMD output contains no `require("tslib")`. Run `npm run bundlesize` before and after, and keep the change only if the bundle gets smaller (expected once ≥3 modules use helpers).
+3. Add a regression test (`test/modules/es5-lowering.js`, suite `ES5Lowering`) that runs a TS-only helper iterating a `Set`, spreading a `Map` and spreading a string. That needs a small TS module in the bundle; `src/internal/iter.ts`, used later by `tilecache`, is a natural place.
+
+### 2.2 Lint rules for TS-only traps
+
+Add to the `.ts` block of `eslint.config.js`:
+
+| Rule | Why |
+| --- | --- |
+| `no-restricted-syntax` for `PrivateIdentifier` (`#field`) | Under ES5, TS lowers `#p` to a module-level `WeakMap` with get/set helpers. It is slower, and plugins can't reach those fields. Use the TS `private` keyword. |
+| `no-restricted-syntax` for `TSEnumDeclaration` | TS `enum` adds reverse-mapping keys (`Placement[0] === "CENTER"`), which changes `Object.keys` and breaks the `properties` table in `Placement`. Use `as const` objects (§4.3). |
+| `@typescript-eslint/no-explicit-any`: warn | Allows `any` during conversion but keeps the count visible. Tighten after phase 8. |
+| `@typescript-eslint/ban-ts-comment` with `ts-expect-error` + description allowed | Temporary holes must explain themselves. |
+
+### 2.3 Accessors are non-enumerable after ES5 lowering
+
+TS lowers `get x()` to `Object.defineProperty(Proto, "x", { get, set, enumerable: false, configurable: true })`, while methods stay enumerable assignments. **`$.extend` copies own enumerable properties (accessors included, but only enumerable ones), so TS accessors are not inherited** by `$.extend`-style subclasses. Native `extends` keeps them.
+
+Where this matters:
+- `TileSource`, `EventSource`, `Viewer`, `ControlDock`, `Rect`: these are copied with `$.extend` (`TileSource` and `EventSource` each into 8 prototypes, `ControlDock` into `Viewer`, `Viewer` into `Navigator`, `Rect` into `DisplayRect`). Don't add getters or setters to them while any `$.extend`-based subclass or mixin user remains (including external plugins: treat as permanent for `TileSource` and `EventSource`).
+- `TiledImage` already has getters/setters in its prototype literal (eight: `crossOriginPolicy`, `lastDrawn`, `flipped`, `wrapHorizontal`, `wrapVertical`, `debugMode`, `opacity`, `compositeOperation`). Nothing extends `TiledImage` in `src/`, so converting them to class accessors is safe. Note it in the PR in case plugins copy its prototype.
+- `DrawerBase` getters (`canvas`, `element`, `defaultOptions`) are inherited by native `extends`, which keeps accessors. That's fine.
+
+### 2.4 Extend `build-types.mjs` for modules that aren't classes
+
+Today `inlineGeneratedDeclarations()` only accepts the class pair:
+```
+var Foo: typeof TS$Foo;
+type Foo = TS$Foo;
+```
+and throws when it is missing. Enum objects (`Placement`, `ButtonState`, `ControlAnchor`, `OverlayPlacement`, `OverlayRotationMode`) and namespace functions (`strings`, `fullscreen`, later `openseadragon.js`) need:
+- **value-only alias** `var getString: typeof TS$getString;` (no `type` line), for functions;
+- **enum alias**, same as the class pair. The TS source exports both `const Placement` and `type Placement`, and the emitted `export declare const Placement: …; export type Placement = …;` becomes `const Placement: …; type Placement = …;` inside the namespace once `readDeclarations()` strips `export declare`.
+
+Change the marker match so the `type` line is optional, and add a `scripts/build-types.test.mjs` (Node `--test`) case for each form. Settle this in the `placement` PR (phase 1) so every later non-class module reuses it.
+
+It also has to handle a module with several exports (§4.6). The loop replaces *every* alias pair with *all* top-level declarations of that source's `.d.ts`, so two aliases for one file (say `TileCache` and `CacheRecord`) would inline the same classes twice and fail the final duplicate-identifier check. Inline each source once and drop the remaining alias pairs for it.
+
+### 2.5 Baselines (record them in the PR description)
+
+- `npm run bundlesize` (gzipped/raw for `openseadragon.min.js`).
+- `npm test` pass count, and `npm run coverage` per-module line coverage from `coverage/index.html`.
+- `npm run audit-dts` output (expected differences).
+- Manual perf pages, served by `npm run dev`: `test/demo/drawerperformance.html`, `test/demo/memorycheck.html`, `test/demo/tilecache-pipeline-audit.html`, `test/demo/collections/`. Record FPS/time to first full render at a fixed window size. These numbers gate the Rust steps (§8).
+
+### 2.6 A shared helper for `apply`-style super calls
+
+A derived class cannot swap `super()` for `Base.call(this, …)`: TypeScript reports `TS2377` (constructors for derived classes must contain a 'super' call) and `TS17009`. Outside `extends`, `Base.call(this, …)` is accepted but untyped. For mixins into classes that don't `extends` the base (§4.4), add `src/internal/inherit.ts`:
+
+```ts
+/** @internal Calls an ES5-lowered class as a function, for mixins. */
+export function callAsFunction<T>(Ctor: abstract new (...args: never[]) => unknown, self: T, args: unknown[] = []): void {
+    (Ctor as unknown as (this: T, ...a: unknown[]) => void).apply(self, args);
+}
+```
+
+This is a TS-only import with no side effects, so it doesn't need a line in `src/index.ts`. It is used for `EventSource` mixins (§4.4). It type-checks under the repo's strict options and accepts class constructors, including ones declared in `types/index.d.ts`; it rejects plain call-signature functions and does not check `args` or `self`.
+
+---
+
+## 3. Checklist for converting one module (every PR)
+
+1. **Branch:** `ts/<module>`.
+2. **Coverage first.** Measure line coverage for the file (the coverage runner is being reworked, see Part 1). If it is under ~70% **(target)**, add tests to the existing `test/modules/*.js` file (or a new one) **in a separate earlier PR**, against the JS version.
+3. **Convert:** `git mv src/<m>.js src/<m>.ts`, then rewrite in the same commit series (keep the rename as its own commit so `git log --follow` works). Keep the license header and every JSDoc block: JSDoc is the docs site.
+4. `src/index.ts`: change `import "./<m>.js";` to `import "./<m>";` **on the same line** (order matters).
+5. `types/index.d.ts`: replace the hand-written declaration with the alias pair(s) + `import { X as TS$X } from "../src/<m>";`. Mark internals `/** @internal */`.
+6. `test-dts/index.test-d.ts`: add or adjust `expectType` checks for every public member whose type changed or became stricter.
+7. Run, in order:
+   ```bash
+    npm run lint && npm run typecheck
+    npx vitest run <file>                    # quick loop, e.g. npx vitest run dzitilesource
+    npm test                                 # full, before pushing
+    npm run audit-dts                         # inspect, not gated
+    npm run bundlesize
+    ```
+8. **Runtime-shape checks** (manually or in a test):
+   - `typeof $.X === "function"` and `$.X.apply({}, [...])` doesn't throw, for any class that legacy code or plugins inherit via `apply`;
+   - `Object.keys($.X.prototype)` still contains the public methods, for any class that is `$.extend`-copied;
+   - enum objects are still frozen and have the same keys.
+9. PR description: baseline vs after for bundle size and test count, and any public type changes (a stricter type is a breaking change for TS users, so call it out for the changelog).
+
+---
+
+## 4. Patterns, with skeletons
+
+### 4.1 Base class inherited with `apply` (TileSource, EventSource, Viewer)
+
+```ts
+import $ from "./openseadragon.js";
+
+/** JSDoc kept from the JS version … */
+export class TileSource {
+    /** @internal */ _tileCache?: unknown;      // declare fields; no initializers unless the JS had them
+    width!: number;
+    height!: number;
+
+    constructor(options?: TileSourceOptions) {
+        // body moved verbatim, then typed
+    }
+
+    getTileUrl(level: number, x: number, y: number): string | (() => string) { /* … */ }
+
+    static determineType(tileSource: TileSource, data: unknown, url?: string): typeof TileSource | undefined { /* … */ }
+}
+$.TileSource = TileSource;
+```
+
+With ES5 output this is `function TileSource(options) {…}` with prototype methods assigned (so they are enumerable), so legacy `$.TileSource.apply(this, [options])` + `$.extend(Sub.prototype, $.TileSource.prototype, {...})` keep working. **No accessors, no `#private`** (§2.2, §2.3).
+
+### 4.2 Subclass of a converted base
+
+```ts
+export class DziTileSource extends TileSource { … }
+```
+This becomes `__extends(DziTileSource, _super)` + `_super.call(this, …)`. It is valid only when the base is an ES5 function. **A base that is still a native `class` must be converted first** (the `DrawerBase` rule, §5 phase 5).
+
+### 4.3 Enum-like frozen object (Placement, ButtonState, ControlAnchor, OverlayPlacement, OverlayRotationMode)
+
+```ts
+export const Placement = $.freezeObject({
+    CENTER: 0, TOP_LEFT: 1, TOP: 2, TOP_RIGHT: 3, RIGHT: 4,
+    BOTTOM_RIGHT: 5, BOTTOM: 6, BOTTOM_LEFT: 7, LEFT: 8,
+    properties: { 0: { isLeft: false, /* … */ }, /* … */ },
+} as const);
+export type Placement = Exclude<(typeof Placement)[keyof typeof Placement], typeof Placement.properties>;
+$.Placement = Placement;
+```
+`types/index.d.ts` currently declares `enum Placement`. Switching to a union of literal numbers keeps `OpenSeadragon.Placement.CENTER` (value) and `OpenSeadragon.Placement` (type) working. It drops enum-only reverse lookups, which don't exist at runtime anyway. Add `test-dts` cases for both uses. Note that `Placement.properties` exists at runtime (`src/placement.js`) but is missing from `types/index.d.ts` today; the `as const` type would expose it, which is a public type change to call out.
+
+### 4.4 Classes with the EventSource mixin (Button, World, TiledImage, Viewer, Navigator)
+
+```ts
+import { callAsFunction } from "./internal/inherit";
+import { EventSource } from "./eventsource";
+
+export interface World extends EventSource {}        // declaration merging: typed addHandler/raiseEvent
+export class World {
+    constructor(options: WorldOptions) {
+        callAsFunction(EventSource, this);
+        // …
+    }
+}
+$.extend(World.prototype, EventSource.prototype);
+$.World = World;
+```
+
+### 4.5 Namespace functions (strings, fullscreen, later openseadragon.js)
+
+```ts
+export function getString(prop: string, ...args: unknown[]): string { … }
+export function setString(prop: string, value: string): void { … }
+$.extend($, { getString, setString });
+```
+`types/index.d.ts` then gets `var getString: typeof TS$getString;` (value-only alias, §2.4).
+
+### 4.6 Modules with several classes (imageloader, tilecache, overlay, button, control)
+
+Export each class and alias each one separately in `types/index.d.ts` (this needs the multi-export handling in §2.4). Convert the whole file in one PR. Splitting a file into several modules is a separate, later refactor PR, because it changes the `src/index.ts` order.
+
+### 4.7 Inline worker source (datatypeconverter)
+
+`getIBWorker()` builds the worker from a template string, so that code is neither linted nor type-checked. In the `datatypeconverter` PR, move it to `src/workers/image-worker.ts` and inline it at build time (Vite `?worker&inline`, which emits a Blob-URL worker; **verify** it works with the UMD lib output, otherwise a 20-line `osd:inline-worker` plugin that transpiles with `ts.transpileModule` and inlines the string). This is also where the WASM decode operation goes in W1.
+
+---
+
+## 5. TypeScript phases, per module
+
+Each row is one PR unless marked "group".
+
+### Phase 1: patterns and small modules
+| PR | Module | Specific notes |
+| --- | --- | --- |
+| T1.1 | `displayrectangle` | `class DisplayRect extends Rect`. Rect is already TS/ES5, so this is the first TS→TS subclass. |
+| T1.2 | `spring` | Used by `Viewport` (`centerSpringX/Y`, `zoomSpring`). Pure math; add tests for `update()` with fixed timestamps if coverage is thin. |
+| T1.3 | `priorityqueue` | Native classes → TS. No dedicated test file: **add `test/modules/priorityqueue.js`** first (used by the converter's shortest-path search). |
+| T1.4 | `placement` | First enum (§4.3) and the `build-types.mjs` extension (§2.4). |
+| T1.5 | `strings` | First namespace-function module (§4.5). |
+| T1.6 | `fullscreen` | Browser-prefixed API detection. Type the vendor-prefixed members with a local interface, not `any`. Add direct tests (stub `document.fullscreenEnabled`). |
+
+### Phase 2: event base
+| PR | Module | Notes |
+| --- | --- | --- |
+| T2.1 | `eventsource` | Mixed into Button, Navigator, Viewer, World, TiledImage, TileSource, IIP, Iris. Keep the plain-method style (no accessors). Optional follow-up PR: a generic `EventSource<Events>` with an event-name → payload map built from the JSDoc `@event` blocks (gives typed `addHandler('open', e => …)`). That's a public-type improvement, so it needs `test-dts` coverage. |
+
+### Phase 3: tile sources (group order matters)
+| PR | Module | Notes |
+| --- | --- | --- |
+| T3.1 | `tilesource` | §4.1. Keep `$.TileSource.determineType` static. **Keep `test/modules/ajax-post-data.js` green: it subclasses the way user plugins do.** Type `downloadTileStart(context: ImageJob)` with a local interface until `imageloader` is converted. |
+| T3.2 | `tmstilesource`, `osmtilesource`, `zoomifytilesource`, `legacytilesource` (group) | Small, same shape. One PR is fine if the diff stays reviewable. |
+| T3.3 | `iristilesource`, `iiptilesource` | Each mixes in `EventSource` too: §4.4. |
+| T3.4 | `dzitilesource` | XML/JSON descriptor parsing; type the parsed shapes. |
+| T3.5 | `iiiftilesource` | IIIF 1.0–3.0 branches; fixtures in `test/data/iiif_*`. Keep `tileFormat`/`preferredFormats` logic intact: W1 hooks into it. |
+| T3.6 | `imagetilesource`, `tilesourcecollection` | `ImageTileSource` is a native `class extends $.TileSource`, now TS→TS. |
+
+### Phase 4: loading pipeline
+| PR | Module | Notes |
+| --- | --- | --- |
+| T4.1 | `tile` | No dedicated test file: add focused tests (cache keys, `getUrl`, `getScaleForEdgeSmoothing`, etc.) first. |
+| T4.2 | `imageloader` | Three classes (§4.6). Iteration sites need §2.1. Type `ImageJob.finish(data, request, dataType)`. W1 adds new `dataType` values. |
+| T4.3 | `datatypeconverter` | Native classes + `WeightedGraph`. Move the worker to TS (§4.7). Type the converter API: `learn(from: string, to: string, cb, costPower?, costMultiplier?)`, `learnDestroy`. **This is the entry point for W1.** |
+| T4.4 | `tilecache` | Largest iteration/async exposure (13 iteration sites, 29 async). Run both `TileCache` test modules and `test/demo/tilecache-failure-stress-demo.html` / `tilecache-pipeline-audit.html` manually. |
+| T4.5 | `overlay` | Overlay + two enums (§4.3). |
+
+### Phase 5: drawers (strict order)
+| PR | Module | Notes |
+| --- | --- | --- |
+| T5.1 | `drawerbase` | **First.** Native → TS/ES5. Native subclasses keep working (`class X extends Fn` is valid). Getters stay (inherited by `extends`, §2.3). Static `isSupported`. |
+| T5.2 | `htmldrawer` | Registers converter edges in the class body (`$.converter.learn("context2d", HTMLDrawer.canvasCacheType, …)`). Keep that order of execution. |
+| T5.3 | `canvasdrawer` | 3 iteration sites. Compare `test/demo/drawercomparison.html` before and after. |
+| T5.4 | `webgldrawer` | Inner `WebglContextManager` class, `Float32Array` buffers, context loss. Manually test `test/demo/webgl-context-recovery.html` and `drawerperformance.html`. Type WebGL with `lib.dom` types, no `any`. |
+
+### Phase 6: UI
+| PR | Module | Notes |
+| --- | --- | --- |
+| T6.1 | `control`, `controldock` | `ControlAnchor` enum. `ControlDock` has no direct tests: add them. |
+| T6.2 | `button`, `buttongroup` | `ButtonState` enum, EventSource mixin. `ButtonGroup` has no direct tests: add them. |
+| T6.3 | `referencestrip` | Uses MouseTracker (still JS): type it against `types/index.d.ts`. |
+
+### Phase 7: core hubs (split as you go)
+| PR | Module | Notes |
+| --- | --- | --- |
+| T7.1 | `viewport` | Coordinate conversions; `viewport` + `Units` modules. First pull the pure math into `src/internal/coords.ts` (testable without a viewer), then convert the class. |
+| T7.2 | `world` | EventSource, 5 iteration sites, multi-image/sequence logic. |
+| T7.3a | `tiledimage`: extract | **Refactor first, still JS:** pull the visible-tile computation in `_updateLevelsForViewport` into a pure function (`computeVisibleTiles(params) → tile list`). That function is the W3 boundary. |
+| T7.3b | `tiledimage`: convert | Getters/setters → class accessors (§2.3). 7 iteration sites. |
+| T7.4 | `mousetracker` | 3,822 lines. Split by concern first (pointer state tracking, gesture recognition, event dispatch) into `src/mousetracker/*.ts` imported by a `mousetracker.ts` facade **at the same `src/index.ts` position**. `Events` + `Cooperative Gestures` modules plus `test/helpers/touch.js`. |
+| T7.5 | `viewer` + `navigator` (pair) | `Navigator` does `$.Viewer.apply` + `$.extend(Navigator.prototype, EventSource.prototype, Viewer.prototype, …)`. Convert both together and make `Navigator` `extends Viewer`, or keep `Viewer` free of accessors until `Navigator` is converted. Split `viewer.js` helpers (`scheduleUpdate`, `updateMulti`, drawer selection `$.determineDrawer`, control setup) into `src/viewer/*.ts`. |
+
+### Phase 8: the namespace
+| PR | Module | Notes |
+| --- | --- | --- |
+| T8.1 | `openseadragon.js` → `openseadragon.ts` | Callable namespace (`function OpenSeadragon(options)` must stay callable without `new`), `DEFAULT_SETTINGS`, utilities, `$.Promise`, `$.makeAjaxRequest`, browser detection. Split utilities into `src/util/*.ts` mixed in with §4.5. Keep it the **only** default export of `src/index.ts`. |
+| T8.2 | Clean-up | Remove the `osd:legacy-namespace` bridge and the template-variable plugin if unused, `src/openseadragon.d.ts`, and the hand-written `types/index.d.ts` (`build-types.mjs` then only bundles generated output). Remove the legacy-JS ESLint block. `npm run audit-dts` should report nothing. Update AGENTS.md/CLAUDE.md "Migrating a module" sections. |
+
+**Definition of done (TS):** no `src/*.js` in `src/index.ts`; `types/index.d.ts` gone; `test-dts` passes against generated declarations only; bundle gzip size ≤ baseline + 3% **(target)**; same test count or more.
+
+**After the migration (separate decision, major version only):** raising the output target to ES2015+ would allow native classes and drop helpers, but it breaks `apply`-style inheritance in user plugins. Plan it as a breaking change with a migration note, not as part of this work.
+
+---
+
+## 6. Rust/WASM: architecture
+
+```
+                 main thread                                  decode worker (Blob URL)
+┌──────────────────────────────────────────┐        ┌──────────────────────────────────────┐
+│ OpenSeadragon bundle (TS→ES5, UMD)       │        │ src/workers/image-worker.ts (§4.7)   │
+│                                          │        │                                      │
+│ src/wasm/loader.ts ── fetch+compile ─────┼─Module─▶ instantiate once per codec          │
+│   options: wasm, wasmUrl                 │ (post) │ op "decodeWasm": bytes → RGBA        │
+│ src/wasm/codecs.ts  (converter edges) ───┼─bytes──▶   → ImageData → createImageBitmap    │
+│ src/wasm/imageops.ts (W2, TS + WASM)     │◀─bitmap┼── transfer ImageBitmap back          │
+│ src/internal/visible-tiles.ts (W3)       │        └──────────────────────────────────────┘
+└──────────────────────────────────────────┘
+        ▲ fallback: TS implementation when WASM is off, blocked or failed
+build/openseadragon/
+  openseadragon.js, openseadragon.min.js, openseadragon.d.ts, images/
+  wasm/osd_core.wasm          (W0/W2/W3: small helpers, image ops, tile math)
+  wasm/osd_jxl.wasm           (W1 codec, loaded only when a tile needs it)
+  wasm/osd_tiff.wasm          (W1 codec)
+  wasm/osd_jp2.wasm           (W1 codec, crate chosen after the W1 evaluation)
+```
+
+### 6.1 Public surface (the only new public API)
+
+| Item | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `wasm` (viewer option, `DEFAULT_SETTINGS`) | `false \| true \| "auto"` | `"auto"` **(decision)** | `false`: never load WASM. `true`: load and warn if it fails. `"auto"`: load when first needed and fall back silently. |
+| `wasmUrl` | `string` | folder of the bundle script + `wasm/` | Base URL of the `.wasm` files. Captured from `document.currentScript.src` **while the bundle is executing** (it is `null` later). Users who re-bundle OpenSeadragon with webpack etc. must set it explicitly (document this). |
+| `OpenSeadragon.wasmStatus()` | `() => { core: "off" \| "loading" \| "ready" \| "failed"; codecs: Record<string, …> }` | – | Diagnostics, for tests and support. |
+| `tileFormat: "jxl" \| "jp2" \| "tif"` (IIIF) | extends the existing option | – | Lets `IIIFTileSource` request these formats and tag the data type (§7 W1). |
+
+Everything else under `src/wasm/` is `/** @internal */` and stripped from `openseadragon.d.ts`.
+
+### 6.2 Raw ABI (no `wasm-bindgen` glue)
+
+`wasm-bindgen`'s generated ES-module glue uses `import.meta.url`, which doesn't fit the sloppy UMD bundle. The API is only numbers and byte buffers, so each crate exports plain C-ABI functions:
+
+```rust
+// rust/osd-abi/src/lib.rs, shared by every crate
+#[no_mangle] pub extern "C" fn osd_alloc(len: usize) -> *mut u8;           // JS writes input here
+#[no_mangle] pub extern "C" fn osd_free(ptr: *mut u8, len: usize);
+#[no_mangle] pub extern "C" fn osd_last_error_ptr() -> *const u8;          // UTF-8, valid until next call
+#[no_mangle] pub extern "C" fn osd_last_error_len() -> usize;
+#[no_mangle] pub extern "C" fn osd_abi_version() -> u32;                   // loader refuses on mismatch
+
+// rust/osd-jxl/src/lib.rs (W1)
+#[no_mangle] pub extern "C" fn decode(ptr: *const u8, len: usize) -> u32;  // image handle, 0 = error
+#[no_mangle] pub extern "C" fn image_width(h: u32) -> u32;
+#[no_mangle] pub extern "C" fn image_height(h: u32) -> u32;
+#[no_mangle] pub extern "C" fn image_rgba_ptr(h: u32) -> *const u8;        // width*height*4 bytes
+#[no_mangle] pub extern "C" fn image_free(h: u32);
+```
+
+Ownership rules:
+- JS allocates input with `osd_alloc`, copies the bytes in, calls, and frees in `finally`.
+- Output is borrowed until `image_free`. JS copies it out (`new Uint8ClampedArray(memory.buffer, ptr, n).slice()`) before freeing, because `memory.grow` invalidates views.
+- Panics are compiled with `panic = "abort"`. The loader catches the resulting `RuntimeError`, marks that module `failed`, and falls back to TypeScript.
+
+### 6.3 Loader (`src/wasm/loader.ts`, TS → ES5 like everything else)
+
+```ts
+/** @internal */
+export function loadModule(name: string, baseUrl: string): Promise<WebAssembly.Module> {
+    const url = baseUrl + name + ".wasm";
+    const cached = modules.get(url);
+    if (cached) { return cached; }
+    const p = ("compileStreaming" in WebAssembly
+        ? WebAssembly.compileStreaming(fetch(url))                // needs Content-Type: application/wasm
+        : fetch(url).then(r => r.arrayBuffer()).then(b => WebAssembly.compile(b)))
+        .then(m => { checkAbiVersion(m); return m; });
+    modules.set(url, p);
+    return p;
+}
+```
+- Compile once on the main thread, then send the `WebAssembly.Module` to the worker with `postMessage` (modules can be structured-cloned). The worker comes from a Blob URL and can't resolve relative URLs itself.
+- CSP: compiling requires `'wasm-unsafe-eval'`. The resulting `CompileError`/`SecurityError` → status `failed` → TS fallback; with `wasm: true`, warn once via `$.console.warn`.
+
+### 6.4 Repository layout
+
+```
+rust/
+  Cargo.toml                 # [workspace] members; [profile.release] opt-level="z", lto=true, codegen-units=1, panic="abort", strip=true
+  rust-toolchain.toml        # channel pinned (e.g. "1.xx.0"), targets = ["wasm32-unknown-unknown"], components = ["rustfmt","clippy"]
+  osd-abi/                   # alloc/free/error/version helpers (rlib)
+  osd-core/                  # cdylib → osd_core.wasm  (W0 version(), W2 image ops, W3 tile math)
+  osd-jxl/  osd-tiff/  osd-jp2/   # cdylib codecs (W1)
+scripts/build-wasm.mjs       # cargo build + wasm-opt + copy; skips with a warning if cargo is missing
+src/wasm/                    # TS side: loader.ts, codecs.ts, imageops.ts, status.ts
+test/modules/wasm-*.js       # parity + fallback tests (found automatically)
+test/data/codecs/            # small .jxl/.tif/.jp2 tiles + expected RGBA hashes
+```
+
+---
+
+## 7. Rust/WASM: steps
+
+Steps after W0 start with a profile (`src/profiler.js` exists but isn't in the build; load it in a dev page, or use browser DevTools performance traces) and go ahead only if the gain is real.
+
+### W0. Infrastructure (alongside TS phase 1)
+Tasks:
+1. `rust/` workspace with `osd-abi` and `osd-core` exporting only `osd_abi_version()` and `version()`.
+2. `scripts/build-wasm.mjs`: for each crate, `cargo build --release --target wasm32-unknown-unknown -p <crate>`, then `wasm-opt -Oz --strip-debug` (from the `binaryen` npm package as a devDependency, so contributors need no system binaryen; **verify** the package ships a working `wasm-opt` binary), then copy to `build/openseadragon/wasm/`. When `cargo` isn't on `PATH`, print one warning and exit 0, because `npm install` from a git fork runs `prepare` → `build` (CONTRIBUTING, "Installing from forked Github repo/branch").
+3. `package.json`: `"build:wasm": "node scripts/build-wasm.mjs"`; `"build"` runs it before `vite build`. `scripts/test.mjs`, `scripts/dev.mjs` and `scripts/coverage.mjs` call Vite's `build()` directly and never run `npm run build`, so each needs its own `buildWasm()` call; otherwise a wasm step hooked into `build` only runs on `npm ci`. Make `npm run dev` (`scripts/dev.mjs`) watch `rust/**` and rebuild only the changed crate; today it watches only the Vite module graph.
+4. `vite.config.mjs`: none needed if `build-wasm.mjs` writes straight into `build/openseadragon/wasm/`. Otherwise add an `osd:copy-wasm` plugin modelled on `copyImages()`. The coverage build (`build/coverage/`) needs the same copy.
+5. `scripts/serve.mjs`: add `".wasm": "application/wasm"` to `CONTENT_TYPES` (today it would fall through to `application/octet-stream`, and `compileStreaming` rejects that).
+6. `src/wasm/loader.ts` + `status.ts`, the `wasm`/`wasmUrl` options in `DEFAULT_SETTINGS` and `types/index.d.ts` (`Options`), and `test-dts` cases.
+7. Tests (`test/modules/wasm-core.js`, suite `WasmCore`): loads `osd_core.wasm` and checks `version()`; forced failure (bad `wasmUrl`) → status `failed`, viewer still opens `testpattern.dzi`; `wasm: false` → no request for `.wasm` (check through a `fetch` spy).
+8. CI (§9) and size limits (§9.2).
+
+**Done when:** `npm test` passes with and without Rust installed (the latter skipping `WasmCore` with a clear message), and CI builds the `.wasm` and runs the suite.
+
+### W1. Codecs in the decode worker (after TS phase 4)
+
+How it plugs in (all existing hooks):
+- Tile sources pick the data type in `downloadTileStart` → `context.finish(data, request, dataType)` (`src/tilesource.js`). Today the AJAX path finishes with `"rasterBlob"`.
+- Converters register with `$.converter.learn(from, to, callback, costPower, costMultiplier)` (`src/datatypeconverter.js`). Existing types include `rasterBlob`, `image`, `imageBitmap`, `context2d`.
+
+New pieces:
+1. **New data types:** `"jxlBytes"`, `"tiffBytes"`, `"jp2Bytes"` (ArrayBuffer of an encoded tile), and `"rawPixels"` (`{ width, height, channels: 1|3|4, bitDepth: 8|16|32, data: TypedArray }`, for high-bit-depth TIFF).
+2. **Edges registered by core at startup** (cheap closures; the codec downloads only on first use):
+   - `jxlBytes → imageBitmap`, `jp2Bytes → imageBitmap`: worker op `decodeWasm` → RGBA → `ImageData` → `createImageBitmap` → transferred back.
+   - `tiffBytes → rawPixels` (keeps 16-bit data for W2), then `rawPixels → imageBitmap` (default linear window to 8-bit; W2 makes this configurable).
+   - `learnDestroy` for `rawPixels` (drop references) to match the existing `imageBitmap`/`context2d` destroy hooks.
+3. **Producers:**
+   - `IIIFTileSource`: when `tileFormat` (or the chosen `preferredFormats` entry) is `jxl`/`jp2`/`tif`, set `loadWithAjax` and finish with the matching `*Bytes` type instead of `"rasterBlob"`.
+   - `ImageTileSource` / generic: sniff magic bytes in a shared `detectEncodedType(bytes)` (JXL `FF 0A` or ISO-BMFF `JXL `, JP2 `0000000C 6A502020`, TIFF `II*\0`/`MM\0*`) when `rasterBlob` decoding fails. This is opt-in (`wasm !== false`).
+4. **Crate choice, decided by a spike** (one week of evaluation per codec, recorded in the PR):
+   - JPEG XL: `jxl-oxide` (pure Rust).
+   - TIFF: `tiff` crate (pure Rust; 8/16-bit, LZW/Deflate/PackBits).
+   - JPEG 2000: compare available pure-Rust decoders against an OpenJPEG build (C, which needs a C→wasm toolchain such as clang with wasi-sdk, adding complexity). Pick by correctness on `test/data/codecs`, `.wasm` size and decode time.
+5. **Fixtures and tests** (`test/modules/wasm-codecs.js`, module `WasmCodecs`): decode each fixture → compare a SHA-256 of the RGBA output with a value checked in from the reference decoder; corrupted input → tile `fail`s with the codec error text and the viewer stays usable; codec missing → clear error, other tiles unaffected. Plus `cargo test` in each crate on the same fixtures.
+6. **Demo:** `test/demo/wasm-codecs.html` with one viewer per format.
+
+**Done when:** a JXL, a 16-bit TIFF and a JP2 pyramid render in Chrome and Firefox, the main-thread time per decoded tile is ~0 (decode happens in the worker), and the `.wasm` sizes are within §9.2.
+
+### W2. Pixel processing (after TS phase 5)
+
+Today's core has no pixel loops (the only `getImageData` is a feature check in `openseadragon.js`). Pixel work happens in plugins through the `tile-invalidated` event with `e.getData('context2d')` / `e.setData(…)`. `test/demo/filtering-plugin/plugin.js` does per-tile `getImageData` → JS loop → `putImageData`.
+
+Plan:
+1. Add `src/imageops.ts`, a **public** `OpenSeadragon.ImageOps` with TS implementations first:
+   - `brightness(img, v)`, `contrast(img, v)`, `invert(img)`, `greyscale(img)`, `threshold(img, t)`;
+   - `levels(img, inLow, inHigh, gamma)`, `colormap(img, lut: Uint8Array)`;
+   - `windowLevel(raw: RawPixels, center, width) → ImageData` (for 16-bit TIFF and scientific data).
+
+   Each takes and returns `ImageData` (or `RawPixels`) and is synchronous in TS. Async variants (`*Async`) use WASM when it is ready.
+2. `osd-core` gets the same functions over raw pointers, with SIMD (`-C target-feature=+simd128`, supported by every browser in `defaults`; **verify** against the `.browserslistrc` list at the time).
+3. `rawPixels → imageBitmap` from W1 uses `windowLevel`, with per-TiledImage settings (option `rawPixelsWindow: { center, width }`, defaulting to the full range).
+4. Benchmark: port `test/demo/filtering-plugin` filters to `ImageOps` and time a full-screen redraw with each filter, TS vs WASM, on 256×256 and 512×512 tiles.
+
+**Go/no-go:** keep the WASM path for an operation only if it is ≥2× faster than the TS version for 512×512 tiles **(target)**, including copying in and out. Otherwise ship only the TS version for that operation.
+
+**Tests:** `test/modules/imageops.js` (TS correctness) and `wasm-imageops.js` (byte-for-byte parity TS vs WASM on random images with fixed seeds; tolerance 0 for integer ops, ±1 for gamma/LUT rounding).
+
+### W3. Experiment: tile selection (after TS phase 7, T7.3a)
+
+1. Input: the pure function extracted in T7.3a, `computeVisibleTiles(params)`, where params are viewport bounds in image coordinates, level count and dimensions, tile size/overlap, rotation and flip, `minPixelRatio`, wrap flags. Output: `Int32Array` of `(level, x, y, flags)` quads.
+2. Rust version in `osd-core`. **One call per TiledImage per frame**, with inputs packed into one `Float64Array`.
+3. Benchmark: `test/demo/collections/` and `multi-image` with 100, 500 and 1,000 images, panning for 10 s, recording time spent in `world.update()` per frame.
+4. **Go/no-go:** keep only if `world.update()` time drops ≥30% **(target)** at 500 images with no regression at 1 image. Otherwise delete the Rust function and keep the TS extraction, which is still a refactoring improvement.
+5. Parity test: random viewports (fixed seed) → identical tile lists from TS and WASM.
+
+### Stays TypeScript for good
+`Viewer`, `Viewport` springs, `MouseTracker`, all drawers (Canvas/WebGL calls), controls, events, tile-source URL/info logic, `TileCache` bookkeeping, `Point`/`Rect`/`Mat3`.
+
+---
+
+## 8. Performance gates (summary)
+
+| Gate | Measured with | Pass condition **(targets)** |
+| --- | --- | --- |
+| TS conversion of a module | `npm run bundlesize`, `drawerperformance.html`, `memorycheck.html` | gzip +≤1% per PR; FPS and memory within noise of the §2.5 baseline |
+| W1 codec | decode time per tile in the worker, `.wasm` size | renders correctly; codec `.wasm` within §9.2 limits |
+| W2 operation | filtering-plugin benchmark | ≥2× faster than TS at 512×512, including copies |
+| W3 tile math | `world.update()` time with 500 images | ≥30% faster, no regression with 1 image |
+
+---
+
+## 9. CI, size limits and docs
+
+### 9.1 `.github/workflows/prs.yml`
+- Add `rust/**` and `rust-toolchain.toml` to `paths`.
+- Before `npm ci`:
+  ```yaml
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: <same version as rust/rust-toolchain.toml>
+          targets: wasm32-unknown-unknown
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: rust }
+      - name: Rust checks
+        working-directory: rust
+        run: |
+          cargo fmt --check
+          cargo clippy --workspace --all-targets -- -D warnings
+          cargo test --workspace
+  ```
+- `npm test` runs the `Wasm*` test modules, but it does not build the `.wasm` itself: `scripts/test.mjs` calls Vite's `build()` directly instead of `npm run build`. The binaries come from `npm ci` (its `prepare` step runs `build`) or from an explicit `buildWasm()` call in `test.mjs` (W0, task 3).
+- `timeout-minutes` is 10 today and already tight: the test step alone allows 8 minutes. Measure before adding a Rust build, and cache `~/.cargo` (`Swatinem/rust-cache`) so the build stays incremental.
+- `bundle-size.yml` needs the same Rust toolchain, and `rust/**` plus `scripts/**` in its `paths`. Without Rust it builds no `.wasm`, and a size check on a missing file fails the job.
+
+### 9.2 Size limits (`package.json` + `bundle-size.yml`, `scripts/check-bundle-size.js`)
+| File | Limit **(targets)** |
+| --- | --- |
+| `openseadragon.min.js` | unchanged (95 kB gzipped / 375 kB raw) |
+| `wasm/osd_core.wasm` | 60 kB gzipped |
+| each codec `.wasm` | 400 kB gzipped (set per codec after the W1 spike) |
+
+The limits need no script change: `bundlesize` in `package.json` is already a list of `{ path, maxSize, compression }` entries (`compression` is `"gzip"` or `"none"`, one limit per entry) and `scripts/check-bundle-size.js` loops over all of them. Add the `.wasm` entries there. The PR comment is separate: its numbers come from hard-coded shell steps in `bundle-size.yml` for the two JS files and have to be extended for every row.
+
+### 9.3 Docs to update
+- AGENTS.md / CLAUDE.md: Rust setup (rustup + target), `build:wasm`, the "TS twin + parity test" rule, the `downlevelIteration`/accessor/enum rules from §2.
+- CONTRIBUTING.md: Rust is optional for contributors; how to run `Wasm*` tests.
+- Docs site: `wasm`, `wasmUrl`, CSP `'wasm-unsafe-eval'`, re-bundling note, `ImageOps`, `tileFormat` values.
+- `changelog.txt`: one entry per user-visible change (new options, `ImageOps`, stricter types).
+
+---
+
+## 10. PR sequence
+
+Dependencies are shown as "after". TS and Rust PRs can run in parallel where the dependencies allow.
+
+| # | PR | After |
+| --- | --- | --- |
+| 1 | P0: `downlevelIteration` + `tslib`/`importHelpers` + `ES5Lowering` test (§2.1) | – |
+| 2 | P0: ESLint TS rules (§2.2) | – |
+| 3 | P0: `inherit.ts` helper (§2.6), baselines recorded (§2.5) | 1 |
+| 4 | T1.1 displayrectangle | 1 |
+| 5 | T1.2 spring | 1 |
+| 6 | tests: priorityqueue → T1.3 priorityqueue | 1 |
+| 7 | T1.4 placement + `build-types.mjs` enum/value aliases (§2.4) | 1 |
+| 8 | T1.5 strings, T1.6 fullscreen (+tests) | 7 |
+| 9 | W0: Rust workspace, build script, loader, options, MIME, CI, size limits | 1 |
+| 10 | T2.1 eventsource | 3 |
+| 11–16 | T3.1 → T3.6 tile sources | 10 |
+| 17 | tests: tile → T4.1 tile | 11 |
+| 18 | T4.2 imageloader | 17 |
+| 19 | T4.3 datatypeconverter + TS worker (§4.7) | 18 |
+| 20 | T4.4 tilecache | 19 |
+| 21 | T4.5 overlay | 7 |
+| 22 | W1 spike: codec evaluation (report only) | 9 |
+| 23–25 | W1: JXL, then TIFF + `rawPixels`, then JP2 | 19, 22 |
+| 26–29 | T5.1 drawerbase → T5.4 webgldrawer | 20 |
+| 30 | W2: `ImageOps` TS + tests | 26 |
+| 31 | W2: WASM image ops + benchmark + go/no-go | 30, 9 |
+| 32–34 | T6.1–T6.3 UI | 10 |
+| 35 | T7.1 viewport | 5 |
+| 36 | T7.2 world | 10 |
+| 37 | T7.3a tiledimage extract (JS) | 36 |
+| 38 | T7.3b tiledimage convert | 37 |
+| 39 | W3: tile math in Rust + benchmark + go/no-go | 38, 9 |
+| 40 | T7.4 mousetracker (split + convert, likely 2–3 PRs) | 10 |
+| 41 | T7.5 viewer + navigator (likely 3–4 PRs) | 35–40 |
+| 42 | T8.1 openseadragon.ts (likely 2–3 PRs) | 41 |
+| 43 | T8.2 clean-up, `types/index.d.ts` removed | 42 |
+
+---
+
+## 11. Risks
+
+| Risk | Likelihood | Impact | Mitigation |
+| --- | --- | --- | --- |
+| ES5 lowering silently changes behaviour (iteration, accessors, `#private`, enums) | High without §2 | High: silent runtime bugs | §2.1–2.3 rules + `ES5Lowering` test + runtime-shape checks in every PR (§3, step 8) |
+| Plugins relying on `apply`/`$.extend` break | Medium | High for users | `ajax-post-data.js` kept green; no accessors on `TileSource`/`EventSource`/`Viewer`; target stays ES5 |
+| Stricter public types break TS users' builds | Medium | Medium | `test-dts` cases per change; changelog entries; prefer widening to narrowing |
+| Large hub PRs (viewer, mousetracker, tiledimage) stall in review | High | Medium | Extract-then-convert PRs (T7.3a, T7.4, T7.5 splits) |
+| Contributors without Rust | Certain | Low | `build:wasm` skips; TS fallback; only CI needs Rust |
+| CSP blocks WASM on user sites | Medium | Low | `"auto"` falls back silently; documented |
+| Codec `.wasm` size or licence | Medium | Medium | Per-codec files, loaded on demand; licence checked in the W1 spike (OpenSeadragon is BSD-3; avoid GPL code) |
+| Two implementations drift | Medium | Medium | Parity tests required; TS is the reference |
+| `currentScript` unavailable when re-bundled | Medium | Low | `wasmUrl` option; `wasmStatus()` diagnostics; docs |
+
+---
+
+## 12. Decisions needed before starting
+
+1. **Default for `wasm`:** `"auto"` (recommended: no behaviour change unless WASM is needed) or `false` (strict opt-in).
+2. **Where the codecs live:** in this repo and published with the npm package (as planned above), or in a separate `openseadragon-codecs` package. Separate keeps the main package small, but core still needs the data types and edges.
+3. **`ImageOps` as public API** (W2) or internal-only until it proves useful.
+4. **Typed events** (optional follow-up to T2.1): worth the `test-dts` effort?
+5. **JPEG 2000:** accept a C-based decoder (more build tooling) if no pure-Rust one passes the spike?
+
+---
+
+## 13. Corrections made on 2026-12-03
+
+Every row was checked against the working tree before the change. "Was" quotes the previous text of this document.
+
+| § | Was | Now |
+| --- | --- | --- |
+| 1 | "41 JavaScript modules remain" | 38 in the bundle, 39 with `openseadragon.js`; the table has 39 rows, and all 39 line counts match `wc -l`. |
+| 1 | `viewer` style "ES5 + 1 native" | ES5. `viewer.js` contains no `class`. |
+| 1 | Iter: imageloader 4, datatypeconverter 4, mousetracker 4, navigator 2 | 3, 3, 0, 0. Two were rest parameters, four were `...` inside comments. |
+| 1 | "Iter" and "Async" undefined | "Iter" is defined. "Async" is marked as a hand count that no formula reproduces. |
+| 2.1 | "A test transpile … returned `[[],[]]`" | Full reproduction with the plugin's options, including `[..."ab"]`, which throws. The real exposure is listed per site. |
+| 2.1 | `tslib` "as a dependency" | Should be a devDependency if Vite inlines it; still to be confirmed. |
+| 2.3 | `$.extend` "copies only enumerable properties" | It copies own enumerable properties, accessors included. The cause is TS's `enumerable: false`. |
+| 2.3 | Copied bases: TileSource, EventSource, Viewer | Also `ControlDock` and `Rect`. The eight `TiledImage` accessors are listed. |
+| 2.4 | Missing | A module with several exports is inlined once per alias. The script must inline each source once. |
+| 2.6 | "TypeScript refuses `Base.call(this, …)` on a class type (no call signature)" | The errors are `TS2377`/`TS17009`: derived constructors need `super()`. `Base.call` compiles outside `extends`. The helper is for mixins. |
+| 4.2 | "the `DrawerBase` rule, §6 phase 5" | §5 phase 5. |
+| 4.3 | Missing | `Placement.properties` is absent from `types/index.d.ts` today. |
+| 0, 1, 2.1, 3, 5, 6.4, 7 | QUnit wording: "QUnit module", "listed in both HTML runners", `npm test -- --module=`, `npm run coverage -- --module=` | Runner-neutral wording: `test/modules/<file>.js`, suite name, `npx vitest run <file>`. |
+| 7 W0, 9.1 | "`npm test` then builds the `.wasm`" | It doesn't: `scripts/test.mjs` calls `build()` directly. Each runner script needs its own wasm build call. |
+| 9.1 | Missing | `bundle-size.yml` has no Rust toolchain, and its `paths` omit `rust/**` and `scripts/**`. |
+| 9.2 | "Extend `check-bundle-size.js` to read a list of `{ path, gzip, raw }` entries" | The list already exists (`path`, `maxSize`, `compression`). Only new entries and the PR comment need work. |
+
+Checked and left unchanged: all 39 line counts; the other 10 style entries that were sampled; the 8 `EventSource` mixin sites; `downloadTileStart`, `context.finish`, `"rasterBlob"`, `$.converter.learn` and `learnDestroy`; the single `getImageData` in core; the demo pages; `timeout-minutes: 10`; the missing `.wasm` MIME type; `enum Placement`; the `build-types.mjs` alias pair.

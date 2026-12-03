@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 /*
  * TileCache failure-regression tests
  *
@@ -6,7 +7,7 @@
  *  2) a conversion step throws during invalidation working-cache conversion
  */
 
-(function () {
+describe('TileCache failure regressions', function() {
     const Converter = OpenSeadragon.converter,
         T_A = "__TEST__typeA_fail", T_B = "__TEST__typeB_fail", T_C = "__TEST__typeC_fail";
 
@@ -156,15 +157,14 @@
         getClosestLevel() { return Infinity; } // force invalidation for all tiles
     };
 
-    QUnit.module('TileCache failure regressions', {
-        beforeEach: function () {
-            $('<div id="example-fail"></div>').appendTo("#qunit-fixture");
-            if (testLog && testLog.reset) testLog.reset();
-        },
-        afterEach: function () {
-            if (viewer && viewer.close) viewer.close();
-            viewer = null;
-        }
+    beforeEach(function () {
+        $('<div id="example-fail"></div>').appendTo("#test-fixture");
+        if (testLog && testLog.reset) testLog.reset();
+    });
+
+    afterEach(function () {
+        if (viewer && viewer.close) viewer.close();
+        viewer = null;
     });
 
     function makeViewer() {
@@ -194,8 +194,8 @@
         return drew;
     }
 
-    QUnit.test('plugin throws during invalidation, viewer still renders', function (assert) {
-        const done = assert.async();
+    test('plugin throws during invalidation, viewer still renders', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const v = makeViewer();
         const drawer = v.drawer;
 
@@ -207,7 +207,7 @@
                 await pumpDraw(v, 250);
 
                 // Baseline draw should happen
-                assert.ok(await waitForAnyTileDraw(v, drawer, 5000), "Baseline: tiles draw");
+                expect.soft(await waitForAnyTileDraw(v, drawer, 5000), "Baseline: tiles draw").toBeTruthy();
 
                 let threw = false;
                 const badPlugin = async (e) => {
@@ -222,27 +222,28 @@
                 // The important part: regardless of promise resolution, viewer must remain drawable.
                 try { await awaitWithTimeout(v.world.requestInvalidate(true), 8000, 'world.requestInvalidate(true)'); } catch (e) {}
 
-                assert.ok(threw, "Plugin threw at least once");
+                expect.soft(threw, "Plugin threw at least once").toBeTruthy();
 
                 // Disable plugin; draw again. Should still draw tiles.
                 v.removeHandler('tile-invalidated', badPlugin);
                 v.world.needsDraw();
                 v.world.draw();
 
-                assert.ok(await waitForAnyTileDraw(v, drawer), "After plugin failure: tiles still draw");
+                expect.soft(await waitForAnyTileDraw(v, drawer), "After plugin failure: tiles still draw").toBeTruthy();
                 v.destroy();
 
             }).then(({state}) => {
-                assert.equal(state.unhandledRejections, 0, 'No unhandled promise rejections');
-                assert.equal(state.errors, 0, 'No uncaught errors');
+                expect.soft(state.unhandledRejections, 'No unhandled promise rejections').toBe(0);
+                expect.soft(state.errors, 'No uncaught errors').toBe(0);
             }).finally(done);
         });
 
         v.open([{ isFailTestSource: true }, { isFailTestSource: "1" }]);
+        await finished;
     });
 
-    QUnit.test('conversion step throws in working cache, viewer still renders', function (assert) {
-        const done = assert.async();
+    test('conversion step throws in working cache, viewer still renders', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const v = makeViewer();
         const drawer = v.drawer;
 
@@ -250,7 +251,7 @@
             withGlobalErrorCapture(async (cap) => {
                 await awaitWithTimeout(v.waitForFinishedJobsForTest(), 8000, 'waitForFinishedJobsForTest');
                 await pumpDraw(v, 250);
-                assert.ok(await waitForAnyTileDraw(v, drawer, 5000), "Baseline: tiles draw");
+                expect.soft(await waitForAnyTileDraw(v, drawer, 5000), "Baseline: tiles draw").toBeTruthy();
 
                 // Patch A->B to throw once.
                 let failOnce = true;
@@ -270,7 +271,7 @@
 
                 try { await awaitWithTimeout(v.world.requestInvalidate(true), 8000, 'world.requestInvalidate(true)'); } catch (e) {}
 
-                assert.ok(failOnce === false, "Converter failure triggered");
+                expect.soft(failOnce === false, "Converter failure triggered").toBeTruthy();
 
                 // Restore a healthy converter and ensure rendering continues.
                 Converter.learn(T_A, T_B, (tile, x) => x + 1);
@@ -280,20 +281,21 @@
                 v.world.needsDraw();
                 v.world.draw();
 
-                assert.ok(await waitForAnyTileDraw(v, drawer), "After conversion failure: tiles still draw");
+                expect.soft(await waitForAnyTileDraw(v, drawer), "After conversion failure: tiles still draw").toBeTruthy();
 
                 v.destroy();
 
             }).then(({state}) => {
-                assert.equal(state.unhandledRejections, 0, 'No unhandled promise rejections');
-                assert.equal(state.errors, 0, 'No uncaught errors');
+                expect.soft(state.unhandledRejections, 'No unhandled promise rejections').toBe(0);
+                expect.soft(state.errors, 'No uncaught errors').toBe(0);
             }).finally(done);
         });
 
         v.open([{ isFailTestSource: "1" }, { isFailTestSource: "2" }]);
+        await finished;
     });
 
-    QUnit.test('throwing/null internal cache free does not crash or corrupt cache bookkeeping', function (assert) {
+    test('throwing/null internal cache free does not crash or corrupt cache bookkeeping', function () {
         const throwingFree = () => { throw new TypeError("deleteTexture: parameter 1 is not of type 'WebGLTexture'"); };
         const rec = new OpenSeadragon.InternalCacheRecord({ texture: {} }, "drawer-unit", throwingFree);
         let escaped = false;
@@ -302,9 +304,9 @@
         } catch (e) {
             escaped = true;
         }
-        assert.notOk(escaped, "InternalCacheRecord.destroy() contains a throwing drawer destructor");
-        assert.notOk(rec.loaded, "record marked unloaded after destroy");
-        assert.equal(rec.data, null, "record data cleared after destroy");
+        expect(escaped, "InternalCacheRecord.destroy() contains a throwing drawer destructor").toBeFalsy();
+        expect(rec.loaded, "record marked unloaded after destroy").toBeFalsy();
+        expect(rec.data, "record data cleared after destroy").toBe(null);
 
         // null-resolved data never reaches the drawer destructor. A null resolution counts as
         // 'the drawer declined', matching what a synchronous null return already does (a failed marker
@@ -315,10 +317,10 @@
             OpenSeadragon.Promise.resolve(null), "drawer-unit", () => { freeCalled = true; });
 
         return nullRec.await().then(() => {
-            assert.notOk(nullRec.loaded, "null-backed record is not 'loaded'");
-            assert.ok(nullRec.failed, "null-backed record is marked failed so it gets rebuilt");
+            expect.soft(nullRec.loaded, "null-backed record is not 'loaded'").toBeFalsy();
+            expect.soft(nullRec.failed, "null-backed record is marked failed so it gets rebuilt").toBeTruthy();
             nullRec.destroy();
-            assert.notOk(freeCalled, "destructor not invoked when internal cache data is null");
+            expect.soft(freeCalled, "destructor not invoked when internal cache data is null").toBeFalsy();
 
             const fakeDrawer = {
                 _dataNeedsRefresh: 0,
@@ -360,11 +362,11 @@
                 OpenSeadragon.console.error = originalError;
             }
 
-            assert.notOk(unloadThrew, "unloadCacheForTile does not rethrow the drawer destructor error");
-            assert.notOk(sawDoesNotBelong, "no 'does not belong to' cascade emitted");
-            assert.equal(tc._cachesLoaded[key], undefined, "cache record removed from _cachesLoaded");
-            assert.equal(tc._cachesLoadedCount, 0, "cache count decremented consistently");
-            assert.notOk(cache.loaded, "cache record fully destroyed");
+            expect.soft(unloadThrew, "unloadCacheForTile does not rethrow the drawer destructor error").toBeFalsy();
+            expect.soft(sawDoesNotBelong, "no 'does not belong to' cascade emitted").toBeFalsy();
+            expect.soft(tc._cachesLoaded[key], "cache record removed from _cachesLoaded").toBe(undefined);
+            expect.soft(tc._cachesLoadedCount, "cache count decremented consistently").toBe(0);
+            expect.soft(cache.loaded, "cache record fully destroyed").toBeFalsy();
         });
     });
 
@@ -372,7 +374,7 @@
     // (derived) cache from the new data. Double-buffered so preload/async drawers keep drawing the
     // old texture until the replacement is loaded (no blink), then free the old one. Previously the
     // code called a nonexistent InternalCacheRecord.setDataAs and threw.
-    QUnit.test('in-place data overwrite rebuilds internal cache (double-buffered, no blink)', function (assert) {
+    test('in-place data overwrite rebuilds internal cache (double-buffered, no blink)', function () {
         const stubTile = () => ({ cacheKey: "k", tiledImage: { viewer: { forceRedraw() {} } } });
 
         const syncFreed = [];
@@ -390,13 +392,13 @@
         syncCache.addTile(syncTile, 10, T_A);
         syncCache.withTileReference(syncTile);
         const syncIc1 = syncCache.prepareInternalCacheSync(syncDrawer);
-        assert.deepEqual(syncIc1.data, { tex: 10 }, "internal cache built from initial data");
+        expect(syncIc1.data, "internal cache built from initial data").toStrictEqual({ tex: 10 });
 
         syncCache.setDataAs(20, T_A); // in-place overwrite -> _refreshInternalCaches (sync path)
         const syncIc2 = syncCache._getInternalCacheRef(syncDrawer);
-        assert.notEqual(syncIc2, syncIc1, "new internal record swapped in for sync drawer");
-        assert.deepEqual(syncIc2.data, { tex: 20 }, "internal cache rebuilt from new data");
-        assert.ok(syncFreed.some(d => d && d.tex === 10), "old internal data freed after sync swap");
+        expect(syncIc2, "new internal record swapped in for sync drawer").not.toBe(syncIc1);
+        expect(syncIc2.data, "internal cache rebuilt from new data").toStrictEqual({ tex: 20 });
+        expect(syncFreed.some(d => d && d.tex === 10), "old internal data freed after sync swap").toBeTruthy();
 
         const asyncFreed = [];
         const asyncDrawer = {
@@ -418,20 +420,20 @@
 
         return asyncCache.prepareInternalCacheAsync(asyncDrawer).then(() => {
             const ic1 = asyncCache._getInternalCacheRef(asyncDrawer);
-            assert.deepEqual(ic1.data, { tex: 1 }, "async internal cache built from initial data");
+            expect.soft(ic1.data, "async internal cache built from initial data").toStrictEqual({ tex: 1 });
 
             asyncCache.setDataAs(2, T_A); // in-place overwrite -> async rebuild
 
             const during = asyncCache._getInternalCacheRef(asyncDrawer);
-            assert.equal(during, ic1, "old internal cache kept in slot during async rebuild (no blink)");
-            assert.ok(during.loaded, "old internal cache still loaded during rebuild");
-            assert.deepEqual(during.data, { tex: 1 }, "old data still available during rebuild");
+            expect.soft(during, "old internal cache kept in slot during async rebuild (no blink)").toBe(ic1);
+            expect.soft(during.loaded, "old internal cache still loaded during rebuild").toBeTruthy();
+            expect.soft(during.data, "old data still available during rebuild").toStrictEqual({ tex: 1 });
 
             return sleep(30).then(() => {
                 const after = asyncCache._getInternalCacheRef(asyncDrawer);
-                assert.notEqual(after, ic1, "new internal cache swapped in once loaded");
-                assert.deepEqual(after.data, { tex: 2 }, "new internal cache holds new data");
-                assert.ok(asyncFreed.some(d => d && d.tex === 1), "old async internal data freed after swap");
+                expect.soft(after, "new internal cache swapped in once loaded").not.toBe(ic1);
+                expect.soft(after.data, "new internal cache holds new data").toStrictEqual({ tex: 2 });
+                expect.soft(asyncFreed.some(d => d && d.tex === 1), "old async internal data freed after swap").toBeTruthy();
             });
         });
     });
@@ -440,7 +442,7 @@
     // cache ahead of the drawing loop. If it is missing or was invalidated outside of the invalidation
     // routine (setInternalCacheNeedsRefresh), getDataForRendering must still hand back drawable data
     // instead of dropping the tile for an unbounded number of frames.
-    QUnit.test('preloading drawer: getDataForRendering builds a missing/stale internal cache in place', function (assert) {
+    test('preloading drawer: getDataForRendering builds a missing/stale internal cache in place', function () {
         const tile = { cacheKey: "k", tiledImage: { viewer: { forceRedraw() {} } }, _unload() {} };
         let created = 0;
         const drawer = {
@@ -458,20 +460,20 @@
 
         // nothing preloaded yet: the drawing loop must not come up empty
         const first = cache.getDataForRendering(drawer, tile);
-        assert.ok(first, "internal cache built on demand when preloading has not run");
-        assert.deepEqual(first.data, { tex: 10 }, "built from the current main data");
-        assert.equal(created, 1, "internalCacheCreate called exactly once");
+        expect(first, "internal cache built on demand when preloading has not run").toBeTruthy();
+        expect(first.data, "built from the current main data").toStrictEqual({ tex: 10 });
+        expect(created, "internalCacheCreate called exactly once").toBe(1);
 
         // already prepared: no rebuild
-        assert.strictEqual(cache.getDataForRendering(drawer, tile), first, "prepared internal cache reused");
-        assert.equal(created, 1, "no rebuild while the internal cache is up to date");
+        expect(cache.getDataForRendering(drawer, tile), "prepared internal cache reused").toBe(first);
+        expect(created, "no rebuild while the internal cache is up to date").toBe(1);
 
         // the drawer invalidates its internal caches (context recreated, smoothing changed, ...)
         drawer._dataNeedsRefresh = OpenSeadragon.now() + 1;
         const refreshed = cache.getDataForRendering(drawer, tile);
-        assert.ok(refreshed, "stale internal cache rebuilt rather than skipped");
-        assert.notStrictEqual(refreshed, first, "a new internal cache record is installed");
-        assert.equal(created, 2, "internalCacheCreate called again for the stale record");
+        expect(refreshed, "stale internal cache rebuilt rather than skipped").toBeTruthy();
+        expect(refreshed, "a new internal cache record is installed").not.toBe(first);
+        expect(created, "internalCacheCreate called again for the stale record").toBe(2);
 
         cache.destroy();
     });
@@ -498,7 +500,7 @@
         return cache;
     }
 
-    QUnit.test('internalCacheCreate: a synchronous throw never escapes the drawing loop', function (assert) {
+    test('internalCacheCreate: a synchronous throw never escapes the drawing loop', function () {
         for (const preloadCache of [false, true]) {
             let created = 0, fail = true;
             const drawer = stubInternalDrawer({
@@ -518,34 +520,33 @@
             } catch (e) {
                 escaped = true;
             }
-            assert.notOk(escaped, "preloadCache=" + preloadCache + ": the throw is contained");
-            assert.strictEqual(result, undefined, "preloadCache=" + preloadCache + ": tile is skipped this frame");
+            expect(escaped, "preloadCache=" + preloadCache + ": the throw is contained").toBeFalsy();
+            expect(result, "preloadCache=" + preloadCache + ": tile is skipped this frame").toBe(undefined);
 
             // a failed marker occupies the slot: a drawer that throws deterministically must not be
             // re-invoked on every single frame
             const marker = cache._getInternalCacheRef(drawer);
-            assert.ok(marker, "preloadCache=" + preloadCache + ": a failed marker is stored");
-            assert.ok(marker.failed, "preloadCache=" + preloadCache + ": the marker is marked failed");
-            assert.notOk(marker.loaded, "preloadCache=" + preloadCache + ": the marker is not drawable");
+            expect(marker, "preloadCache=" + preloadCache + ": a failed marker is stored").toBeTruthy();
+            expect(marker.failed, "preloadCache=" + preloadCache + ": the marker is marked failed").toBeTruthy();
+            expect(marker.loaded, "preloadCache=" + preloadCache + ": the marker is not drawable").toBeFalsy();
 
             fail = false;
             for (let i = 0; i < 5; i++) {
-                assert.strictEqual(cache.getDataForRendering(drawer, tile), undefined,
-                    "preloadCache=" + preloadCache + ": tile stays skipped during the cool-off");
+                expect(cache.getDataForRendering(drawer, tile), "preloadCache=" + preloadCache + ": tile stays skipped during the cool-off").toBe(undefined);
             }
-            assert.equal(created, 1, "preloadCache=" + preloadCache + ": no rebuild while the marker cools off");
+            expect(created, "preloadCache=" + preloadCache + ": no rebuild while the marker cools off").toBe(1);
 
             // age the marker deterministically rather than sleeping out the real interval
             marker.tstamp -= 60000;
             const second = cache.getDataForRendering(drawer, tile);
-            assert.equal(created, 2, "preloadCache=" + preloadCache + ": the build is retried once the cool-off elapsed");
-            assert.deepEqual(second && second.data, { tex: 1 }, "preloadCache=" + preloadCache + ": recovers once the drawer stops throwing");
+            expect(created, "preloadCache=" + preloadCache + ": the build is retried once the cool-off elapsed").toBe(2);
+            expect(second && second.data, "preloadCache=" + preloadCache + ": recovers once the drawer stops throwing").toStrictEqual({ tex: 1 });
 
             cache.destroy();
         }
     });
 
-    QUnit.test('internalCacheCreate: a rejected build settles cleanly instead of poisoning the record', function (assert) {
+    test('internalCacheCreate: a rejected build settles cleanly instead of poisoning the record', function () {
         const drawer = stubInternalDrawer({
             options: { usePrivateCache: true, preloadCache: true },
             internalCacheCreate() {
@@ -556,24 +557,24 @@
         const cache = makeCache(tile);
 
         return withGlobalErrorCapture(() => {
-            assert.strictEqual(cache.getDataForRendering(drawer, tile), undefined, "tile skipped while the build is in flight");
+            expect.soft(cache.getDataForRendering(drawer, tile), "tile skipped while the build is in flight").toBe(undefined);
             const record = cache._getInternalCacheRef(drawer);
-            assert.ok(record, "the in-flight record occupies the slot");
+            expect.soft(record, "the in-flight record occupies the slot").toBeTruthy();
 
             let rejected = false;
             return record.await().catch(() => { rejected = true; }).then(() => {
-                assert.notOk(rejected, "await() resolves rather than rejecting");
-                assert.ok(record.failed, "the record is marked failed");
-                assert.notOk(record.loaded, "the record never becomes loaded");
+                expect.soft(rejected, "await() resolves rather than rejecting").toBeFalsy();
+                expect.soft(record.failed, "the record is marked failed").toBeTruthy();
+                expect.soft(record.loaded, "the record never becomes loaded").toBeFalsy();
                 cache.destroy();
             });
         }).then(({ state }) => {
-            assert.equal(state.unhandledRejections, 0, 'No unhandled promise rejections');
-            assert.equal(state.errors, 0, 'No uncaught errors');
+            expect.soft(state.unhandledRejections, 'No unhandled promise rejections').toBe(0);
+            expect.soft(state.errors, 'No uncaught errors').toBe(0);
         });
     });
 
-    QUnit.test('internalCacheCreate: an async failure does not destroy the main cache or kill the tile', function (assert) {
+    test('internalCacheCreate: an async failure does not destroy the main cache or kill the tile', function () {
         const drawer = stubInternalDrawer({
             options: { usePrivateCache: true, preloadCache: true },
             getRequiredDataFormats() { return [T_A]; },
@@ -590,19 +591,19 @@
         cache._ownerTileCache = { _handleBrokenCacheRecord() { brokenReported++; } };
 
         return withGlobalErrorCapture(() => cache.prepareForRendering(drawer).then(() => {
-            assert.notOk(cache._destroyed, "main cache survives a drawer-side failure");
-            assert.ok(cache.loaded, "main data is still loaded");
-            assert.equal(cache.data, 10, "main data is untouched");
-            assert.notStrictEqual(tile.exists, false, "the tile is not marked missing");
-            assert.equal(brokenReported, 0, "the failure is not escalated to the TileCache");
+            expect.soft(cache._destroyed, "main cache survives a drawer-side failure").toBeFalsy();
+            expect.soft(cache.loaded, "main data is still loaded").toBeTruthy();
+            expect.soft(cache.data, "main data is untouched").toBe(10);
+            expect.soft(tile.exists, "the tile is not marked missing").not.toBe(false);
+            expect.soft(brokenReported, "the failure is not escalated to the TileCache").toBe(0);
         })).then(({ state }) => {
-            assert.equal(state.unhandledRejections, 0, 'No unhandled promise rejections');
+            expect.soft(state.unhandledRejections, 'No unhandled promise rejections').toBe(0);
             cache._ownerTileCache = null;
             cache.destroy();
         });
     });
 
-    QUnit.test('internalCacheCreate: a failed build is retried, but only after a cool-off', function (assert) {
+    test('internalCacheCreate: a failed build is retried, but only after a cool-off', function () {
         let created = 0, fail = true;
         const drawer = stubInternalDrawer({
             options: { usePrivateCache: true, preloadCache: true },
@@ -622,31 +623,31 @@
             return failedRecord.await().then(() => {
                 // a deterministically failing drawer must not be re-invoked on every frame
                 for (let i = 0; i < 5; i++) {
-                    assert.strictEqual(cache.getDataForRendering(drawer, tile), undefined, "tile stays skipped during the cool-off");
+                    expect.soft(cache.getDataForRendering(drawer, tile), "tile stays skipped during the cool-off").toBe(undefined);
                 }
-                assert.equal(created, 1, "no rebuild while the failed record is still cooling off");
+                expect.soft(created, "no rebuild while the failed record is still cooling off").toBe(1);
 
                 // age the record deterministically rather than sleeping out the real interval
                 fail = false;
                 failedRecord.tstamp -= 60000;
-                assert.strictEqual(cache.getDataForRendering(drawer, tile), undefined, "async rebuild is not drawable in the same frame");
-                assert.equal(created, 2, "the build is retried once the cool-off has elapsed");
+                expect.soft(cache.getDataForRendering(drawer, tile), "async rebuild is not drawable in the same frame").toBe(undefined);
+                expect.soft(created, "the build is retried once the cool-off has elapsed").toBe(2);
 
                 return cache._getInternalCacheRef(drawer).await().then(() => {
                     const good = cache.getDataForRendering(drawer, tile);
-                    assert.deepEqual(good && good.data, { tex: 1 }, "the tile recovers once the drawer succeeds");
+                    expect.soft(good && good.data, "the tile recovers once the drawer succeeds").toStrictEqual({ tex: 1 });
                     cache.destroy();
                 });
             });
         }).then(({ state }) => {
-            assert.equal(state.unhandledRejections, 0, 'No unhandled promise rejections');
+            expect.soft(state.unhandledRejections, 'No unhandled promise rejections').toBe(0);
         });
     });
 
     // A drawer may decline to build (return null/undefined) without throwing - the WebGL drawer does
     // exactly that while its GL context is lost. Nothing is drawable then either, so the build must be
     // throttled just like a failed one, yet must heal at once when the drawer says it is ready again.
-    QUnit.test('internalCacheCreate: a declining drawer is not re-invoked on every frame', function (assert) {
+    test('internalCacheCreate: a declining drawer is not re-invoked on every frame', function () {
         for (const preloadCache of [false, true]) {
             let created = 0, decline = true;
             const drawer = stubInternalDrawer({
@@ -660,30 +661,28 @@
             const cache = makeCache(tile);
 
             for (let i = 0; i < 5; i++) {
-                assert.strictEqual(cache.getDataForRendering(drawer, tile), undefined,
-                    "preloadCache=" + preloadCache + ": nothing drawable while the drawer declines");
+                expect(cache.getDataForRendering(drawer, tile), "preloadCache=" + preloadCache + ": nothing drawable while the drawer declines").toBe(undefined);
             }
-            assert.equal(created, 1, "preloadCache=" + preloadCache + ": the declined build is not retried every frame");
+            expect(created, "preloadCache=" + preloadCache + ": the declined build is not retried every frame").toBe(1);
 
             const marker = cache._getInternalCacheRef(drawer);
-            assert.ok(marker && marker.failed, "preloadCache=" + preloadCache + ": a failed marker holds the slot");
-            assert.notOk(marker.loaded, "preloadCache=" + preloadCache + ": the marker is not drawable");
-            assert.strictEqual(marker.data, undefined, "preloadCache=" + preloadCache + ": the marker holds no data");
+            expect(marker && marker.failed, "preloadCache=" + preloadCache + ": a failed marker holds the slot").toBeTruthy();
+            expect(marker.loaded, "preloadCache=" + preloadCache + ": the marker is not drawable").toBeFalsy();
+            expect(marker.data, "preloadCache=" + preloadCache + ": the marker holds no data").toBe(undefined);
 
             // the drawer announces it is ready again (context recovered, ...): no cool-off wait
             decline = false;
             drawer._dataNeedsRefresh = OpenSeadragon.now() + 1;
             const recovered = cache.getDataForRendering(drawer, tile);
-            assert.equal(created, 2, "preloadCache=" + preloadCache + ": setInternalCacheNeedsRefresh retries at once");
-            assert.deepEqual(recovered && recovered.data, { tex: 1 },
-                "preloadCache=" + preloadCache + ": the tile recovers once the drawer stops declining");
+            expect(created, "preloadCache=" + preloadCache + ": setInternalCacheNeedsRefresh retries at once").toBe(2);
+            expect(recovered && recovered.data, "preloadCache=" + preloadCache + ": the tile recovers once the drawer stops declining").toStrictEqual({ tex: 1 });
 
             cache.destroy();
         }
     });
 
     // The same, without an explicit refresh signal: the marker must go stale on its own.
-    QUnit.test('internalCacheCreate: a declined build is retried after the cool-off', function (assert) {
+    test('internalCacheCreate: a declined build is retried after the cool-off', function () {
         let created = 0, decline = true;
         const drawer = stubInternalDrawer({
             options: { usePrivateCache: true, preloadCache: false },
@@ -695,20 +694,20 @@
         const tile = stubTileFor();
         const cache = makeCache(tile);
 
-        assert.strictEqual(cache.getDataForRendering(drawer, tile), undefined, "nothing drawable while declined");
+        expect(cache.getDataForRendering(drawer, tile), "nothing drawable while declined").toBe(undefined);
         const marker = cache._getInternalCacheRef(drawer);
-        assert.ok(marker && marker.failed, "a failed marker holds the slot");
+        expect(marker && marker.failed, "a failed marker holds the slot").toBeTruthy();
 
         decline = false;
         marker.tstamp -= 60000; // age it rather than sleeping out the real interval
         const good = cache.getDataForRendering(drawer, tile);
-        assert.equal(created, 2, "the build is retried once the cool-off has elapsed");
-        assert.deepEqual(good && good.data, { tex: 2 }, "the tile recovers");
+        expect(created, "the build is retried once the cool-off has elapsed").toBe(2);
+        expect(good && good.data, "the tile recovers").toStrictEqual({ tex: 2 });
 
         cache.destroy();
     });
 
-    QUnit.test('internalCacheCreate: a failed refresh keeps the previous working record', function (assert) {
+    test('internalCacheCreate: a failed refresh keeps the previous working record', function () {
         let fail = false;
         const freed = [];
         const drawer = stubInternalDrawer({
@@ -725,23 +724,23 @@
 
         return withGlobalErrorCapture(() => cache.prepareInternalCacheAsync(drawer).then(() => {
             const original = cache._getInternalCacheRef(drawer);
-            assert.deepEqual(original.data, { tex: 1 }, "internal cache built from the initial data");
+            expect.soft(original.data, "internal cache built from the initial data").toStrictEqual({ tex: 1 });
 
             fail = true;
             cache.setDataAs(2, T_A); // in-place overwrite -> _refreshInternalCaches
 
             return sleep(30).then(() => {
-                assert.strictEqual(cache._getInternalCacheRef(drawer), original, "the working record is kept when the refresh fails");
-                assert.deepEqual(original.data, { tex: 1 }, "its data is still usable");
-                assert.notOk(freed.some(d => d && d.tex === 1), "the still-referenced data was not freed");
+                expect.soft(cache._getInternalCacheRef(drawer), "the working record is kept when the refresh fails").toBe(original);
+                expect.soft(original.data, "its data is still usable").toStrictEqual({ tex: 1 });
+                expect.soft(freed.some(d => d && d.tex === 1), "the still-referenced data was not freed").toBeFalsy();
                 cache.destroy();
             });
         })).then(({ state }) => {
-            assert.equal(state.unhandledRejections, 0, 'No unhandled promise rejections');
+            expect.soft(state.unhandledRejections, 'No unhandled promise rejections').toBe(0);
         });
     });
 
-    QUnit.test('internalCacheCreate: a foreign thenable is adopted, not stored as data', function (assert) {
+    test('internalCacheCreate: a foreign thenable is adopted, not stored as data', function () {
         const drawer = stubInternalDrawer({
             options: { usePrivateCache: true, preloadCache: true },
             // deliberately not a native Promise nor an OpenSeadragon.Promise
@@ -752,17 +751,17 @@
         const tile = stubTileFor();
         const cache = makeCache(tile);
 
-        assert.strictEqual(cache.getDataForRendering(drawer, tile), undefined, "not drawable while the thenable is pending");
+        expect(cache.getDataForRendering(drawer, tile), "not drawable while the thenable is pending").toBe(undefined);
         const record = cache._getInternalCacheRef(drawer);
 
         return record.await().then(() => {
-            assert.ok(record.loaded, "the thenable was adopted and the record loaded");
-            assert.deepEqual(record.data, { tex: 7 }, "the resolved value is stored, not the thenable itself");
+            expect.soft(record.loaded, "the thenable was adopted and the record loaded").toBeTruthy();
+            expect.soft(record.data, "the resolved value is stored, not the thenable itself").toStrictEqual({ tex: 7 });
             cache.destroy();
         });
     });
 
-    QUnit.test('internalCacheCreate: the drawing loop never starts an async build for a sync drawer', function (assert) {
+    test('internalCacheCreate: the drawing loop never starts an async build for a sync drawer', function () {
         let created = 0;
         const drawer = stubInternalDrawer({
             options: { usePrivateCache: true, preloadCache: false },
@@ -772,12 +771,12 @@
         const cache = makeCache(tile);
 
         const first = cache.getDataForRendering(drawer, tile);
-        assert.deepEqual(first && first.data, { tex: 1 }, "a synchronous creator is drawable in the same frame");
-        assert.equal(created, 1, "built exactly once");
-        assert.strictEqual(cache.getDataForRendering(drawer, tile), first, "the record is reused");
-        assert.equal(created, 1, "no rebuild while up to date");
+        expect(first && first.data, "a synchronous creator is drawable in the same frame").toStrictEqual({ tex: 1 });
+        expect(created, "built exactly once").toBe(1);
+        expect(cache.getDataForRendering(drawer, tile), "the record is reused").toBe(first);
+        expect(created, "no rebuild while up to date").toBe(1);
 
         cache.destroy();
     });
 
-})();
+});

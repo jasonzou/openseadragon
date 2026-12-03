@@ -1,0 +1,5 @@
+// The test files and helpers use OpenSeadragon as a global, as the page that
+// loads the UMD bundle would.
+import OpenSeadragon from "../../src/index.js";
+
+window.OpenSeadragon = OpenSeadragon;

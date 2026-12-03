@@ -1,6 +1,7 @@
-/* global QUnit, testLog */
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
+/* global testLog */
 
-(function () {
+describe('TileCache', function() {
     const Converter = OpenSeadragon.converter,
         T_A = "__TEST__typeA", T_B = "__TEST__typeB", T_C = "__TEST__typeC", T_D = "__TEST__typeD", T_E = "__TEST__typeE";
 
@@ -96,177 +97,176 @@
     }
 
     // ----------
-    QUnit.module('TileCache', {
-        beforeEach: function () {
-            $('<div id="example"></div>').appendTo("#qunit-fixture");
+    beforeEach(function () {
+        $('<div id="example"></div>').appendTo("#test-fixture");
 
-            testLog.reset();
-            OpenSeadragon.ImageLoader.prototype.addJob = originalJob;
+        testLog.reset();
+        OpenSeadragon.ImageLoader.prototype.addJob = originalJob;
 
-            // Reset counters
-            typeAtoB = 0, typeBtoC = 0, typeCtoA = 0, typeDtoA = 0, typeCtoE = 0;
-            copyA = 0, copyB = 0, copyC = 0, copyD = 0, copyE = 0;
-            destroyA = 0, destroyB = 0, destroyC = 0, destroyD = 0, destroyE = 0;
+        // Reset counters
+        typeAtoB = 0, typeBtoC = 0, typeCtoA = 0, typeDtoA = 0, typeCtoE = 0;
+        copyA = 0, copyB = 0, copyC = 0, copyD = 0, copyE = 0;
+        destroyA = 0, destroyB = 0, destroyC = 0, destroyD = 0, destroyE = 0;
 
-            OpenSeadragon.TestCacheDrawer = class extends OpenSeadragon.DrawerBase {
-                constructor(opts) {
-                    super(opts);
-                    this.testEvents = new OpenSeadragon.EventSource();
-                }
+        OpenSeadragon.TestCacheDrawer = class extends OpenSeadragon.DrawerBase {
+            constructor(opts) {
+                super(opts);
+                this.testEvents = new OpenSeadragon.EventSource();
+            }
 
-                static isSupported() {
-                    return true;
-                }
+            static isSupported() {
+                return true;
+            }
 
-                _createDrawingElement() {
-                    return document.createElement("div");
-                }
+            _createDrawingElement() {
+                return document.createElement("div");
+            }
 
-                draw(tiledImages) {
-                    for (const image of tiledImages) {
-                        const tilesDoDraw = image.getTilesToDraw().map(info => info.tile);
-                        for (const tile of tilesDoDraw) {
-                            const data = this.getDataToDraw(tile);
-                            this.testEvents.raiseEvent('test-tile', {
-                                tile: tile,
-                                dataToDraw: data,
-                            });
-                        }
+            draw(tiledImages) {
+                for (const image of tiledImages) {
+                    const tilesDoDraw = image.getTilesToDraw().map(info => info.tile);
+                    for (const tile of tilesDoDraw) {
+                        const data = this.getDataToDraw(tile);
+                        this.testEvents.raiseEvent('test-tile', {
+                            tile: tile,
+                            dataToDraw: data,
+                        });
                     }
                 }
+            }
 
-                internalCacheFree(data) {
-                    this.testEvents.raiseEvent('free-data');
-                }
+            internalCacheFree(data) {
+                this.testEvents.raiseEvent('free-data');
+            }
 
-                canRotate() {
-                    return true;
-                }
+            canRotate() {
+                return true;
+            }
 
-                destroy() {
-                    this.destroyInternalCache();
-                }
+            destroy() {
+                this.destroyInternalCache();
+            }
 
-                setImageSmoothingEnabled(imageSmoothingEnabled) {
-                    //noop
-                }
+            setImageSmoothingEnabled(imageSmoothingEnabled) {
+                //noop
+            }
 
-                drawDebuggingRect(rect) {
-                    //noop
-                }
+            drawDebuggingRect(rect) {
+                //noop
+            }
 
-                clear() {
-                    //noop
+            clear() {
+                //noop
+            }
+        }
+
+        OpenSeadragon.SyncInternalCacheDrawer = class extends OpenSeadragon.TestCacheDrawer {
+
+            getType() {
+                return "test-cache-drawer-sync";
+            }
+
+            getSupportedDataFormats() {
+                return [T_C, T_E];
+            }
+
+            // Make test use private cache
+            get defaultOptions() {
+                return {
+                    usePrivateCache: true,
+                    preloadCache: false,
+                };
+            }
+
+            internalCacheCreate(cache, tile) {
+                this.testEvents.raiseEvent('create-data');
+                return cache.data;
+            }
+        }
+
+        OpenSeadragon.AsnycInternalCacheDrawer = class extends OpenSeadragon.TestCacheDrawer {
+
+            getType() {
+                return "test-cache-drawer-async";
+            }
+
+            getSupportedDataFormats() {
+                return [T_A];
+            }
+
+            // Make test use private cache
+            get defaultOptions() {
+                return {
+                    usePrivateCache: true,
+                    preloadCache: true,
+                };
+            }
+
+            internalCacheCreate(cache, tile) {
+                this.testEvents.raiseEvent('create-data');
+                return cache.getDataAs(T_C, true);
+            }
+
+            internalCacheFree(data) {
+                super.internalCacheFree(data);
+                // Be nice and truly destroy the data copy
+                OpenSeadragon.converter.destroy(data, T_C);
+            }
+        }
+
+        OpenSeadragon.EmptyTestT_ATileSource = class extends OpenSeadragon.TileSource {
+
+            supports(data, url) {
+                return data && data.isTestSource;
+            }
+
+            configure(data, url, postData) {
+                return {
+                    width: 512, /* width *required */
+                    height: 512, /* height *required */
+                    tileSize: 128, /* tileSize *required */
+                    tileOverlap: 0, /* tileOverlap *required */
+                    minLevel: 0, /* minLevel */
+                    maxLevel: 3, /* maxLevel */
+                    tilesUrl: "", /* tilesUrl */
+                    fileFormat: "", /* fileFormat */
+                    displayRects: null /* displayRects */
                 }
             }
 
-            OpenSeadragon.SyncInternalCacheDrawer = class extends OpenSeadragon.TestCacheDrawer {
-
-                getType() {
-                    return "test-cache-drawer-sync";
-                }
-
-                getSupportedDataFormats() {
-                    return [T_C, T_E];
-                }
-
-                // Make test use private cache
-                get defaultOptions() {
-                    return {
-                        usePrivateCache: true,
-                        preloadCache: false,
-                    };
-                }
-
-                internalCacheCreate(cache, tile) {
-                    this.testEvents.raiseEvent('create-data');
-                    return cache.data;
-                }
+            getTileUrl(level, x, y) {
+                return String(level); //treat each tile on level same to introduce cache overlaps
             }
 
-            OpenSeadragon.AsnycInternalCacheDrawer = class extends OpenSeadragon.TestCacheDrawer {
-
-                getType() {
-                    return "test-cache-drawer-async";
-                }
-
-                getSupportedDataFormats() {
-                    return [T_A];
-                }
-
-                // Make test use private cache
-                get defaultOptions() {
-                    return {
-                        usePrivateCache: true,
-                        preloadCache: true,
-                    };
-                }
-
-                internalCacheCreate(cache, tile) {
-                    this.testEvents.raiseEvent('create-data');
-                    return cache.getDataAs(T_C, true);
-                }
-
-                internalCacheFree(data) {
-                    super.internalCacheFree(data);
-                    // Be nice and truly destroy the data copy
-                    OpenSeadragon.converter.destroy(data, T_C);
-                }
+            downloadTileStart(context) {
+                context.finish(0, null, T_A);
             }
 
-            OpenSeadragon.EmptyTestT_ATileSource = class extends OpenSeadragon.TileSource {
-
-                supports(data, url) {
-                    return data && data.isTestSource;
-                }
-
-                configure(data, url, postData) {
-                    return {
-                        width: 512, /* width *required */
-                        height: 512, /* height *required */
-                        tileSize: 128, /* tileSize *required */
-                        tileOverlap: 0, /* tileOverlap *required */
-                        minLevel: 0, /* minLevel */
-                        maxLevel: 3, /* maxLevel */
-                        tilesUrl: "", /* tilesUrl */
-                        fileFormat: "", /* fileFormat */
-                        displayRects: null /* displayRects */
-                    }
-                }
-
-                getTileUrl(level, x, y) {
-                    return String(level); //treat each tile on level same to introduce cache overlaps
-                }
-
-                downloadTileStart(context) {
-                    context.finish(0, null, T_A);
-                }
-
-                getClosestLevel() {
-                    // Tile invalidation is forced to fire for all tiles since we set cutoff to infinity here.
-                    // This is because invalidation routine tests against getClosestLevel() return value.
-                    return Infinity;
-                }
+            getClosestLevel() {
+                // Tile invalidation is forced to fire for all tiles since we set cutoff to infinity here.
+                // This is because invalidation routine tests against getClosestLevel() return value.
+                return Infinity;
             }
-        },
-        afterEach: function () {
-            if (viewer && viewer.close) {
-                viewer.close();
-            }
-
-            // Some tests test all drawers - remove test drawers to avoid collision with other tests
-            OpenSeadragon.EmptyTestT_ATileSource = null;
-            OpenSeadragon.AsnycInternalCacheDrawer = null;
-            OpenSeadragon.SyncInternalCacheDrawer = null;
-            OpenSeadragon.TestCacheDrawer = null;
-
-            viewer = null;
         }
     });
 
+    afterEach(function () {
+        if (viewer && viewer.close) {
+            viewer.close();
+        }
+
+        // Some tests test all drawers - remove test drawers to avoid collision with other tests
+        OpenSeadragon.EmptyTestT_ATileSource = null;
+        OpenSeadragon.AsnycInternalCacheDrawer = null;
+        OpenSeadragon.SyncInternalCacheDrawer = null;
+        OpenSeadragon.TestCacheDrawer = null;
+
+        viewer = null;
+    });
+
     // ----------
-    QUnit.test('basics', function (assert) {
-        const done = assert.async();
+    test('basics', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const fakeViewer = MockSeadragon.getViewer(
             MockSeadragon.getDrawer({
                 // tile in safe mode inspects the supported formats upon cache set
@@ -282,7 +282,7 @@
         const tile1 = MockSeadragon.getTile('foo.jpg', fakeTiledImage1);
 
         const cache = new OpenSeadragon.TileCache();
-        assert.equal(cache.numTilesLoaded(), 0, 'no tiles to begin with');
+        expect(cache.numTilesLoaded(), 'no tiles to begin with').toBe(0);
 
         tile0._caches[tile0.cacheKey] = cache.cacheTile({
             tile: tile0,
@@ -292,7 +292,7 @@
         });
         tile0._cacheSize++;
 
-        assert.equal(cache.numTilesLoaded(), 1, 'tile count after cache');
+        expect(cache.numTilesLoaded(), 'tile count after cache').toBe(1);
 
         tile1._caches[tile1.cacheKey] = cache.cacheTile({
             tile: tile1,
@@ -301,22 +301,23 @@
             dataType: T_B
         });
         tile1._cacheSize++;
-        assert.equal(cache.numTilesLoaded(), 2, 'tile count after second cache');
+        expect(cache.numTilesLoaded(), 'tile count after second cache').toBe(2);
 
         cache.clearTilesFor(fakeTiledImage0);
 
-        assert.equal(cache.numTilesLoaded(), 1, 'tile count after first clear');
+        expect(cache.numTilesLoaded(), 'tile count after first clear').toBe(1);
 
         cache.clearTilesFor(fakeTiledImage1);
 
-        assert.equal(cache.numTilesLoaded(), 0, 'tile count after second clear');
+        expect(cache.numTilesLoaded(), 'tile count after second clear').toBe(0);
 
         done();
+        await finished;
     });
 
     // ----------
-    QUnit.test('clear', function (assert) {
-        const done = assert.async();
+    test('clear', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const fakeViewer = MockSeadragon.getViewer(
             MockSeadragon.getDrawer({
                 getSupportedDataFormats() {
@@ -361,8 +362,8 @@
         orphanRecord.removeTile(orphanTile);
         delete orphanTile._caches[orphanTile.cacheKey];
 
-        assert.equal(cache.numTilesLoaded(), 4, 'four tiles registered');
-        assert.equal(cache.numCachesLoaded(), 4, 'three records plus one zombie');
+        expect(cache.numTilesLoaded(), 'four tiles registered').toBe(4);
+        expect(cache.numCachesLoaded(), 'three records plus one zombie').toBe(4);
 
         let unloadedTiles = 0;
         fakeViewer.addHandler('tile-unloaded', () => unloadedTiles++);
@@ -371,25 +372,26 @@
 
         // A for..in over _tilesLoaded hands out index strings instead of tiles, so no tile is touched:
         // the records get freed by the _cachesLoaded sweep, but the tiles keep their data references.
-        assert.equal(unloadedTiles, 4, 'every registered tile was unloaded');
-        assert.equal(tileA.loaded, false, 'tile was marked as unloaded');
-        assert.equal(tileA.tiledImage, null, 'tile released its tiled image');
-        assert.equal(Object.keys(tileA._caches).length, 0, 'tile released its cache references');
+        expect(unloadedTiles, 'every registered tile was unloaded').toBe(4);
+        expect(tileA.loaded, 'tile was marked as unloaded').toBe(false);
+        expect(tileA.tiledImage, 'tile released its tiled image').toBe(null);
+        expect(Object.keys(tileA._caches).length, 'tile released its cache references').toBe(0);
 
-        assert.equal(destroyA, 1, 'ordinary record destroyed exactly once');
-        assert.equal(destroyB, 1, 'second ordinary record destroyed exactly once');
-        assert.equal(destroyC, 1, 'zombie record destroyed exactly once');
-        assert.equal(destroyD, 1, 'orphan record destroyed exactly once');
+        expect(destroyA, 'ordinary record destroyed exactly once').toBe(1);
+        expect(destroyB, 'second ordinary record destroyed exactly once').toBe(1);
+        expect(destroyC, 'zombie record destroyed exactly once').toBe(1);
+        expect(destroyD, 'orphan record destroyed exactly once').toBe(1);
 
-        assert.equal(cache.numTilesLoaded(), 0, 'no tiles left');
-        assert.equal(cache.numCachesLoaded(), 0, 'no records left');
+        expect(cache.numTilesLoaded(), 'no tiles left').toBe(0);
+        expect(cache.numCachesLoaded(), 'no records left').toBe(0);
 
         done();
+        await finished;
     });
 
     // ----------
-    QUnit.test('maxImageCacheCount', function (assert) {
-        const done = assert.async();
+    test('maxImageCacheCount', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const fakeViewer = MockSeadragon.getViewer(
             MockSeadragon.getDrawer({
                 // tile in safe mode inspects the supported formats upon cache set
@@ -407,7 +409,7 @@
             maxImageCacheCount: 1
         });
 
-        assert.equal(cache.numTilesLoaded(), 0, 'no tiles to begin with');
+        expect(cache.numTilesLoaded(), 'no tiles to begin with').toBe(0);
 
         tile0._caches[tile0.cacheKey] = cache.cacheTile({
             tile: tile0,
@@ -417,7 +419,7 @@
         });
         tile0._cacheSize++;
 
-        assert.equal(cache.numTilesLoaded(), 1, 'tile count after add');
+        expect(cache.numTilesLoaded(), 'tile count after add').toBe(1);
 
         tile1._caches[tile1.cacheKey] = cache.cacheTile({
             tile: tile1,
@@ -427,7 +429,7 @@
         });
         tile1._cacheSize++;
 
-        assert.equal(cache.numTilesLoaded(), 1, 'tile count after add of second image');
+        expect(cache.numTilesLoaded(), 'tile count after add of second image').toBe(1);
 
         tile2._caches[tile2.cacheKey] = cache.cacheTile({
             tile: tile2,
@@ -437,14 +439,15 @@
         });
         tile2._cacheSize++;
 
-        assert.equal(cache.numTilesLoaded(), 2, 'tile count after additional same image');
+        expect(cache.numTilesLoaded(), 'tile count after additional same image').toBe(2);
 
         done();
+        await finished;
     });
 
     // Tile API and cache interaction
-    QUnit.test('Tile: basic rendering & test setup (sync drawer)', function (test) {
-        const done = test.async();
+    test('Tile: basic rendering & test setup (sync drawer)', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
 
         viewer = OpenSeadragon({
             id: 'example',
@@ -462,7 +465,7 @@
         let countCreateCalled = 0;
         drawer.testEvents.addHandler('test-tile', e => {
             testTileCalled = true;
-            test.ok(e.dataToDraw, "Tile data is ready to be drawn");
+            expect.soft(e.dataToDraw, "Tile data is ready to be drawn").toBeTruthy();
         });
         drawer.testEvents.addHandler('create-data', e => {
             countCreateCalled++;
@@ -477,26 +480,26 @@
                 await sleep(10);
             }
 
-            test.ok(viewer.world.getItemAt(0).source instanceof OpenSeadragon.EmptyTestT_ATileSource, "Tests are done with empty test source type T_A.");
-            test.ok(viewer.world.getItemAt(1).source instanceof OpenSeadragon.EmptyTestT_ATileSource, "Tests are done with empty test source type T_A.");
-            test.ok(testTileCalled, "Drawer tested at least one tile.");
+            expect.soft(viewer.world.getItemAt(0).source instanceof OpenSeadragon.EmptyTestT_ATileSource, "Tests are done with empty test source type T_A.").toBeTruthy();
+            expect.soft(viewer.world.getItemAt(1).source instanceof OpenSeadragon.EmptyTestT_ATileSource, "Tests are done with empty test source type T_A.").toBeTruthy();
+            expect.soft(testTileCalled, "Drawer tested at least one tile.").toBeTruthy();
 
-            test.ok(typeAtoB > 1, "At least one conversion was triggered.");
-            test.equal(typeAtoB, typeBtoC, "A->B = B->C, since we need to move all data to T_C for the drawer.");
+            expect.soft(typeAtoB > 1, "At least one conversion was triggered.").toBeTruthy();
+            expect.soft(typeAtoB, "A->B = B->C, since we need to move all data to T_C for the drawer.").toBe(typeBtoC);
 
             for (const tile of tileCache._tilesLoaded) {
                 const cache = tile.getCache();
-                test.equal(cache.type, T_C, "Cache data was affected, the drawer supports only T_C since there is no way to get to T_E.");
+                expect.soft(cache.type, "Cache data was affected, the drawer supports only T_C since there is no way to get to T_E.").toBe(T_C);
 
                 // We need to wait once the data is ready to be tested
                 const internalCache = await awaitDataGetForRendering(cache, drawer, tile);
-                test.equal(internalCache.type, viewer.drawer.getId(), "Sync conversion routine means T_C is also internal since dataCreate only creates data. However, internal cache keeps type of the drawer ID.");
-                test.ok(internalCache.loaded, "Internal cache ready.");
+                expect.soft(internalCache.type, "Sync conversion routine means T_C is also internal since dataCreate only creates data. However, internal cache keeps type of the drawer ID.").toBe(viewer.drawer.getId());
+                expect.soft(internalCache.loaded, "Internal cache ready.").toBeTruthy();
             }
 
-            test.ok(countCreateCalled > 0, "Internal cache creation called.");
+            expect.soft(countCreateCalled > 0, "Internal cache creation called.").toBeTruthy();
             viewer.drawer.destroyInternalCache();
-            test.equal(countCreateCalled, countFreeCalled, "Free called as many times as create.");
+            expect.soft(countCreateCalled, "Free called as many times as create.").toBe(countFreeCalled);
 
             done();
         });
@@ -504,10 +507,11 @@
             { isTestSource: true },
             { isTestSource: true },
         ]);
+        await finished;
     });
 
-    QUnit.test('Tile & Invalidation API: basic conversion & preprocessing', function (test) {
-        const done = test.async();
+    test('Tile & Invalidation API: basic conversion & preprocessing', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
 
         viewer = OpenSeadragon({
             id: 'example',
@@ -524,10 +528,10 @@
 
         let _currentTestVal = undefined;
         drawer.testEvents.addHandler('test-tile', e => {
-            test.ok(e.dataToDraw, "Tile data is ready to be drawn");
+            expect.soft(e.dataToDraw, "Tile data is ready to be drawn").toBeTruthy();
             if (_currentTestVal !== undefined) {
                 testTileCalled = true;
-                test.equal(e.dataToDraw, _currentTestVal, "Value is correct on the drawn data.");
+                expect.soft(e.dataToDraw, "Value is correct on the drawn data.").toBe(_currentTestVal);
             }
             tileLoaded = true;
         });
@@ -548,16 +552,16 @@
             // Test simple data set -> creates main cache
             let testHandler = async e => {
                 // data comes in as T_A
-                test.equal(typeDtoA, 0, "No conversion needed to get type A.");
-                test.equal(typeCtoA, 0, "No conversion needed to get type A.");
+                expect.soft(typeDtoA, "No conversion needed to get type A.").toBe(0);
+                expect.soft(typeCtoA, "No conversion needed to get type A.").toBe(0);
 
                 const data = await e.getData(T_A);
-                test.equal(data, 1, "Copy: creation of a working cache.");
+                expect.soft(data, "Copy: creation of a working cache.").toBe(1);
                 e.tile.__TEST_PROCESSED = true;
 
                 // Test value 2 since we set T_C no need to convert
                 await e.setData(2, T_C);
-                test.notOk(e.outdated(), "Event is still valid.");
+                expect.soft(e.outdated(), "Event is still valid.").toBeFalsy();
 
                 e.tile._processed = true;
             };
@@ -571,22 +575,22 @@
                 const level = tile.level;
 
                 if (tile.__TEST_PROCESSED) {
-                    test.ok(!processedLevels[level], "Only single tile processed per level.");
+                    expect.soft(!processedLevels[level], "Only single tile processed per level.").toBeTruthy();
                     processedLevels[level] = true;
                     delete tile.__TEST_PROCESSED;
                 }
 
                 const origCache = tile.getCache(tile.originalCacheKey);
-                test.equal(origCache.type, T_A, "Original cache data was not affected, the drawer uses internal cache.");
-                test.equal(origCache.data, 0, "Original cache data was not affected, the drawer uses internal cache.");
+                expect.soft(origCache.type, "Original cache data was not affected, the drawer uses internal cache.").toBe(T_A);
+                expect.soft(origCache.data, "Original cache data was not affected, the drawer uses internal cache.").toBe(0);
 
                 const cache = tile.getCache();
-                test.equal(cache.type, T_A, "Main Cache Converted T_C -> T_A (drawer supports type A) (suite 1)");
-                test.equal(cache.data, 3, "Conversion step increases plugin-stored value 2 to 3");
+                expect.soft(cache.type, "Main Cache Converted T_C -> T_A (drawer supports type A) (suite 1)").toBe(T_A);
+                expect.soft(cache.data, "Conversion step increases plugin-stored value 2 to 3").toBe(3);
 
                 const internalCache = await awaitDataGetForRendering(cache, drawer, tile);
-                test.equal(internalCache.type, viewer.drawer.getId(), "Internal cache has type of the drawer ID.");
-                test.ok(internalCache.loaded, "Internal cache ready.");
+                expect.soft(internalCache.type, "Internal cache has type of the drawer ID.").toBe(viewer.drawer.getId());
+                expect.soft(internalCache.loaded, "Internal cache ready.").toBeTruthy();
 
             }
             // Internal cache will have value 5: main cache is 3, type is T_A,
@@ -597,9 +601,9 @@
             viewer.removeHandler('tile-invalidated', testHandler);
             testHandler = async e => {
                 const data = await e.getData(T_B);
-                test.equal(data, 4, "A -> B conversion happened, we started from value 3 in the main cache.");
+                expect.soft(data, "A -> B conversion happened, we started from value 3 in the main cache.").toBe(4);
                 await e.setData(data + modificationConstant, T_B);
-                test.notOk(e.outdated(), "Event is still valid.");
+                expect.soft(e.outdated(), "Event is still valid.").toBeFalsy();
             };
 
             viewer.addHandler('tile-invalidated', testHandler);
@@ -612,15 +616,15 @@
 
             for (const tile of tileCache._tilesLoaded) {
                 const cache = tile.getCache();
-                test.equal(cache.type, T_A, "Main Cache Updated (suite 2).");
-                test.equal(cache.data, newValue, "Main Cache Updated (suite 2).");
+                expect.soft(cache.type, "Main Cache Updated (suite 2).").toBe(T_A);
+                expect.soft(cache.data, "Main Cache Updated (suite 2).").toBe(newValue);
             }
 
             // Now test whether data reset works, value 1 -> copy perfomed due to internal cache cration
             viewer.removeHandler('tile-invalidated', testHandler);
             testHandler = async e => {
                 const data = await e.getData(T_B);
-                test.equal(data, 1, "Copy: creation of a working cache.");
+                expect.soft(data, "Copy: creation of a working cache.").toBe(1);
                 await e.setData(-8, T_E);
                 e.resetData();
             };
@@ -631,7 +635,7 @@
 
             for (const tile of tileCache._tilesLoaded) {
                 const origCache = tile.getCache(tile.originalCacheKey);
-                test.ok(tile.getCache() === origCache, "Main cache is now original cache.");
+                expect.soft(tile.getCache() === origCache, "Main cache is now original cache.").toBeTruthy();
             }
 
             // Now force main cache creation that differs
@@ -646,7 +650,7 @@
             viewer.removeHandler('tile-invalidated', testHandler);
             testHandler = async e => {
                 const data = await e.getData(T_B);
-                test.equal(data, 44, "Copy: 41 +2 (previous request invalidate ends at T_A) + 1 (we request type B).");
+                expect.soft(data, "Copy: 41 +2 (previous request invalidate ends at T_A) + 1 (we request type B).").toBe(44);
                 await e.setData(data, T_E); // there is no way to convert T_E -> T_A, this would throw an error
                 e.resetData(); // reset data will revert to original cache
             };
@@ -656,7 +660,7 @@
             // last main cache set was 41 T_B, supported T_A = +2
             //  and internal requirement T_C = +2
             const checkNotCalled = e => {
-                test.ok(false, "Create data must not be called when there is no change!");
+                expect.soft(false, "Create data must not be called when there is no change!").toBeTruthy();
             };
             drawer.testEvents.addHandler('create-data', checkNotCalled);
 
@@ -665,11 +669,11 @@
 
             for (const tile of tileCache._tilesLoaded) {
                 const origCache = tile.getCache(tile.originalCacheKey);
-                test.equal(origCache.type, T_A, "Original cache data was not affected, the drawer uses main cache even after refresh.");
-                test.equal(origCache.data, 0, "Original cache data was not affected, the drawer uses main cache even after refresh.");
+                expect.soft(origCache.type, "Original cache data was not affected, the drawer uses main cache even after refresh.").toBe(T_A);
+                expect.soft(origCache.data, "Original cache data was not affected, the drawer uses main cache even after refresh.").toBe(0);
             }
 
-            test.ok(testTileCalled, "Drawer tested at least one tile.");
+            expect.soft(testTileCalled, "Drawer tested at least one tile.").toBeTruthy();
             viewer.destroy();
             done();
         });
@@ -677,11 +681,12 @@
             { isTestSource: true },
             { isTestSource: true },
         ]);
+        await finished;
     });
 
     //Tile API and cache interaction
-    QUnit.test('Tile API Cache Interaction', function (test) {
-        const done = test.async();
+    test('Tile API Cache Interaction', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const fakeViewer = MockSeadragon.getViewer(
             MockSeadragon.getDrawer({
                 // tile in safe mode inspects the supported formats upon cache set
@@ -708,8 +713,8 @@
 
         //test set/get data in async env
         (async function () {
-            test.equal(tileCache.numTilesLoaded(), 5, "We loaded 5 tiles");
-            test.equal(tileCache.numCachesLoaded(), 3, "We loaded 3 cache objects - three different urls");
+            expect.soft(tileCache.numTilesLoaded(), "We loaded 5 tiles").toBe(5);
+            expect.soft(tileCache.numCachesLoaded(), "We loaded 3 cache objects - three different urls").toBe(3);
 
             const c00 = tile00.getCache(tile00.cacheKey);
             const c12 = tile12.getCache(tile12.cacheKey);
@@ -717,90 +722,91 @@
             //now test multi-cache within tile
             const theTileKey = tile00.cacheKey;
             tile00.addCache(tile00.buildDistinctMainCacheKey(), 42, T_E, true, false);
-            test.notEqual(tile00.cacheKey, tile00.originalCacheKey, "New cache rendered.");
+            expect.soft(tile00.cacheKey, "New cache rendered.").not.toBe(tile00.originalCacheKey);
 
             //now add artifically another record
             tile00.addCache("my_custom_cache", 128, T_C);
-            test.equal(tileCache.numTilesLoaded(), 5, "We still loaded only 5 tiles.");
-            test.equal(tileCache.numCachesLoaded(), 5, "The cache has now 5 items (two new added already).");
+            expect.soft(tileCache.numTilesLoaded(), "We still loaded only 5 tiles.").toBe(5);
+            expect.soft(tileCache.numCachesLoaded(), "The cache has now 5 items (two new added already).").toBe(5);
 
-            test.equal(c00.getTileCount(), 2, "The cache still has only two tiles attached.");
-            test.equal(tile00.getCacheSize(), 3, "The tile has three cache objects (original data, main cache & custom.");
+            expect.soft(c00.getTileCount(), "The cache still has only two tiles attached.").toBe(2);
+            expect.soft(tile00.getCacheSize(), "The tile has three cache objects (original data, main cache & custom.").toBe(3);
             //related tile not affected
-            test.equal(tile12.cacheKey, tile12.originalCacheKey, "Original cache change not reflected on shared caches.");
-            test.equal(tile12.originalCacheKey, theTileKey, "Original cache key also preserved.");
-            test.equal(c12.getTileCount(), 2, "The original data cache still has only two tiles attached.");
+            expect.soft(tile12.cacheKey, "Original cache change not reflected on shared caches.").toBe(tile12.originalCacheKey);
+            expect.soft(tile12.originalCacheKey, "Original cache key also preserved.").toBe(theTileKey);
+            expect.soft(c12.getTileCount(), "The original data cache still has only two tiles attached.").toBe(2);
 
             //add and delete cache nothing changes (+1 destroy T_C)
             tile00.addCache("my_custom_cache2", 128, T_C);
             tile00.removeCache("my_custom_cache2");
-            test.equal(tileCache.numTilesLoaded(), 5, "We still loaded only 5 tiles.");
-            test.equal(tileCache.numCachesLoaded(), 5, "The cache has now 5 items.");
-            test.equal(tile00.getCacheSize(), 3, "The tile has three cache objects.");
+            expect.soft(tileCache.numTilesLoaded(), "We still loaded only 5 tiles.").toBe(5);
+            expect.soft(tileCache.numCachesLoaded(), "The cache has now 5 items.").toBe(5);
+            expect.soft(tile00.getCacheSize(), "The tile has three cache objects.").toBe(3);
 
             //delete cache as a zombie  (+0 destroy)
             tile00.addCache("my_custom_cache2", 17, T_D);
             //direct access shoes correct value although we set key!
             const myCustomCache2Data = tile00.getCache("my_custom_cache2").data;
-            test.equal(myCustomCache2Data, 17, "Previously defined cache does not intervene.");
-            test.equal(tileCache.numCachesLoaded(), 6, "The cache size is 6.");
+            expect.soft(myCustomCache2Data, "Previously defined cache does not intervene.").toBe(17);
+            expect.soft(tileCache.numCachesLoaded(), "The cache size is 6.").toBe(6);
             //keep zombie
             tile00.removeCache("my_custom_cache2", false);
-            test.equal(tileCache.numCachesLoaded(), 6, "The cache is 5 + 1 zombie, no change.");
-            test.equal(tile00.getCacheSize(), 3, "The tile has three cache objects.");
-            test.equal(tileCache._zombiesLoadedCount, 1, "One zombie.");
+            expect.soft(tileCache.numCachesLoaded(), "The cache is 5 + 1 zombie, no change.").toBe(6);
+            expect.soft(tile00.getCacheSize(), "The tile has three cache objects.").toBe(3);
+            expect.soft(tileCache._zombiesLoadedCount, "One zombie.").toBe(1);
 
             //revive zombie
             tile01.addCache("my_custom_cache2", 18, T_D);
             const myCustomCache2OtherData = tile01.getCache("my_custom_cache2").data;
-            test.equal(myCustomCache2OtherData, myCustomCache2Data, "Caches are equal because revived.");
-            test.equal(tileCache._cachesLoadedCount, 6, "Zombie revived, original state restored.");
-            test.equal(tileCache._zombiesLoadedCount, 0, "No zombies.");
+            expect.soft(myCustomCache2OtherData, "Caches are equal because revived.").toBe(myCustomCache2Data);
+            expect.soft(tileCache._cachesLoadedCount, "Zombie revived, original state restored.").toBe(6);
+            expect.soft(tileCache._zombiesLoadedCount, "No zombies.").toBe(0);
 
             //again, keep zombie
             tile01.removeCache("my_custom_cache2", false);
 
             //first create additional cache so zombie is not the youngest
             tile01.addCache("some weird cache", 11, T_A);
-            test.ok(tile01.cacheKey === tile01.originalCacheKey, "Custom cache does not touch tile cache keys.");
+            expect.soft(tile01.cacheKey === tile01.originalCacheKey, "Custom cache does not touch tile cache keys.").toBeTruthy();
 
             //insertion aadditional cache clears the zombie first although it is not the youngest one
-            test.equal(tileCache.numCachesLoaded(), 7, "The cache has now 7 items.");
-            test.equal(tileCache._cachesLoadedCount, 6, "New cache created -> 5+1.");
-            test.equal(tileCache._zombiesLoadedCount, 1, "One zombie remains.");
+            expect.soft(tileCache.numCachesLoaded(), "The cache has now 7 items.").toBe(7);
+            expect.soft(tileCache._cachesLoadedCount, "New cache created -> 5+1.").toBe(6);
+            expect.soft(tileCache._zombiesLoadedCount, "One zombie remains.").toBe(1);
 
             //Test CAP
             tileCache._maxCacheItemCount = 7;
 
             // Zombie destroyed before other caches (+1 destroy T_D)
             tile12.addCache("someKey", 43, T_B);
-            test.equal(tileCache.numCachesLoaded(), 7, "The cache has now 7 items.");
-            test.equal(tileCache._zombiesLoadedCount, 0, "One zombie sacrificed, preferred over living cache.");
-            test.notOk([tile00, tile01, tile10, tile11, tile12].find(x => !x.loaded), "All tiles sill loaded since zombie was sacrificed.");
+            expect.soft(tileCache.numCachesLoaded(), "The cache has now 7 items.").toBe(7);
+            expect.soft(tileCache._zombiesLoadedCount, "One zombie sacrificed, preferred over living cache.").toBe(0);
+            expect.soft([tile00, tile01, tile10, tile11, tile12].find(x => !x.loaded), "All tiles sill loaded since zombie was sacrificed.").toBeFalsy();
 
             // test destructors called as expected
-            test.equal(destroyA, 0, "No destructors for A called.");
-            test.equal(destroyB, 0, "No destructors for B called.");
-            test.equal(destroyC, 1, "One destruction for C called.");
-            test.equal(destroyD, 1, "One destruction for D called.");
-            test.equal(destroyE, 0, "No destructors for E called.");
+            expect.soft(destroyA, "No destructors for A called.").toBe(0);
+            expect.soft(destroyB, "No destructors for B called.").toBe(0);
+            expect.soft(destroyC, "One destruction for C called.").toBe(1);
+            expect.soft(destroyD, "One destruction for D called.").toBe(1);
+            expect.soft(destroyE, "No destructors for E called.").toBe(0);
 
 
             //try to revive zombie will fail: the zombie was deleted, we will find new vaue there
             tile01.addCache("my_custom_cache2", -849613, T_C);
             const myCustomCache2RecreatedData = tile01.getCache("my_custom_cache2").data;
-            test.notEqual(myCustomCache2RecreatedData, myCustomCache2Data, "Caches are not equal because zombie was killed.");
-            test.equal(myCustomCache2RecreatedData, -849613, "Cache data is actually as set to 18.");
-            test.equal(tileCache.numCachesLoaded(), 7, "The cache has still 7 items.");
+            expect.soft(myCustomCache2RecreatedData, "Caches are not equal because zombie was killed.").not.toBe(myCustomCache2Data);
+            expect.soft(myCustomCache2RecreatedData, "Cache data is actually as set to 18.").toBe(-849613);
+            expect.soft(tileCache.numCachesLoaded(), "The cache has still 7 items.").toBe(7);
 
             // some tile has been selected as a sacrifice since we triggered cap control
-            test.ok([tile00, tile01, tile10, tile11, tile12].find(x => !x.loaded), "One tile has been sacrificed.");
+            expect.soft([tile00, tile01, tile10, tile11, tile12].find(x => !x.loaded), "One tile has been sacrificed.").toBeTruthy();
             done();
         })();
+        await finished;
     });
 
-    QUnit.test('Zombie Cache', function (test) {
-        const done = test.async();
+    test('Zombie Cache', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
 
         viewer = OpenSeadragon({
             id: 'example',
@@ -817,7 +823,7 @@
             if (coverage) {
                 //old coverage of previous tiled image: if loaded, fail --> should be in cache
                 const coverageItem = coverage[options.tile.level][options.tile.x][options.tile.y];
-                test.ok(!coverageItem, "Attempt to add job for tile that should be already in memory.");
+                expect.soft(!coverageItem, "Attempt to add job for tile that should be already in memory.").toBeTruthy();
             }
             return originalJob.call(this, options);
         };
@@ -829,7 +835,7 @@
             event.item.allowZombieCache(true);
 
             viewer.world.removeHandler('add-item', openHandler);
-            test.ok(jobCounter === 0, 'Initial state, no images loaded');
+            expect.soft(jobCounter === 0, 'Initial state, no images loaded').toBeTruthy();
 
             waitFor(() => {
                 if (tilesFinished === jobCounter && event.item._fullyLoaded) {
@@ -844,7 +850,7 @@
         let jobsAfterRemoval = 0;
         const removalHandler = function (event) {
             viewer.world.removeHandler('remove-item', removalHandler);
-            test.ok(jobCounter > 0, 'Tiled image removed after 100 ms, should load some images.');
+            expect.soft(jobCounter > 0, 'Tiled image removed after 100 ms, should load some images.').toBeTruthy();
             jobsAfterRemoval = jobCounter;
 
             viewer.world.addHandler('add-item', reopenHandler);
@@ -857,7 +863,7 @@
             event.item.allowZombieCache(true);
 
             viewer.removeHandler('add-item', reopenHandler);
-            test.equal(jobCounter, jobsAfterRemoval, 'Reopening image does not fetch any tiles imemdiatelly.');
+            expect.soft(jobCounter, 'Reopening image does not fetch any tiles imemdiatelly.').toBe(jobsAfterRemoval);
 
             waitFor(() => {
                 if (event.item._fullyLoaded) {
@@ -875,7 +881,7 @@
         };
 
         const unloadTileHandler = function (event) {
-            test.equal(event.destroyed, false, "Tile unload event should not delete with zombies!");
+            expect.soft(event.destroyed, "Tile unload event should not delete with zombies!").toBe(false);
         }
 
         viewer.world.addHandler('add-item', openHandler);
@@ -884,10 +890,11 @@
         viewer.addHandler('tile-loaded', tileCounter);
 
         viewer.open('/test/data/testpattern.dzi');
+        await finished;
     });
 
-    QUnit.test('Zombie Cache Replace Item', function (test) {
-        const done = test.async();
+    test('Zombie Cache Replace Item', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
 
         viewer = OpenSeadragon({
             id: 'example',
@@ -906,7 +913,7 @@
                 if (!coverageItem) {
                     console.warn(coverage, coverage[options.tile.level][options.tile.x], options.tile);
                 }
-                test.ok(!coverageItem, "Attempt to add job for tile data that was previously loaded.");
+                expect.soft(!coverageItem, "Attempt to add job for tile data that was previously loaded.").toBeTruthy();
             }
             return originalJob.call(this, options);
         };
@@ -952,7 +959,7 @@
         };
 
         const unloadTileHandler = function (event) {
-            test.equal(event.destroyed, false, "Tile unload event should not delete with zombies!");
+            expect.soft(event.destroyed, "Tile unload event should not delete with zombies!").toBe(false);
         }
 
         viewer.world.addHandler('add-item', openHandler);
@@ -960,6 +967,7 @@
         viewer.addHandler('tile-loaded', tileCounter);
 
         viewer.open('/test/data/testpattern.dzi');
+        await finished;
     });
 
-})();
+});

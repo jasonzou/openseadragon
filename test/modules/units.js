@@ -1,89 +1,89 @@
+import { afterEach, beforeEach, describe, test } from "vitest";
 /* eslint-disable camelcase */
-/* global QUnit, $, Util, testLog */
+/* global $, Util, testLog */
 
-(function () {
+describe('Units', function() {
     let viewer;
     const precision = 0.00000001;
 
-    QUnit.module('Units', {
-        beforeEach: function () {
-            $('<div id="unitsexample"></div>').appendTo("#qunit-fixture");
+    beforeEach(function () {
+        $('<div id="unitsexample"></div>').appendTo("#test-fixture");
 
-            testLog.reset();
+        testLog.reset();
 
-            // eslint-disable-next-line new-cap
-            viewer = OpenSeadragon({
-                id: 'unitsexample',
-                prefixUrl: '/build/openseadragon/images/',
-                springStiffness: 100 // Faster animation = faster tests
-            });
-        },
-        afterEach: function () {
-            if (viewer){
-                viewer.destroy();
-            }
+        // eslint-disable-next-line new-cap
+        viewer = OpenSeadragon({
+            id: 'unitsexample',
+            prefixUrl: '/build/openseadragon/images/',
+            springStiffness: 100 // Faster animation = faster tests
+        });
+    });
 
-            viewer = null;
+    afterEach(function () {
+        if (viewer){
+            viewer.destroy();
         }
+
+        viewer = null;
     });
 
 
-    function pointEqual(assert, a, b, message) {
-        Util.assessNumericValue(assert, a.x, b.x, precision, message);
-        Util.assessNumericValue(assert, a.y, b.y, precision, message);
+    function pointEqual(a, b, message) {
+        Util.assessNumericValue(a.x, b.x, precision, message);
+        Util.assessNumericValue(a.y, b.y, precision, message);
     }
 
     // Check that f^-1 ( f(x) ) = x
-    function checkPoint(assert, context) {
+    function checkPoint(context) {
         const viewport = viewer.viewport;
 
         const point = new OpenSeadragon.Point(15, 12);
         let result = viewport.viewerElementToImageCoordinates(
                 viewport.imageToViewerElementCoordinates(point));
-        pointEqual(assert, result, point, 'viewerElement and image ' + context);
+        pointEqual(result, point, 'viewerElement and image ' + context);
 
         result = viewport.windowToImageCoordinates(
                 viewport.imageToWindowCoordinates(point));
-        pointEqual(assert, result, point, 'window and image ' + context);
+        pointEqual(result, point, 'window and image ' + context);
 
         result = viewport.viewerElementToViewportCoordinates(
                 viewport.viewportToViewerElementCoordinates(point));
-        pointEqual(assert, result, point, 'viewerElement and viewport ' + context);
+        pointEqual(result, point, 'viewerElement and viewport ' + context);
 
         result = viewport.windowToViewportCoordinates(
                 viewport.viewportToWindowCoordinates(point));
-        pointEqual(assert, result, point, 'window and viewport ' + context);
+        pointEqual(result, point, 'window and viewport ' + context);
 
         for (let i = 0; i < viewer.world.getItemCount(); i++) {
             const tiledImage = viewer.world.getItemAt(i);
             result = tiledImage.viewportToImageCoordinates(
                     tiledImage.imageToViewportCoordinates(point));
-            pointEqual(assert, result, point, 'viewport and tiled image ' + i + context);
+            pointEqual(result, point, 'viewport and tiled image ' + i + context);
 
             result = tiledImage.viewerElementToImageCoordinates(
                     tiledImage.imageToViewerElementCoordinates(point));
-            pointEqual(assert, result, point, 'viewerElement and tiled image ' + i + context);
+            pointEqual(result, point, 'viewerElement and tiled image ' + i + context);
 
             result = tiledImage.windowToImageCoordinates(
                     tiledImage.imageToWindowCoordinates(point));
-            pointEqual(assert, result, point, 'window and tiled image ' + i + context);
+            pointEqual(result, point, 'window and tiled image ' + i + context);
         }
     }
 
     // ----------
-    QUnit.test('Single image coordinates conversions', function (assert) {
-        const done = assert.async();
+    test('Single image coordinates conversions', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         viewer.addHandler("open", function () {
             const viewport = viewer.viewport;
             const tiledImage = viewer.world.getItemAt(0);
 
             const point0_0 = new OpenSeadragon.Point(0, 0);
             let point = viewport.viewerElementToViewportCoordinates(point0_0);
-            pointEqual(assert, point, point0_0, 'When opening, viewer coordinate 0,0 is also point 0,0');
+            pointEqual(point, point0_0, 'When opening, viewer coordinate 0,0 is also point 0,0');
             let viewportPixel = viewport.viewerElementToImageCoordinates(point0_0);
-            pointEqual(assert, viewportPixel, point0_0, 'When opening, viewer coordinate 0,0 is also viewport pixel 0,0');
+            pointEqual(viewportPixel, point0_0, 'When opening, viewer coordinate 0,0 is also viewport pixel 0,0');
             let imagePixel = tiledImage.viewerElementToImageCoordinates(point0_0);
-            pointEqual(assert, imagePixel, point0_0, 'When opening, viewer coordinate 0,0 is also image pixel 0,0');
+            pointEqual(imagePixel, point0_0, 'When opening, viewer coordinate 0,0 is also image pixel 0,0');
 
             const viewerWidth = $(viewer.element).width();
             const imageWidth = viewer.source.dimensions.x;
@@ -92,27 +92,28 @@
             const imageTopRight = new OpenSeadragon.Point(imageWidth, 0);
 
             point = viewport.viewerElementToViewportCoordinates(viewerTopRight);
-            pointEqual(assert, point, point1_0, 'Viewer top right has viewport coordinates 1,0.');
+            pointEqual(point, point1_0, 'Viewer top right has viewport coordinates 1,0.');
             viewportPixel = viewport.viewerElementToImageCoordinates(viewerTopRight);
-            pointEqual(assert, viewportPixel, imageTopRight, 'Viewer top right has viewport pixel coordinates imageWidth,0.');
+            pointEqual(viewportPixel, imageTopRight, 'Viewer top right has viewport pixel coordinates imageWidth,0.');
             imagePixel = tiledImage.viewerElementToImageCoordinates(viewerTopRight);
-            pointEqual(assert, imagePixel, imageTopRight, 'Viewer top right has image pixel coordinates imageWidth,0.');
+            pointEqual(imagePixel, imageTopRight, 'Viewer top right has image pixel coordinates imageWidth,0.');
 
-            checkPoint(assert, ' after opening');
+            checkPoint(' after opening');
             viewer.addHandler('animation-finish', function animationHandler() {
                 viewer.removeHandler('animation-finish', animationHandler);
-                checkPoint(assert, ' after zoom and pan');
+                checkPoint(' after zoom and pan');
                 done();
             });
             viewer.viewport.zoomTo(0.8).panTo(new OpenSeadragon.Point(0.1, 0.2));
         });
         viewer.open('/test/data/testpattern.dzi');
+        await finished;
     });
 
 
     // ---------
-    QUnit.test('Multiple images coordinates conversion', function (assert) {
-        const done = assert.async();
+    test('Multiple images coordinates conversion', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         viewer.addHandler("open", function () {
             const viewport = viewer.viewport;
             const tiledImage1 = viewer.world.getItemAt(0);
@@ -122,11 +123,11 @@
 
             const point0_0 = new OpenSeadragon.Point(0, 0);
             let point = viewport.viewerElementToViewportCoordinates(point0_0);
-            pointEqual(assert, point, point0_0, 'When opening, viewer coordinate 0,0 is also point 0,0');
+            pointEqual(point, point0_0, 'When opening, viewer coordinate 0,0 is also point 0,0');
             let image1Pixel = tiledImage1.viewerElementToImageCoordinates(point0_0);
-            pointEqual(assert, image1Pixel, point0_0, 'When opening, viewer coordinate 0,0 is also image 1 pixel 0,0');
+            pointEqual(image1Pixel, point0_0, 'When opening, viewer coordinate 0,0 is also image 1 pixel 0,0');
             let image2Pixel = tiledImage2.viewerElementToImageCoordinates(point0_0);
-            pointEqual(assert, image2Pixel,
+            pointEqual(image2Pixel,
                     new OpenSeadragon.Point(-2 * imageWidth, -2 * imageHeight),
                     'When opening, viewer coordinates 0,0 is also image 2 pixel -2*imageWidth, -2*imageHeight');
 
@@ -135,22 +136,22 @@
             const viewerBottomRight = new OpenSeadragon.Point(viewerWidth, viewerHeight);
 
             point = viewport.viewerElementToViewportCoordinates(viewerBottomRight);
-            pointEqual(assert, point, new OpenSeadragon.Point(1.5, 1.5),
+            pointEqual(point, new OpenSeadragon.Point(1.5, 1.5),
                     'Viewer bottom right has viewport coordinates 1.5,1.5.');
             image1Pixel = tiledImage1.viewerElementToImageCoordinates(viewerBottomRight);
-            pointEqual(assert, image1Pixel,
+            pointEqual(image1Pixel,
                     new OpenSeadragon.Point(imageWidth * 1.5, imageHeight * 1.5),
                     'Viewer bottom right has image 1 pixel coordinates imageWidth * 1.5, imageHeight * 1.5');
             image2Pixel = tiledImage2.viewerElementToImageCoordinates(viewerBottomRight);
-            pointEqual(assert, image2Pixel,
+            pointEqual(image2Pixel,
                     new OpenSeadragon.Point(imageWidth, imageHeight),
                     'Viewer bottom right has image 2 pixel coordinates imageWidth,imageHeight.');
 
 
-            checkPoint(assert, ' after opening');
+            checkPoint(' after opening');
             viewer.addHandler('animation-finish', function animationHandler() {
                 viewer.removeHandler('animation-finish', animationHandler);
-                checkPoint(assert, ' after zoom and pan');
+                checkPoint(' after zoom and pan');
                 done();
             });
             viewer.viewport.zoomTo(0.8).panTo(new OpenSeadragon.Point(0.1, 0.2));
@@ -165,12 +166,13 @@
                 width: 0.5
             }
         ]);
+        await finished;
     });
 
 
     // ---------
-    QUnit.test('Multiple images coordinates conversion with viewport rotation', function (assert) {
-        const done = assert.async();
+    test('Multiple images coordinates conversion with viewport rotation', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         viewer.addHandler("open", function () {
             const viewport = viewer.viewport;
             const tiledImage1 = viewer.world.getItemAt(0);
@@ -185,31 +187,31 @@
 
             const point0_0 = new OpenSeadragon.Point(0, 0);
             let point = viewport.viewerElementToViewportCoordinates(viewerMiddleTop);
-            pointEqual(assert, point, point0_0, 'When opening, viewer middle top is also viewport 0,0');
+            pointEqual(point, point0_0, 'When opening, viewer middle top is also viewport 0,0');
             let image1Pixel = tiledImage1.viewerElementToImageCoordinates(viewerMiddleTop);
-            pointEqual(assert, image1Pixel, point0_0, 'When opening, viewer middle top is also image 1 pixel 0,0');
+            pointEqual(image1Pixel, point0_0, 'When opening, viewer middle top is also image 1 pixel 0,0');
             let image2Pixel = tiledImage2.viewerElementToImageCoordinates(viewerMiddleTop);
-            pointEqual(assert, image2Pixel,
+            pointEqual(image2Pixel,
                     new OpenSeadragon.Point(-2 * imageWidth, -2 * imageHeight),
                     'When opening, viewer middle top is also image 2 pixel -2*imageWidth, -2*imageHeight');
 
             point = viewport.viewerElementToViewportCoordinates(viewerMiddleBottom);
-            pointEqual(assert, point, new OpenSeadragon.Point(1.5, 1.5),
+            pointEqual(point, new OpenSeadragon.Point(1.5, 1.5),
                     'Viewer middle bottom has viewport coordinates 1.5,1.5.');
             image1Pixel = tiledImage1.viewerElementToImageCoordinates(viewerMiddleBottom);
-            pointEqual(assert, image1Pixel,
+            pointEqual(image1Pixel,
                     new OpenSeadragon.Point(imageWidth * 1.5, imageHeight * 1.5),
                     'Viewer middle bottom has image 1 pixel coordinates imageWidth * 1.5, imageHeight * 1.5');
             image2Pixel = tiledImage2.viewerElementToImageCoordinates(viewerMiddleBottom);
-            pointEqual(assert, image2Pixel,
+            pointEqual(image2Pixel,
                     new OpenSeadragon.Point(imageWidth, imageHeight),
                     'Viewer middle bottom has image 2 pixel coordinates imageWidth,imageHeight.');
 
 
-            checkPoint(assert, ' after opening');
+            checkPoint(' after opening');
             viewer.addHandler('animation-finish', function animationHandler() {
                 viewer.removeHandler('animation-finish', animationHandler);
-                checkPoint(assert, ' after zoom and pan');
+                checkPoint(' after zoom and pan');
 
                 //Restore rotation
                 viewer.viewport.setRotation(0, true);
@@ -228,11 +230,12 @@
                 width: 0.5
             }
         ]);
+        await finished;
     });
 
     // ----------
-    QUnit.test('ZoomRatio 1 image', function (assert) {
-        const done = assert.async();
+    test('ZoomRatio 1 image', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         viewer.addHandler("open", function () {
 
             const viewport = viewer.viewport;
@@ -252,10 +255,10 @@
                 const expectedViewportZoom = viewport.getZoom(true);
                 const actualImageZoom = viewport.viewportToImageZoom(
                         expectedViewportZoom);
-                Util.assessNumericValue(assert, actualImageZoom, expectedImageZoom, precision);
+                Util.assessNumericValue(actualImageZoom, expectedImageZoom, precision);
 
                 const actualViewportZoom = viewport.imageToViewportZoom(actualImageZoom);
-                Util.assessNumericValue(assert, actualViewportZoom, expectedViewportZoom, precision);
+                Util.assessNumericValue(actualViewportZoom, expectedViewportZoom, precision);
             }
 
             checkZoom();
@@ -271,11 +274,12 @@
         });
 
         viewer.open('/test/data/testpattern.dzi');
+        await finished;
     });
 
     // ----------
-    QUnit.test('ZoomRatio 2 images', function (assert) {
-        const done = assert.async();
+    test('ZoomRatio 2 images', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         viewer.addHandler("open", function () {
 
             const viewport = viewer.viewport;
@@ -298,12 +302,12 @@
                 const expectedViewportZoom = viewport.getZoom(true);
                 const actualImageZoom = image.viewportToImageZoom(
                         expectedViewportZoom);
-                Util.assessNumericValue(assert, actualImageZoom, expectedImageZoom,
+                Util.assessNumericValue(actualImageZoom, expectedImageZoom,
                         precision);
 
                 const actualViewportImage1Zoom = image.imageToViewportZoom(actualImageZoom);
                 Util.assessNumericValue(
-                        assert, actualViewportImage1Zoom, expectedViewportZoom, precision);
+                        actualViewportImage1Zoom, expectedViewportZoom, precision);
             }
 
             checkZoom(image1);
@@ -329,6 +333,7 @@
                 width: 0.5
             }
         ]);
+        await finished;
     });
 
-})();
+});

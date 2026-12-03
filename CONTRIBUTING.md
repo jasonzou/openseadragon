@@ -16,10 +16,9 @@ If you're new to open source in general, check out [GitHub's open source intro g
 
 ### First Time Setup
 
-All command-line operations for building and testing OpenSeadragon are scripted using [Grunt](https://gruntjs.com/) which is based on [Node.js](https://nodejs.org/). To get set up:
+The build and test tooling is based on [Node.js](https://nodejs.org/) and [Vite](https://vite.dev/). To get set up:
 
 1. Install Node 22.13+ or 24+, if you haven't already (available at the link above)
-1. Install the Grunt command line runner (if you haven't already); on the command line, run `npm install -g grunt-cli`
 1. Clone the openseadragon repository
 1. On the command line, go in to the openseadragon folder
 1. Run `npm install`
@@ -29,23 +28,21 @@ continue reading for build and test instructions.
 
 ### Building from Source
 
-To build, just run (on the command line, in the openseadragon folder):
+The library is bundled by Vite from the sources in `src/` (ES5 JavaScript modules that attach to the global `OpenSeadragon` namespace, plus TypeScript modules that are migrated over one by one; see `src/index.ts` for the full, ordered list). To build, just run (on the command line, in the openseadragon folder):
 
-    grunt
+    npm run build
 
-If you want Grunt to watch your source files and rebuild every time you change one, use:
+This produces `build/openseadragon/openseadragon.js` (UMD bundle with source map), `openseadragon.min.js` and `openseadragon.d.ts` (the published type declarations, generated from `types/index.d.ts` and the TypeScript sources).
 
-    grunt watch
+To have the sources watched and rebuilt every time you change one, and also run a server for you to test in:
 
-To have it watch your source files and also run a server for you to test in:
-
-    grunt dev
+    npm run dev
 
 The built files appear in the `build` folder.
 
-If you want to build tar and zip files for distribution (they will also appear in the `build` folder), use:
+To also build tar and zip files for distribution (they will also appear in the `build` folder), use (this one task still uses [Grunt](https://gruntjs.com/); run `npm install -g grunt-cli` once if you don't have it):
 
-    grunt package
+    npm run package
 
 Note that the `build` folder is masked with .gitignore; it's just for your local use, and won't be checked in to the repository.
 
@@ -54,6 +51,17 @@ You can also publish the built version to the site-build repository. This assume
     grunt publish
 
 ... which will delete the existing openseadragon folder, along with the .zip and .tar.gz files, out of the site-build folder and replace them with newly built ones from the source in this repository; you'll then need to commit the changes to site-build.
+
+### Migrating a Module to TypeScript
+
+The sources are being migrated from ES5 JavaScript to TypeScript one module at a time, while keeping the `OpenSeadragon` namespace and the single UMD bundle unchanged. To convert `src/foo.js`:
+
+1. Rename it to `src/foo.ts` (keep the license header) and turn the constructor and its prototype into an exported class that imports the namespace: `import $ from "./openseadragon.js"; export class Foo {...}; $.Foo = Foo;`. Keep the JSDoc comments, they are the API documentation. TypeScript is lowered back to ES5 in the build, so the class stays callable without `new` and its prototype methods stay enumerable, which the remaining ES5 sources rely on when they inherit with `$.Base.apply(this, args)` and `$.extend(Sub.prototype, Base.prototype)`.
+1. In `src/index.ts`, import the module without the `.js` extension; the file also documents the module order, which is significant.
+1. In `types/index.d.ts`, replace the hand-written `class Foo` declaration with an alias pair to the class (`var Foo: typeof TS$Foo; type Foo = TS$Foo;`) and add the matching `import { Foo as TS$Foo } from "../src/foo";` at the top. The build replaces the alias with the declaration generated from the source.
+1. Run `npm test`, which lints, type checks, builds, runs the QUnit suite and checks the type declarations.
+
+TypeScript sources get their types from `src/openseadragon.d.ts`, which points at `types/index.d.ts`; it goes away once `openseadragon.js` itself is converted.
 
 ### Bundle Size Analysis
 
@@ -72,36 +80,34 @@ The bundle size check runs automatically in CI/CD, and PRs will fail if bundle s
 
 ### Testing
 
-Our tests are based on [QUnit](https://qunitjs.com/) and [Puppeteer](https://github.com/GoogleChrome/puppeteer); they're both installed when you run `npm install`. To run on the command line:
+Our tests run with [Vitest](https://vitest.dev/) in browser mode, in headless Chromium driven by [Playwright](https://playwright.dev/); both are installed when you run `npm install`, apart from the browser itself, which you install once with:
 
-    grunt test
+    npx playwright install chromium
+
+To run them against a fresh build (after linting and type checking) on the command line:
+
+    npm test
 
 To test a specific module only (`navigator` here):
 
-    grunt test --module="navigator"
+    npm test -- --module="navigator"
 
 > [!TIP]
-> The argument can be found
-> for example in the module definition: `QUnit.module('<name here>', ...`
+> The argument is the name of a top-level `describe()` block, e.g. `describe('navigator', ...`
+> in `test/modules/navigator.js`. Drawer-specific modules are named after their drawer, e.g. `Drawer-webgl`.
 
-If you wish to work interactively with the tests or test your changes:
+If you wish to work interactively with the tests or test your changes, build once (`npm run build`) and start Vitest in watch mode:
 
-    grunt connect watch
+    npm run test:watch
 
-and open `http://localhost:8000/test/test.html` in your browser.
+It re-runs the affected tests whenever a source or test file changes; add `-- --browser.headless=false` to watch them run in a visible browser. Vitest serves the tests on port 8000 (the IIIF fixtures in `test/data` refer to `http://localhost:8000`), so stop `npm run dev` first.
 
-Another good page, if you want to interactively test out your changes, is `http://localhost:8000/test/demo/basic.html`.
+To interactively test out your changes in a page, run `npm run dev` and open `http://localhost:8000/test/demo/basic.html`.
 
-
-> [!NOTE]
-> corresponding npm commands for the above are:
->  - npm run test
->  - npm run test -- --module="navigator"
->  - npm run dev
 
 You can also get a report of the tests' code coverage:
 
-    grunt coverage
+    npm run coverage
 
 The report shows up at `coverage/index.html` viewable in a browser.
 
@@ -116,11 +122,10 @@ The report shows up at `coverage/index.html` viewable in a browser.
 
 This project is now compatible with direct installation of forked Github repos/branches via npm/yarn (possible because of the new [prepare](https://docs.npmjs.com/misc/scripts) command).  This enables quick testing of a bugfix or feature addition via a forked repo.  In order to do this:
 
-1. Install the Grunt command line runner (if you haven't already); on the command line, run `npm install -g grunt-cli` (or `yarn global add grunt-cli`)
 1. Remove any currently installed openseadragon package via `npm uninstall openseadragon` or `yarn remove openseadragon`
 1. Add the specific forked repo/branch by running `npm install git://github.com/username/openseadragon.git#branch-name` or `yarn add git://github.com/username/openseadragon.git#branch-name`. Make sure to replace username and branch-name with proper targets.
 
-During installation, the package should be correctly built via grunt and can then be used via `import Openseadragon from 'openseadragon'` or `var Openseadragon = require('openseadragon')` statements as if the official package were installed.
+During installation, the package should be correctly built via Vite and can then be used via `import Openseadragon from 'openseadragon'` or `var Openseadragon = require('openseadragon')` statements as if the official package were installed.
 
 ### Async Debugging
 Some things like data loading and processing is asynchronous. To debug, you can use ``OpenSeadragon.trace(...)``

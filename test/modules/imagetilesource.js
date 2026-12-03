@@ -1,47 +1,38 @@
-/* global QUnit, $, testLog */
+import { describe, expect, test } from "vitest";
+/* global $, testLog */
 
-(function () {
-    QUnit.module('ImageTileSource');
+describe('ImageTileSource', function() {
 
-    QUnit.test('supports', function(assert) {
-        assert.ok(
-            OpenSeadragon.ImageTileSource.prototype.supports({ type: 'image' }),
-            'should return true for type image'
-        );
-        assert.notOk(
-            OpenSeadragon.ImageTileSource.prototype.supports({ type: 'dzi' }),
-            'should return false for non-image type'
-        );
-        assert.notOk(
-            OpenSeadragon.ImageTileSource.prototype.supports({}),
-            'should return false for empty object'
-        );
+    test('supports', function() {
+        expect(OpenSeadragon.ImageTileSource.prototype.supports({ type: 'image' }), 'should return true for type image').toBeTruthy();
+        expect(OpenSeadragon.ImageTileSource.prototype.supports({ type: 'dzi' }), 'should return false for non-image type').toBeFalsy();
+        expect(OpenSeadragon.ImageTileSource.prototype.supports({}), 'should return false for empty object').toBeFalsy();
     });
 
-    QUnit.test('configure', function(assert) {
+    test('configure', function() {
         var options = { url: 'test.jpg', buildPyramid: false };
         var result = OpenSeadragon.ImageTileSource.prototype.configure(options, 'http://test', null);
-        assert.equal(result, options, 'should return the options object');
+        expect(result, 'should return the options object').toBe(options);
     });
 
-    QUnit.test('equals', function(assert) {
+    test('equals', function() {
         var source1 = new OpenSeadragon.ImageTileSource({ url: 'test.jpg' });
         var source2 = new OpenSeadragon.ImageTileSource({ url: 'test.jpg' });
         var source3 = new OpenSeadragon.ImageTileSource({ url: 'other.jpg' });
 
-        assert.ok(source1.equals(source2), 'same url should be equal');
-        assert.notOk(source1.equals(source3), 'different url should not be equal');
+        expect(source1.equals(source2), 'same url should be equal').toBeTruthy();
+        expect(source1.equals(source3), 'different url should not be equal').toBeFalsy();
     });
 
-    QUnit.test('getTilePostData', function(assert) {
+    test('getTilePostData', function() {
         var source = new OpenSeadragon.ImageTileSource({ url: 'test.jpg' });
         var postData = source.getTilePostData(2, 3, 4);
-        assert.equal(postData.level, 2, 'level should be set');
-        assert.equal(postData.x, 3, 'x should be set');
-        assert.equal(postData.y, 4, 'y should be set');
+        expect(postData.level, 'level should be set').toBe(2);
+        expect(postData.x, 'x should be set').toBe(3);
+        expect(postData.y, 'y should be set').toBe(4);
     });
 
-    QUnit.test('getContext2D deprecated', function(assert) {
+    test('getContext2D deprecated', function() {
     var source = new OpenSeadragon.ImageTileSource({ url: 'test.jpg' });
 
     source._createContext2D = function() {
@@ -61,16 +52,16 @@
 
     OpenSeadragon.console.error = originalError;
 
-    assert.ok(errorLogged, 'should log deprecation warning');
+    expect(errorLogged, 'should log deprecation warning').toBeTruthy();
 });
 
-    QUnit.test('downloadTileAbort', function(assert) {
+    test('downloadTileAbort', function() {
         var source = new OpenSeadragon.ImageTileSource({ url: 'test.jpg' });
         source.downloadTileAbort({});
-        assert.ok(true, 'downloadTileAbort should not throw');
+        expect(true, 'downloadTileAbort should not throw').toBeTruthy();
     });
 
-    QUnit.test('getTileUrl for non-max level', function(assert) {
+    test('getTileUrl for non-max level', function() {
         var source = new OpenSeadragon.ImageTileSource({
             url: '/test/data/A.png',
             buildPyramid: false
@@ -80,56 +71,53 @@
 
         var url = source.getTileUrl(0, 0, 0);
         // Non-max levels get query params appended even with buildPyramid: false
-        assert.ok(
-            url.indexOf('/test/data/A.png') === 0,
-            'non-max level URL starts with original url'
-        );
-        assert.ok(
-            url.indexOf('?l=0') !== -1,
-            'non-max level URL includes level parameter'
-        );
+        expect(url.indexOf('/test/data/A.png') === 0, 'non-max level URL starts with original url').toBeTruthy();
+        expect(url.indexOf('?l=0') !== -1, 'non-max level URL includes level parameter').toBeTruthy();
     });
 
-    QUnit.test('builds a pyramid by default', function(assert) {
-        var done = assert.async();
+    test('builds a pyramid by default', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         var source = new OpenSeadragon.ImageTileSource({ url: '/test/data/A.png' });
         source.addHandler('ready', function() {
-            assert.ok(source.levels.length > 1, 'should build lower levels');
-            assert.equal(source.maxLevel, source.levels.length - 1, 'maxLevel should be the top level');
+            expect.soft(source.levels.length > 1, 'should build lower levels').toBeTruthy();
+            expect.soft(source.maxLevel, 'maxLevel should be the top level').toBe(source.levels.length - 1);
             done();
         });
+        await finished;
     });
 
-    QUnit.test('buildPyramid: false keeps a single level', function(assert) {
-        var done = assert.async();
+    test('buildPyramid: false keeps a single level', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         var source = new OpenSeadragon.ImageTileSource({ url: '/test/data/A.png', buildPyramid: false });
         source.addHandler('ready', function() {
-            assert.equal(source.levels.length, 1, 'should only have the full-size level');
+            expect.soft(source.levels.length, 'should only have the full-size level').toBe(1);
             done();
         });
+        await finished;
     });
 
-    QUnit.test('builds a pyramid when opened by the viewer', function(assert) {
-        var done = assert.async();
-        $('<div id="imageTileSourceViewer"></div>').appendTo('#qunit-fixture');
+    test('builds a pyramid when opened by the viewer', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
+        $('<div id="imageTileSourceViewer"></div>').appendTo('#test-fixture');
         var viewer = OpenSeadragon({
             id: 'imageTileSourceViewer',
             prefixUrl: '/build/openseadragon/images/'
         });
         viewer.addHandler('open', function() {
             var source = viewer.world.getItemAt(0).source;
-            assert.ok(source.levels.length > 1, 'should build lower levels');
+            expect.soft(source.levels.length > 1, 'should build lower levels').toBeTruthy();
             viewer.destroy();
             done();
         });
         viewer.open({ type: 'image', url: '/test/data/A.png' });
+        await finished;
     });
 
-    QUnit.test('lower levels are downscaled from the level above', function(assert) {
-        var done = assert.async();
+    test('lower levels are downscaled from the level above', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         var source = new OpenSeadragon.ImageTileSource({ url: '/test/data/A.png' });
         source.addHandler('ready', function() {
-            assert.ok(source.maxLevel >= 2, 'needs at least three levels');
+            expect.soft(source.maxLevel >= 2, 'needs at least three levels').toBeTruthy();
             var level = source.maxLevel - 2;
             var sourceWidths = [];
             var createContext2D = source._createContext2D;
@@ -145,21 +133,22 @@
                     result = data;
                 },
                 fail: function(message) {
-                    assert.ok(false, message);
+                    expect.soft(false, message).toBeTruthy();
                 }
             });
 
-            assert.deepEqual(sourceWidths, [
+            expect.soft(sourceWidths, 'each level should be drawn from the level above it').toStrictEqual([
                 source.levels[source.maxLevel].width,
                 source.levels[source.maxLevel - 1].width
-            ], 'each level should be drawn from the level above it');
-            assert.equal(result.canvas.width, source.levels[level].width, 'tile width');
-            assert.equal(result.canvas.height, source.levels[level].height, 'tile height');
+            ]);
+            expect.soft(result.canvas.width, 'tile width').toBe(source.levels[level].width);
+            expect.soft(result.canvas.height, 'tile height').toBe(source.levels[level].height);
             done();
         });
+        await finished;
     });
 
-    QUnit.test('getTileUrl for max level returns original url', function(assert) {
+    test('getTileUrl for max level returns original url', function() {
         var source = new OpenSeadragon.ImageTileSource({
             url: '/test/data/A.png',
             buildPyramid: false
@@ -168,7 +157,7 @@
         source.maxLevel = 0;
 
         var url = source.getTileUrl(source.maxLevel, 0, 0);
-        assert.equal(url, '/test/data/A.png', 'max level should return original url');
+        expect(url, 'max level should return original url').toBe('/test/data/A.png');
     });
 
-})();
+});

@@ -1,71 +1,72 @@
-/* global QUnit, $, testLog */
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
+/* global $, testLog */
 
-(function() {
+describe('World', function() {
     let viewer;
 
-    QUnit.module('World', {
-        beforeEach: function () {
-            $('<div id="example"></div>').appendTo("#qunit-fixture");
+    beforeEach(function () {
+        $('<div id="example"></div>').appendTo("#test-fixture");
 
-            testLog.reset();
+        testLog.reset();
 
-            viewer = OpenSeadragon({
-                id:            'example',
-                prefixUrl:     '/build/openseadragon/images/',
-                springStiffness: 100 // Faster animation = faster tests
-            });
-        },
-        afterEach: function () {
-            if (viewer){
-                viewer.destroy();
-            }
+        viewer = OpenSeadragon({
+            id:            'example',
+            prefixUrl:     '/build/openseadragon/images/',
+            springStiffness: 100 // Faster animation = faster tests
+        });
+    });
 
-            viewer = null;
+    afterEach(function () {
+        if (viewer){
+            viewer.destroy();
         }
+
+        viewer = null;
     });
 
     // ----------
-    const checkBounds = function(assert, expected, message) {
+    const checkBounds = function(expected, message) {
         const bounds = viewer.world.getHomeBounds();
-        assert.ok(bounds.equals(expected), message + ' ' + bounds.toString());
+        expect.soft(bounds.equals(expected), message + ' ' + bounds.toString()).toBeTruthy();
     };
 
     // ----------
-    QUnit.test('adding a tiled image', function(assert) {
-    const done = assert.async();
-        assert.ok(viewer.world, 'World exists');
+    test('adding a tiled image', async function() {
+    const { promise: finished, resolve: done } = Promise.withResolvers();
+        expect(viewer.world, 'World exists').toBeTruthy();
 
         viewer.world.addHandler('add-item', function(event) {
-            assert.ok(event, 'add-item handler received event data');
-            assert.equal(event.eventSource, viewer.world, 'sender of add-item event was world');
-            assert.ok(event.item, 'add-item event includes item');
-            assert.equal(viewer.world.getItemCount(), 1, 'there is now 1 item');
-            assert.equal(event.item, viewer.world.getItemAt(0), 'item is accessible via getItemAt');
-            assert.equal(viewer.world.getIndexOfItem(event.item), 0, 'item index is 0');
+            expect.soft(event, 'add-item handler received event data').toBeTruthy();
+            expect.soft(event.eventSource, 'sender of add-item event was world').toBe(viewer.world);
+            expect.soft(event.item, 'add-item event includes item').toBeTruthy();
+            expect.soft(viewer.world.getItemCount(), 'there is now 1 item').toBe(1);
+            expect.soft(event.item, 'item is accessible via getItemAt').toBe(viewer.world.getItemAt(0));
+            expect.soft(viewer.world.getIndexOfItem(event.item), 'item index is 0').toBe(0);
             done();
         });
 
-        assert.equal(viewer.world.getItemCount(), 0, 'no items to start with');
+        expect(viewer.world.getItemCount(), 'no items to start with').toBe(0);
 
         viewer.open('/test/data/testpattern.dzi');
+    await finished;
     });
 
     // ----------
-    QUnit.test('metrics', function(assert) {
-        const done = assert.async();
+    test('metrics', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         viewer.addHandler('open', function(event) {
-            checkBounds(assert, new OpenSeadragon.Rect(0, 0, 4, 4), 'bounds after open');
+            checkBounds(new OpenSeadragon.Rect(0, 0, 4, 4), 'bounds after open');
 
             const expectedContentFactor = viewer.world.getItemAt(1).getContentSize().x / 2;
-            assert.equal(viewer.world.getContentFactor(), expectedContentFactor, 'content factor has changed');
+            expect.soft(viewer.world.getContentFactor(), 'content factor has changed').toBe(expectedContentFactor);
 
             viewer.world.addHandler('metrics-change', function metricsChangeHandler(event) {
                 viewer.world.removeHandler('metrics-change', metricsChangeHandler);
-                assert.ok(event, 'metrics-change handler received event data');
-                assert.equal(event.eventSource, viewer.world, 'sender of metrics-change event was world');
-                checkBounds(assert, new OpenSeadragon.Rect(0, 0, 7, 12), 'bounds after position');
+                expect.soft(event, 'metrics-change handler received event data').toBeTruthy();
+                expect.soft(event.eventSource, 'sender of metrics-change event was world').toBe(viewer.world);
+                checkBounds(new OpenSeadragon.Rect(0, 0, 7, 12), 'bounds after position');
                 viewer.world.getItemAt(0).setWidth(20);
-                checkBounds(assert, new OpenSeadragon.Rect(0, 0, 20, 20), 'bounds after size');
+                checkBounds(new OpenSeadragon.Rect(0, 0, 20, 20), 'bounds after size');
 
                 done();
             });
@@ -73,8 +74,8 @@
             viewer.world.getItemAt(1).setPosition(new OpenSeadragon.Point(5, 10));
         });
 
-        checkBounds(assert, new OpenSeadragon.Rect(0, 0, 1, 1), 'default bounds');
-        assert.equal(viewer.world.getContentFactor(), 1, 'default content factor');
+        checkBounds(new OpenSeadragon.Rect(0, 0, 1, 1), 'default bounds');
+        expect(viewer.world.getContentFactor(), 'default content factor').toBe(1);
 
         viewer.open([
             {
@@ -85,27 +86,28 @@
                 width: 2
             }
         ]);
+        await finished;
     });
 
     // ----------
-    QUnit.test('remove/reorder tiled images', function(assert) {
-        const done = assert.async();
+    test('remove/reorder tiled images', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         let handlerCount = 0;
 
         viewer.addHandler('open', function(event) {
-            assert.equal(viewer.world.getItemCount(), 3, 'there are now 3 items');
+            expect.soft(viewer.world.getItemCount(), 'there are now 3 items').toBe(3);
             const item0 = viewer.world.getItemAt(0);
             const item1 = viewer.world.getItemAt(1);
 
             viewer.world.addHandler('item-index-change', function(event) {
                 handlerCount++;
-                assert.ok(event, 'item-index-change handler received event data');
-                assert.equal(event.eventSource, viewer.world, 'sender of item-index-change event was world');
-                assert.equal(event.item, item0, 'item-index-change event includes correct item');
-                assert.equal(event.newIndex, 1, 'item-index-change event includes correct newIndex');
-                assert.equal(event.previousIndex, 0, 'item-index-change event includes correct previousIndex');
-                assert.equal(viewer.world.getItemAt(0), item1, 'item1 is now at index 0');
-                assert.equal(viewer.world.getItemAt(1), item0, 'item0 is now at index 1');
+                expect.soft(event, 'item-index-change handler received event data').toBeTruthy();
+                expect.soft(event.eventSource, 'sender of item-index-change event was world').toBe(viewer.world);
+                expect.soft(event.item, 'item-index-change event includes correct item').toBe(item0);
+                expect.soft(event.newIndex, 'item-index-change event includes correct newIndex').toBe(1);
+                expect.soft(event.previousIndex, 'item-index-change event includes correct previousIndex').toBe(0);
+                expect.soft(viewer.world.getItemAt(0), 'item1 is now at index 0').toBe(item1);
+                expect.soft(viewer.world.getItemAt(1), 'item0 is now at index 1').toBe(item0);
             });
 
             viewer.world.setItemIndex(item0, 1);
@@ -113,11 +115,11 @@
             viewer.world.addHandler('remove-item', function removeHandler(event) {
                 viewer.world.removeHandler('remove-item', removeHandler);
                 handlerCount++;
-                assert.ok(event, 'remove-item handler received event data');
-                assert.equal(event.eventSource, viewer.world, 'sender of remove-item event was world');
-                assert.equal(event.item, item1, 'remove-item event includes correct item');
-                assert.equal(viewer.world.getItemCount(), 2, 'after removal, only two items remain');
-                assert.equal(viewer.world.getItemAt(0), item0, 'item0 is now at index 0');
+                expect.soft(event, 'remove-item handler received event data').toBeTruthy();
+                expect.soft(event.eventSource, 'sender of remove-item event was world').toBe(viewer.world);
+                expect.soft(event.item, 'remove-item event includes correct item').toBe(item1);
+                expect.soft(viewer.world.getItemCount(), 'after removal, only two items remain').toBe(2);
+                expect.soft(viewer.world.getItemAt(0), 'item0 is now at index 0').toBe(item0);
             });
 
             viewer.world.removeItem(item1);
@@ -127,32 +129,33 @@
                 removeCount++;
                 if (removeCount === 2) {
                     handlerCount++;
-                    assert.equal(viewer.world.getItemCount(), 0, 'after removeAll, no items remain');
+                    expect.soft(viewer.world.getItemCount(), 'after removeAll, no items remain').toBe(0);
                 }
             });
 
             viewer.world.removeAll();
 
-            assert.equal(handlerCount, 3, 'correct number of handlers called');
+            expect.soft(handlerCount, 'correct number of handlers called').toBe(3);
             done();
         });
 
-        assert.equal(viewer.world.getItemCount(), 0, 'no items to start with');
+        expect(viewer.world.getItemCount(), 'no items to start with').toBe(0);
 
         viewer.open([
             '/test/data/testpattern.dzi',
             '/test/data/testpattern.dzi',
             '/test/data/testpattern.dzi'
         ]);
+        await finished;
     });
 
     // ----------
-    QUnit.test('draw', function(assert) {
-        const done = assert.async();
+    test('draw', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         let handlerCount = 0;
 
         viewer.addHandler('open', function(event) {
-            assert.equal(viewer.world.needsDraw(), true, 'needs draw after open');
+            expect.soft(viewer.world.needsDraw(), 'needs draw after open').toBe(true);
 
             viewer.addHandler('update-level', function updateHandler() {
                 viewer.removeHandler('update-level', updateHandler);
@@ -161,36 +164,38 @@
 
             viewer.world.update();
 
-            assert.equal(handlerCount, 1, 'correct number of handlers called');
+            expect.soft(handlerCount, 'correct number of handlers called').toBe(1);
             done();
         });
 
-        assert.equal(viewer.world.needsDraw(), false, 'needs no draw at first');
+        expect(viewer.world.needsDraw(), 'needs no draw at first').toBe(false);
 
         viewer.open('/test/data/testpattern.dzi');
+        await finished;
     });
 
     // ----------
-    QUnit.test('resetItems', function(assert) {
-        const done = assert.async();
+    test('resetItems', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         viewer.addHandler('tiled-image-drawn', function updateHandler() {
             viewer.removeHandler('tiled-image-drawn', updateHandler);
-            assert.ok(viewer.tileCache.numTilesLoaded() > 0, 'we have tiles after tiled-image-drawn');
+            expect.soft(viewer.tileCache.numTilesLoaded() > 0, 'we have tiles after tiled-image-drawn').toBeTruthy();
             viewer.world.resetItems();
-            assert.equal(viewer.tileCache.numTilesLoaded(), 0, 'no tiles after reset');
+            expect.soft(viewer.tileCache.numTilesLoaded(), 'no tiles after reset').toBe(0);
             done();
         });
 
-        assert.equal(viewer.tileCache.numTilesLoaded(), 0, 'no tiles at start');
+        expect(viewer.tileCache.numTilesLoaded(), 'no tiles at start').toBe(0);
 
         viewer.open('/test/data/testpattern.dzi');
+        await finished;
     });
 
     // ----------
-    QUnit.test('arrange', function(assert) {
-        const done = assert.async();
+    test('arrange', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         viewer.addHandler('open', function(event) {
-            checkBounds(assert, new OpenSeadragon.Rect(0, 0, 1, 1), 'all stacked');
+            checkBounds(new OpenSeadragon.Rect(0, 0, 1, 1), 'all stacked');
 
             viewer.world.arrange({
                 layout: 'horizontal',
@@ -199,7 +204,7 @@
                 tileMargin: 0.5
             });
 
-            checkBounds(assert, new OpenSeadragon.Rect(0, 0, 4, 1), 'one horizontal row');
+            checkBounds(new OpenSeadragon.Rect(0, 0, 4, 1), 'one horizontal row');
 
             viewer.world.arrange({
                 layout: 'horizontal',
@@ -208,7 +213,7 @@
                 tileMargin: 0.5
             });
 
-            checkBounds(assert, new OpenSeadragon.Rect(0, 0, 2.5, 2.5), 'grid');
+            checkBounds(new OpenSeadragon.Rect(0, 0, 2.5, 2.5), 'grid');
 
             viewer.world.arrange({
                 layout: 'vertical',
@@ -217,7 +222,7 @@
                 tileMargin: 0.5
             });
 
-            checkBounds(assert, new OpenSeadragon.Rect(0, 0, 1, 4), 'one vertical column');
+            checkBounds(new OpenSeadragon.Rect(0, 0, 1, 4), 'one vertical column');
 
             viewer.world.arrange({
                 layout: 'horizontal',
@@ -227,7 +232,7 @@
                 tileMargin: 0.5
             });
 
-            checkBounds(assert, new OpenSeadragon.Rect(0, 0, 4, 1), 'three horizontal columns (one horizontal row)');
+            checkBounds(new OpenSeadragon.Rect(0, 0, 4, 1), 'three horizontal columns (one horizontal row)');
 
             viewer.world.arrange({
                 layout: 'vertical',
@@ -237,7 +242,7 @@
                 tileMargin: 0.5
             });
 
-            checkBounds(assert, new OpenSeadragon.Rect(0, 0, 1, 4), 'three vertical rows (one vertical column)');
+            checkBounds(new OpenSeadragon.Rect(0, 0, 1, 4), 'three vertical rows (one vertical column)');
 
             done();
         });
@@ -247,6 +252,7 @@
             '/test/data/testpattern.dzi',
             '/test/data/testpattern.dzi'
         ]);
+        await finished;
     });
 
-})();
+});

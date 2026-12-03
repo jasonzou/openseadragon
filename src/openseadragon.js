@@ -932,7 +932,6 @@
   *
   */
 
-/* eslint-disable no-redeclare */
 function OpenSeadragon( options ){
     return new OpenSeadragon.Viewer( options );
 }
@@ -3097,25 +3096,6 @@ function OpenSeadragon( options ){
     };
 }(OpenSeadragon));
 
-
-// Universal Module Definition, supports CommonJS, AMD and simple script tag
-(function (root, $) {
-    if (typeof define === 'function' && define.amd) {
-        // expose as amd module
-        define([], function () {
-            return $;
-        });
-    } else if (typeof module === 'object' && module.exports) {
-        // expose as commonjs module
-        module.exports = $;
-    } else {
-        if (!root) {
-            root = typeof window === 'object' && window;
-            if (!root) {
-                $.console.error("OpenSeadragon must run in browser environment!");
-            }
-        }
-        // expose as window.OpenSeadragon
-        root.OpenSeadragon = $;
-    }
-}(this, OpenSeadragon));
+// The namespace is exposed to AMD, CommonJS and plain script tag consumers by
+// the UMD wrapper Vite generates around the bundle (see vite.config.mjs).
+export default OpenSeadragon;

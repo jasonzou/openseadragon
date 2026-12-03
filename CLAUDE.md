@@ -1,0 +1,24 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+@AGENTS.md
+
+The file imported above (AGENTS.md) is the main reference: commands, how the build is wired, test layout, conventions and how to migrate a module to TypeScript. This file adds only the runtime architecture.
+
+## Runtime architecture
+
+OpenSeadragon is a deep-zoom image viewer. A few object graphs make up most of it:
+
+- **`Viewer`** (`src/viewer.js`, the largest file) owns everything. Its constructor creates the `MouseTracker`s (input), the `World`, the `Viewport`, a shared `ImageLoader` (a request queue limited by `imageLoaderLimit`), a shared `TileCache`, the drawer, and optionally the `Navigator` (a mini-map that is itself a `Viewer` subclass) and the `ReferenceStrip`. Defaults for every option are in `$.DEFAULT_SETTINGS` in `src/openseadragon.js`, which also holds the shared utilities (`$.extend`, `$.makeAjaxRequest`, browser detection and so on).
+- **The render loop.** `scheduleUpdate`/`updateMulti` in `viewer.js` run on `requestAnimationFrame`. Each frame advances the viewport's `Spring`s (animated center and zoom), then calls `world.update()`, which calls `TiledImage.update()` on each image (choosing the tiles a level needs and queueing loads), then `world.draw()`, which hands the tiles to the drawer.
+- **`World`** holds the ordered list of `TiledImage`s (multi-image, collections, sequence mode). Each **`TiledImage`** links a `TileSource` to a position in viewport coordinates and loads tiles through `ImageLoader` (`_loadTile` → `_setTileLoaded`) into `TileCache`.
+- **Tile sources.** `TileSource` is the base class; formats (DZI, IIIF, IIP, Iris, OSM, TMS, Zoomify, Legacy, Image) inherit from it with `$.TileSource.apply(this, …)` and each provides `supports(data, url)`. `$.TileSource.determineType` tries every registered format's `supports` to choose the class for a URL or descriptor. Every new tile source format follows this pattern.
+- **Drawers.** `DrawerBase` is the base; `HTMLDrawer`, `CanvasDrawer` and `WebGLDrawer` are implementations, chosen by `$.determineDrawer` from the `drawer` option (a list of candidates is tried in order, with fallback).
+- **Coordinate systems.** `Viewport` converts between viewport coordinates (image width = 1), image pixels and web/window pixels. `Point`, `Rect` and `Mat3` are the geometry primitives, and they are already TypeScript.
+- **Events.** `Viewer`, `World`, `TiledImage`, `TileSource` and `Button` mix in `EventSource` (`addHandler`/`raiseEvent`). Event names and payloads are documented as JSDoc `@event` blocks, which feed the API docs, so keep those blocks in sync when you change an event.
+
+## Other notes from CONTRIBUTING.md
+
+- API docs are built from JSDoc in the separate `site-build` repo (`grunt publish` here, then `grunt doc` / `grunt dev` there).
+- Pull request reviews (`.github/copilot-instructions.md`) check that every public API change appears in the type declarations and in `test-dts/index.test-d.ts`.

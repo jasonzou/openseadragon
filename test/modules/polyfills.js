@@ -1,15 +1,14 @@
-/* global QUnit, $, testLog */
+import { beforeEach, describe, expect, test } from "vitest";
+/* global $, testLog */
 
-( function() {
+describe('Polyfills', function() {
 
-    QUnit.module( 'Polyfills', {
-        beforeEach: function() {
-            testLog.reset();
-        }
-    } );
+    beforeEach(function() {
+        testLog.reset();
+    });
 
     // ----------
-    QUnit.test( 'pageScroll', function(assert) {
+    test( 'pageScroll', function() {
         // Setup
         const origWidth = $( "body" ).width(),
             origHeight = $( "body" ).height();
@@ -23,32 +22,30 @@
         const originalGetPageScroll = OpenSeadragon.getPageScroll;
 
         let scroll = OpenSeadragon.getPageScroll();
-        assert.equal( scroll.x, 0, "Scroll should be 0 at beginning." );
-        assert.equal( scroll.y, 0, "Scroll should be 0 at beginning." );
+        expect(scroll.x, "Scroll should be 0 at beginning.").toBe(0);
+        expect(scroll.y, "Scroll should be 0 at beginning.").toBe(0);
 
         // If window.pageXOffset is not supported, the getPageScroll method should
         // not have been redefined
         if ( typeof ( window.pageXOffset ) != "number" ) {
-            assert.equal( originalGetPageScroll, OpenSeadragon.getPageScroll,
-                "OpenSeadragon.getPageScroll must not be redefined when on 0,0" +
-                " and window API is not supported." );
+            expect(originalGetPageScroll, "OpenSeadragon.getPageScroll must not be redefined when on 0,0" +
+                " and window API is not supported.").toBe(OpenSeadragon.getPageScroll);
         } else {
-            assert.notEqual( originalGetPageScroll, OpenSeadragon.getPageScroll,
-                "OpenSeadragon.getPageScroll must be redefined when window API " +
-                "is supported." );
+            expect(originalGetPageScroll, "OpenSeadragon.getPageScroll must be redefined when window API " +
+                "is supported.").not.toBe(OpenSeadragon.getPageScroll);
         }
 
         $( document ).scrollLeft( 200 );
         $( document ).scrollTop( 100 );
         scroll = originalGetPageScroll();
-        assert.equal( scroll.x, 200, "First call to getScroll." );
-        assert.equal( scroll.y, 100, "First call to getScroll." );
+        expect(scroll.x, "First call to getScroll.").toBe(200);
+        expect(scroll.y, "First call to getScroll.").toBe(100);
 
         $( document ).scrollLeft( 500 );
         $( document ).scrollTop( 600 );
         scroll = OpenSeadragon.getPageScroll();
-        assert.equal( scroll.x, 500, "Second call to getScroll." );
-        assert.equal( scroll.y, 600, "Second call to getScroll." );
+        expect(scroll.x, "Second call to getScroll.").toBe(500);
+        expect(scroll.y, "Second call to getScroll.").toBe(600);
 
 
 
@@ -60,17 +57,15 @@
         $( document ).scrollTop( 0 );
         scroll = new OpenSeadragon.Point( 0, 0 );
         OpenSeadragon.setPageScroll( scroll );
-        assert.equal( $( document ).scrollLeft(), 0, "First call to 0,0 while already on 0,0." );
-        assert.equal( $( document ).scrollTop(), 0, "First call to 0,0 while already on 0,0." );
+        expect($( document ).scrollLeft(), "First call to 0,0 while already on 0,0.").toBe(0);
+        expect($( document ).scrollTop(), "First call to 0,0 while already on 0,0.").toBe(0);
 
         // If window.pageXOffset is not supported, the getPageScroll method should
         // not have been redefined
         if ( typeof ( window.scrollTo ) === "undefined" ) {
-            assert.equal( originalSetPageScroll, OpenSeadragon.setPageScroll,
-                "OpenSeadragon.setPageScroll must not be redefined when not moving." );
+            expect(originalSetPageScroll, "OpenSeadragon.setPageScroll must not be redefined when not moving.").toBe(OpenSeadragon.setPageScroll);
         } else {
-            assert.notEqual( originalSetPageScroll, OpenSeadragon.setPageScroll,
-                "OpenSeadragon.setPageScroll must be redefined when window API is supported." );
+            expect(originalSetPageScroll, "OpenSeadragon.setPageScroll must be redefined when window API is supported.").not.toBe(OpenSeadragon.setPageScroll);
         }
 
 
@@ -79,17 +74,15 @@
         $( document ).scrollTop( 200 );
         scroll = new OpenSeadragon.Point( 100, 200 );
         OpenSeadragon.setPageScroll( scroll );
-        assert.equal( $( document ).scrollLeft(), 100, "First call to 100,200 while already on 100,200." );
-        assert.equal( $( document ).scrollTop(), 200, "First call to 100,200 while already on 100,200." );
+        expect($( document ).scrollLeft(), "First call to 100,200 while already on 100,200.").toBe(100);
+        expect($( document ).scrollTop(), "First call to 100,200 while already on 100,200.").toBe(200);
 
         // If window.pageXOffset is not supported, the getPageScroll method should
         // not have been redefined
         if ( typeof ( window.scrollTo ) === "undefined" ) {
-            assert.equal( originalSetPageScroll, OpenSeadragon.setPageScroll,
-                "OpenSeadragon.setPageScroll must not be redefined when not moving." );
+            expect(originalSetPageScroll, "OpenSeadragon.setPageScroll must not be redefined when not moving.").toBe(OpenSeadragon.setPageScroll);
         } else {
-            assert.notEqual( originalSetPageScroll, OpenSeadragon.setPageScroll,
-                "OpenSeadragon.setPageScroll must be redefined when window API is supported." );
+            expect(originalSetPageScroll, "OpenSeadragon.setPageScroll must be redefined when window API is supported.").not.toBe(OpenSeadragon.setPageScroll);
         }
 
 
@@ -102,20 +95,18 @@
         $( document ).scrollTop( 0 );
         scroll = new OpenSeadragon.Point( 20000, 20000 );
         OpenSeadragon.setPageScroll( scroll );
-        assert.equal( $( document ).scrollLeft(), actualScrollLeft, "First call to position above limits." );
-        assert.equal( $( document ).scrollTop(), actualScrollTop, "First call to position above limits." );
-        assert.notEqual( originalSetPageScroll, OpenSeadragon.setPageScroll,
-            "Even if outside scroll limits, OpenSeadragon.setPageScroll can be " +
-            "reassigned on first call." );
+        expect($( document ).scrollLeft(), "First call to position above limits.").toBe(actualScrollLeft);
+        expect($( document ).scrollTop(), "First call to position above limits.").toBe(actualScrollTop);
+        expect(originalSetPageScroll, "Even if outside scroll limits, OpenSeadragon.setPageScroll can be " +
+            "reassigned on first call.").not.toBe(OpenSeadragon.setPageScroll);
 
 
         const currentSetPageScroll = OpenSeadragon.setPageScroll;
         scroll = new OpenSeadragon.Point( 200, 200 );
         OpenSeadragon.setPageScroll( scroll );
-        assert.equal( $( document ).scrollLeft(), 200, "Second call." );
-        assert.equal( $( document ).scrollTop(), 200, "Second call." );
-        assert.equal( currentSetPageScroll, OpenSeadragon.setPageScroll,
-            "OpenSeadragon.setPageScroll must not be reassigned after first call." );
+        expect($( document ).scrollLeft(), "Second call.").toBe(200);
+        expect($( document ).scrollTop(), "Second call.").toBe(200);
+        expect(currentSetPageScroll, "OpenSeadragon.setPageScroll must not be reassigned after first call.").toBe(OpenSeadragon.setPageScroll);
 
 
         // Teardown
@@ -125,4 +116,4 @@
         $( document ).scrollTop( 0 );
     } );
 
-} )();
+});

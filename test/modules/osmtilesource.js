@@ -1,25 +1,24 @@
-/* global QUnit, OpenSeadragon */
-(function() {
-    QUnit.module('OsmTileSource');
+import { describe, expect, test } from "vitest";
+/* global OpenSeadragon */
+describe('OsmTileSource', function() {
 
-    QUnit.test('default constructor creates the standard OSM pyramid', function(assert) {
+    test('default constructor creates the standard OSM pyramid', function() {
         const source = new OpenSeadragon.OsmTileSource({});
 
-        assert.strictEqual(source.width, 67108864, 'default width is 2^18 tiles of 256 pixels');
-        assert.strictEqual(source.height, 67108864, 'default height matches width');
-        assert.strictEqual(source.getTileWidth(8), 256, 'default tile width is 256');
-        assert.strictEqual(source.getTileHeight(8), 256, 'default tile height is 256');
-        assert.strictEqual(source.tileOverlap, 0, 'default tiles do not overlap');
-        assert.strictEqual(source.minLevel, 8, 'OSM zoom zero is Deep Zoom level eight');
-        assert.strictEqual(source.maxLevel, 26, '2^26-pixel image ends at Deep Zoom level 26');
-        assert.strictEqual(source.tilesUrl, 'http://tile.openstreetmap.org/',
-            'default tile URL uses the standard OSM service');
+        expect(source.width, 'default width is 2^18 tiles of 256 pixels').toBe(67108864);
+        expect(source.height, 'default height matches width').toBe(67108864);
+        expect(source.getTileWidth(8), 'default tile width is 256').toBe(256);
+        expect(source.getTileHeight(8), 'default tile height is 256').toBe(256);
+        expect(source.tileOverlap, 'default tiles do not overlap').toBe(0);
+        expect(source.minLevel, 'OSM zoom zero is Deep Zoom level eight').toBe(8);
+        expect(source.maxLevel, '2^26-pixel image ends at Deep Zoom level 26').toBe(26);
+        expect(source.tilesUrl, 'default tile URL uses the standard OSM service').toBe('http://tile.openstreetmap.org/');
         const tiles = source.getNumTiles(8);
-        assert.strictEqual(tiles.x, 1, 'lowest supported level has one tile column');
-        assert.strictEqual(tiles.y, 1, 'lowest supported level has one tile row');
+        expect(tiles.x, 'lowest supported level has one tile column').toBe(1);
+        expect(tiles.y, 'lowest supported level has one tile row').toBe(1);
     });
 
-    QUnit.test('object options preserve custom tiles and dimensions', function(assert) {
+    test('object options preserve custom tiles and dimensions', function() {
         const source = new OpenSeadragon.OsmTileSource({
             width: 1024,
             height: 512,
@@ -29,59 +28,58 @@
             tilesUrl: '/custom/'
         });
 
-        assert.strictEqual(source.width, 1024, 'custom width is preserved');
-        assert.strictEqual(source.height, 512, 'custom height is preserved');
-        assert.strictEqual(source.getTileWidth(10), 128, 'custom tile width is preserved');
-        assert.strictEqual(source.getTileHeight(10), 128, 'custom tile height is preserved');
-        assert.strictEqual(source.tileOverlap, 3, 'custom overlap is preserved');
-        assert.strictEqual(source.minLevel, 8, 'OSM overrides a custom minimum level');
-        assert.strictEqual(source.maxLevel, 10, '1024-pixel image has max Deep Zoom level ten');
-        assert.strictEqual(source.tilesUrl, '/custom/', 'custom URL is preserved');
+        expect(source.width, 'custom width is preserved').toBe(1024);
+        expect(source.height, 'custom height is preserved').toBe(512);
+        expect(source.getTileWidth(10), 'custom tile width is preserved').toBe(128);
+        expect(source.getTileHeight(10), 'custom tile height is preserved').toBe(128);
+        expect(source.tileOverlap, 'custom overlap is preserved').toBe(3);
+        expect(source.minLevel, 'OSM overrides a custom minimum level').toBe(8);
+        expect(source.maxLevel, '1024-pixel image has max Deep Zoom level ten').toBe(10);
+        expect(source.tilesUrl, 'custom URL is preserved').toBe('/custom/');
         const low = source.getNumTiles(8);
         const high = source.getNumTiles(10);
-        assert.strictEqual(low.x, 2, 'level eight has two 128-pixel columns');
-        assert.strictEqual(low.y, 1, 'level eight has one 128-pixel row');
-        assert.strictEqual(high.x, 8, 'full resolution has eight columns');
-        assert.strictEqual(high.y, 4, 'full resolution has four rows');
+        expect(low.x, 'level eight has two 128-pixel columns').toBe(2);
+        expect(low.y, 'level eight has one 128-pixel row').toBe(1);
+        expect(high.x, 'full resolution has eight columns').toBe(8);
+        expect(high.y, 'full resolution has four rows').toBe(4);
     });
 
-    QUnit.test('positional constructor preserves arguments', function(assert) {
+    test('positional constructor preserves arguments', function() {
         const source = new OpenSeadragon.OsmTileSource(1024, 512, 512, 5, '/positional/');
 
-        assert.strictEqual(source.width, 1024, 'positional width is preserved');
-        assert.strictEqual(source.height, 512, 'positional height is preserved');
-        assert.strictEqual(source.getTileWidth(10), 512, 'positional tile size is preserved');
-        assert.strictEqual(source.tileOverlap, 5, 'positional overlap is preserved');
-        assert.strictEqual(source.tilesUrl, '/positional/', 'positional URL is preserved');
-        assert.strictEqual(source.minLevel, 8, 'minimum level is eight');
-        assert.strictEqual(source.maxLevel, 10, 'maximum level follows supplied dimensions');
+        expect(source.width, 'positional width is preserved').toBe(1024);
+        expect(source.height, 'positional height is preserved').toBe(512);
+        expect(source.getTileWidth(10), 'positional tile size is preserved').toBe(512);
+        expect(source.tileOverlap, 'positional overlap is preserved').toBe(5);
+        expect(source.tilesUrl, 'positional URL is preserved').toBe('/positional/');
+        expect(source.minLevel, 'minimum level is eight').toBe(8);
+        expect(source.maxLevel, 'maximum level follows supplied dimensions').toBe(10);
     });
 
-    QUnit.test('missing one dimension selects both default dimensions', function(assert) {
+    test('missing one dimension selects both default dimensions', function() {
         const source = new OpenSeadragon.OsmTileSource({
             width: 1024,
             tilesUrl: '/partial/'
         });
 
-        assert.strictEqual(source.width, 67108864, 'partial width falls back to default');
-        assert.strictEqual(source.height, 67108864, 'missing height falls back to default');
-        assert.strictEqual(source.maxLevel, 26, 'default image produces full zoom range');
-        assert.strictEqual(source.tilesUrl, '/partial/', 'explicit URL survives fallback');
+        expect(source.width, 'partial width falls back to default').toBe(67108864);
+        expect(source.height, 'missing height falls back to default').toBe(67108864);
+        expect(source.maxLevel, 'default image produces full zoom range').toBe(26);
+        expect(source.tilesUrl, 'explicit URL survives fallback').toBe('/partial/');
     });
 
-    QUnit.test('supports exact OSM type and configure returns the input', function(assert) {
+    test('supports exact OSM type and configure returns the input', function() {
         const source = new OpenSeadragon.OsmTileSource({ width: 1024, height: 512 });
         const config = { type: 'openstreetmaps', width: 1024, height: 512 };
 
-        assert.strictEqual(source.supports(config, '/map.json'), true, 'OSM type is accepted');
-        assert.notOk(source.supports({ type: 'tiledmapservice' }), 'TMS type is rejected');
-        assert.notOk(source.supports({ type: 'OpenStreetMaps' }), 'type is case sensitive');
-        assert.notOk(source.supports({}), 'missing type is rejected');
-        assert.strictEqual(source.configure(config, '/map.json', 'a=1'), config,
-            'configure returns the identical input object');
+        expect(source.supports(config, '/map.json'), 'OSM type is accepted').toBe(true);
+        expect(source.supports({ type: 'tiledmapservice' }), 'TMS type is rejected').toBeFalsy();
+        expect(source.supports({ type: 'OpenStreetMaps' }), 'type is case sensitive').toBeFalsy();
+        expect(source.supports({}), 'missing type is rejected').toBeFalsy();
+        expect(source.configure(config, '/map.json', 'a=1'), 'configure returns the identical input object').toBe(config);
     });
 
-    QUnit.test('tile URLs subtract eight levels without reversing Y', function(assert) {
+    test('tile URLs subtract eight levels without reversing Y', function() {
         const source = new OpenSeadragon.OsmTileSource({
             width: 1024,
             height: 512,
@@ -91,27 +89,23 @@
         const low = source.getNumTiles(9);
         const high = source.getNumTiles(10);
 
-        assert.strictEqual(low.x, 2, 'level nine has two tile columns');
-        assert.strictEqual(low.y, 1, 'level nine has one tile row');
-        assert.strictEqual(high.x, 4, 'level ten has four tile columns');
-        assert.strictEqual(high.y, 2, 'level ten has two tile rows');
-        assert.strictEqual(source.getTileUrl(8, 0, 0), '/osm/0/0/0.png',
-            'Deep Zoom level eight maps to OSM zoom zero');
-        assert.strictEqual(source.getTileUrl(9, 1, 0), '/osm/1/1/0.png',
-            'Deep Zoom level nine maps to OSM zoom one');
-        assert.strictEqual(source.getTileUrl(10, 3, 0), '/osm/2/3/0.png',
-            'highest-level top row retains Y zero');
-        assert.strictEqual(source.getTileUrl(10, 3, 1), '/osm/2/3/1.png',
-            'highest-level bottom row retains Y one');
+        expect(low.x, 'level nine has two tile columns').toBe(2);
+        expect(low.y, 'level nine has one tile row').toBe(1);
+        expect(high.x, 'level ten has four tile columns').toBe(4);
+        expect(high.y, 'level ten has two tile rows').toBe(2);
+        expect(source.getTileUrl(8, 0, 0), 'Deep Zoom level eight maps to OSM zoom zero').toBe('/osm/0/0/0.png');
+        expect(source.getTileUrl(9, 1, 0), 'Deep Zoom level nine maps to OSM zoom one').toBe('/osm/1/1/0.png');
+        expect(source.getTileUrl(10, 3, 0), 'highest-level top row retains Y zero').toBe('/osm/2/3/0.png');
+        expect(source.getTileUrl(10, 3, 1), 'highest-level bottom row retains Y one').toBe('/osm/2/3/1.png');
     });
 
-    QUnit.test('equals compares tile URL prefixes', function(assert) {
+    test('equals compares tile URL prefixes', function() {
         const first = new OpenSeadragon.OsmTileSource({ width: 1024, height: 512, tilesUrl: '/a/' });
         const sameUrl = new OpenSeadragon.OsmTileSource({ width: 2048, height: 2048, tilesUrl: '/a/' });
         const otherUrl = new OpenSeadragon.OsmTileSource({ width: 1024, height: 512, tilesUrl: '/b/' });
 
-        assert.ok(first.equals(sameUrl), 'identical URLs compare equal despite dimensions');
-        assert.notOk(first.equals(otherUrl), 'different URLs compare unequal');
-        assert.notOk(first.equals(null), 'null is not equal');
+        expect(first.equals(sameUrl), 'identical URLs compare equal despite dimensions').toBeTruthy();
+        expect(first.equals(otherUrl), 'different URLs compare unequal').toBeFalsy();
+        expect(first.equals(null), 'null is not equal').toBeFalsy();
     });
-}());
+});

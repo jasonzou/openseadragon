@@ -1,29 +1,26 @@
-/* global QUnit, testLog, Util */
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
+/* global testLog, Util */
 
 //Testing of POST data propagation through the system
 
-(function() {
+describe('AjaxPostData', function() {
     let POST_CAN_BE_MISSING = false;
     let POST_DATA = "";
     let URL_USED = "";
-    let ASSERT = null;
     const testPostData = function(data, context) {
-        ASSERT.ok((POST_CAN_BE_MISSING && (data === undefined || data === null))
-            || data === POST_DATA,
-            `${context} ${POST_CAN_BE_MISSING ? "has no POST data" : "receives expected POST data"}`);
+        expect.soft((POST_CAN_BE_MISSING && (data === undefined || data === null))
+            || data === POST_DATA, `${context} ${POST_CAN_BE_MISSING ? "has no POST data" : "receives expected POST data"}`).toBeTruthy();
     };
     const testUrl = function (url, context) {
-        ASSERT.ok((!POST_CAN_BE_MISSING && URL_USED.startsWith(url) && (url.indexOf(POST_DATA) === -1 || POST_DATA === ""))
-            || url === URL_USED,
-            `${context} ${POST_CAN_BE_MISSING ? "URL was not modified" : "URL was stripped of POST data"}`);
+        expect.soft((!POST_CAN_BE_MISSING && URL_USED.startsWith(url) && (url.indexOf(POST_DATA) === -1 || POST_DATA === ""))
+            || url === URL_USED, `${context} ${POST_CAN_BE_MISSING ? "URL was not modified" : "URL was stripped of POST data"}`).toBeTruthy();
     };
 
     //each test must call these
-    const configure = function(postDataNotAccepted, postDataUsed, urlUsed, assert) {
+    const configure = function(postDataNotAccepted, postDataUsed, urlUsed) {
         POST_CAN_BE_MISSING = postDataNotAccepted;
         POST_DATA = postDataUsed;
         URL_USED = urlUsed;
-        ASSERT = assert;
     };
 
     let viewer = null;
@@ -37,150 +34,147 @@
         }
     }
 
-    QUnit.module('AjaxPostData', {
-        beforeEach: function () {
-            testLog.reset();
-            $("#qunit-fixture").html("<div id='example'></div>");
+    beforeEach(function () {
+        testLog.reset();
+        $("#test-fixture").html("<div id='example'></div>");
 
-            //Substitute OSD parts so that it reports what it is doing
-            OpenSeadragon.PostTestTileSource = function( options ) {
-                //double test, actually received from configure(...)
-                testPostData(options.postData, "TileSource::constructor");
-                OpenSeadragon.TileSource.apply( this, [ options ] );
-            };
+        //Substitute OSD parts so that it reports what it is doing
+        OpenSeadragon.PostTestTileSource = function( options ) {
+            //double test, actually received from configure(...)
+            testPostData(options.postData, "TileSource::constructor");
+            OpenSeadragon.TileSource.apply( this, [ options ] );
+        };
 
-            OpenSeadragon.extend( OpenSeadragon.PostTestTileSource.prototype, OpenSeadragon.TileSource.prototype, {
-                supports: function( data, url ){
-                    return url.indexOf('.post') !== -1;
-                },
+        OpenSeadragon.extend( OpenSeadragon.PostTestTileSource.prototype, OpenSeadragon.TileSource.prototype, {
+            supports: function( data, url ){
+                return url.indexOf('.post') !== -1;
+            },
 
-                configure: function( data, url, postData ){
-                    testUrl(url, "TileSource::configure");
-                    testPostData(postData, "TileSource::configure");
-                    //some default data to trigger painting
-                    return {
-                        postData: postData, //!important, pass to options object in the constructor
-                        tilesUrl: url,
-                        fileFormat: "jpg",
-                        sizeData: {Width: 55, Height: 55},
-                        width: 55,
-                        height: 55,
-                        tileSize: 55,
-                        tileOverlap: 55,
-                        minLevel: 1,
-                        maxLevel: 1,
-                        displayRects: []
-                    };
-                },
+            configure: function( data, url, postData ){
+                testUrl(url, "TileSource::configure");
+                testPostData(postData, "TileSource::configure");
+                //some default data to trigger painting
+                return {
+                    postData: postData, //!important, pass to options object in the constructor
+                    tilesUrl: url,
+                    fileFormat: "jpg",
+                    sizeData: {Width: 55, Height: 55},
+                    width: 55,
+                    height: 55,
+                    tileSize: 55,
+                    tileOverlap: 55,
+                    minLevel: 1,
+                    maxLevel: 1,
+                    displayRects: []
+                };
+            },
 
-                getTileUrl: function( level, x, y ) {
-                    return URL_USED;
-                },
+            getTileUrl: function( level, x, y ) {
+                return URL_USED;
+            },
 
-                getTileAjaxHeaders: function( level, x, y ) {
-                    return {'Content-type': 'application/x-www-form-urlencoded'};
-                },
+            getTileAjaxHeaders: function( level, x, y ) {
+                return {'Content-type': 'application/x-www-form-urlencoded'};
+            },
 
-                getTilePostData: function(level, x, y) {
-                    return this.postData;
-                },
+            getTilePostData: function(level, x, y) {
+                return this.postData;
+            },
 
-                tileExists: function ( level, x, y ) {
-                    return true;
-                },
-            });
+            tileExists: function ( level, x, y ) {
+                return true;
+            },
+        });
 
-            const Loader = function(options) {
-                OriginalLoader.apply(this, [options]);
-            };
+        const Loader = function(options) {
+            OriginalLoader.apply(this, [options]);
+        };
 
-            OpenSeadragon.extend( Loader.prototype, OpenSeadragon.ImageLoader.prototype, {
-                addJob: function(options) {
-                    testUrl(options.src, "ImageJob::addJob");
-                    testPostData(options.postData, "ImageJob::addJob");
+        OpenSeadragon.extend( Loader.prototype, OpenSeadragon.ImageLoader.prototype, {
+            addJob: function(options) {
+                testUrl(options.src, "ImageJob::addJob");
+                testPostData(options.postData, "ImageJob::addJob");
 
-                    if (viewer.loadTilesWithAjax) {
-                        OriginalLoader.prototype.addJob.apply(this, [options]);
-                    } else {
-                        //no ajax means we would wait for invalid image link to load, close - passed
-                        setTimeout(() => {
-                            viewer.close();
-                        });
-                    }
-                }
-            });
-            OpenSeadragon.ImageLoader = Loader;
-
-            let ajaxCounter = 0;
-            OpenSeadragon.makeAjaxRequest = function( url, onSuccess, onError ) {
-                let withCredentials;
-                let headers;
-                let responseType;
-                let postData;
-                let options;
-
-                // Note that our preferred API is that you pass in a single object; the named
-                // arguments are for legacy support.
-                if( $.isPlainObject( url ) ){
-                    onSuccess = url.success;
-                    onError = url.error;
-                    withCredentials = url.withCredentials;
-                    headers = url.headers;
-                    responseType = url.responseType || null;
-                    postData = url.postData || null;
-                    options = url; //save original stuff
-                    url = url.url;
-
-                    //since we test that postData value equals to "" but here is correctly parsed to null
-                    //to avoid POST request
-                    if (options.postData === "") {
-                        ASSERT.ok(postData == null, "Empty post data is parsed as null");
-                    } else {
-                        testPostData(postData, "AJAX");
-                    }
+                if (viewer.loadTilesWithAjax) {
+                    OriginalLoader.prototype.addJob.apply(this, [options]);
                 } else {
-                    testPostData(postData, "AJAX");
-                }
-
-                testUrl(url, "AJAX");
-
-                //first AJAX firing is the image info getter, second is the first tile request: can exit
-                ajaxCounter++;
-                if (ajaxCounter > 1) {
+                    //no ajax means we would wait for invalid image link to load, close - passed
                     setTimeout(() => {
                         viewer.close();
                     });
-                    return null;
                 }
+            }
+        });
+        OpenSeadragon.ImageLoader = Loader;
 
-                const request = Promise.resolve(url);
-                //some required properties to pass through processResponse(...)
-                request.responseText = "some text";
-                request.status = 200;
+        let ajaxCounter = 0;
+        OpenSeadragon.makeAjaxRequest = function( url, onSuccess, onError ) {
+            let withCredentials;
+            let headers;
+            let responseType;
+            let postData;
+            let options;
 
-                onSuccess(request);
-                return request;
-            };
-        },
+            // Note that our preferred API is that you pass in a single object; the named
+            // arguments are for legacy support.
+            if( $.isPlainObject( url ) ){
+                onSuccess = url.success;
+                onError = url.error;
+                withCredentials = url.withCredentials;
+                headers = url.headers;
+                responseType = url.responseType || null;
+                postData = url.postData || null;
+                options = url; //save original stuff
+                url = url.url;
 
-        afterEach: function () {
-            ASSERT = null;
-            viewer = null;
+                //since we test that postData value equals to "" but here is correctly parsed to null
+                //to avoid POST request
+                if (options.postData === "") {
+                    expect.soft(postData == null, "Empty post data is parsed as null").toBeTruthy();
+                } else {
+                    testPostData(postData, "AJAX");
+                }
+            } else {
+                testPostData(postData, "AJAX");
+            }
 
-            OpenSeadragon.ImageLoader = OriginalLoader;
-            OpenSeadragon.makeAjaxRequest = OriginalAjax;
-            OpenSeadragon.PostTestTileSource = null;
-        }
+            testUrl(url, "AJAX");
+
+            //first AJAX firing is the image info getter, second is the first tile request: can exit
+            ajaxCounter++;
+            if (ajaxCounter > 1) {
+                setTimeout(() => {
+                    viewer.close();
+                });
+                return null;
+            }
+
+            const request = Promise.resolve(url);
+            //some required properties to pass through processResponse(...)
+            request.responseText = "some text";
+            request.status = 200;
+
+            onSuccess(request);
+            return request;
+        };
+    });
+
+    afterEach(function () {
+        viewer = null;
+
+        OpenSeadragon.ImageLoader = OriginalLoader;
+        OpenSeadragon.makeAjaxRequest = OriginalAjax;
+        OpenSeadragon.PostTestTileSource = null;
     });
 
 
     // ----------
     const testOpenUrl = function(withPost, withAjax) {
-        testOpen(URL_USED, withPost, withAjax);
+        return testOpen(URL_USED, withPost, withAjax);
     };
 
     const testOpen = function(tileSource, withPost, withAjax) {
-        const timeWatcher = Util.timeWatcher(ASSERT, 7000);
+        const timeWatcher = Util.timeWatcher(7000);
 
         viewer = OpenSeadragon({
             id:            'example',
@@ -191,7 +185,7 @@
         });
 
         const failHandler = function (event) {
-            ASSERT.ok(false, 'Open-failed shoud not be called. We have custom function of fetching the data that succeeds.');
+            expect.soft(false, 'Open-failed shoud not be called. We have custom function of fetching the data that succeeds.').toBeTruthy();
         };
         viewer.addHandler('open-failed', failHandler);
 
@@ -209,11 +203,11 @@
         };
 
         const closeHandler = function(event) {
-            ASSERT.ok(openHandlerCalled, 'Open event was sent.');
+            expect.soft(openHandlerCalled, 'Open event was sent.').toBeTruthy();
 
             viewer.removeHandler('close', closeHandler);
             $('#example').empty();
-            ASSERT.ok(true, 'Close event was sent');
+            expect.soft(true, 'Close event was sent').toBeTruthy();
             timeWatcher.done();
         };
 
@@ -221,42 +215,43 @@
         // which calls internally viewer.close
         viewer.world.addHandler('add-item', readyHandler, null, Infinity);
         viewer.addHandler('open', openHandler);
+        return timeWatcher.finished;
     };
 
     // ----------
-    QUnit.test('Without Post Data, Without Ajax', function(assert) {
-        configure(true, "", 'someURL.post#somePostData=1&key=2', assert);
-        testOpenUrl(false, false);
+    test('Without Post Data, Without Ajax', function() {
+        configure(true, "", 'someURL.post#somePostData=1&key=2');
+        return testOpenUrl(false, false);
     });
 
-    QUnit.test('Without Post Data: Ajax GET', function(assert) {
-        configure(true, "", 'someURL.post#somePostData=1&key=2', assert);
-        testOpenUrl(false, true);
+    test('Without Post Data: Ajax GET', function() {
+        configure(true, "", 'someURL.post#somePostData=1&key=2');
+        return testOpenUrl(false, true);
     });
 
-    QUnit.test('With Post Data: Ajax POST', function(assert) {
-        configure(false, "testingPostDataSimple", 'someURL.post#testingPostDataSimple', assert);
-        testOpenUrl(true, true, assert);
+    test('With Post Data: Ajax POST', function() {
+        configure(false, "testingPostDataSimple", 'someURL.post#testingPostDataSimple');
+        return testOpenUrl(true, true);
     });
 
-    QUnit.test('With Post Data But No Ajax', function(assert) {
-        configure(false, "somePostData=1&key=2", 'someURL.post#somePostData=1&key=2', assert);
-        testOpenUrl(true, false, assert);
+    test('With Post Data But No Ajax', function() {
+        configure(false, "somePostData=1&key=2", 'someURL.post#somePostData=1&key=2');
+        return testOpenUrl(true, false);
     });
 
-    QUnit.test('With Post Data BUT no post data', function(assert) {
-        configure(false, null, 'someURL.post', assert);
-        testOpenUrl(true, true, assert);
+    test('With Post Data BUT no post data', function() {
+        configure(false, null, 'someURL.post');
+        return testOpenUrl(true, true);
     });
 
-    QUnit.test('With Post Data Empty post data', function(assert) {
-        configure(false, "", 'someURL.post#', assert);
-        testOpenUrl(true, true, assert);
+    test('With Post Data Empty post data', function() {
+        configure(false, "", 'someURL.post#');
+        return testOpenUrl(true, true);
     });
 
-    QUnit.test('CustomTileSource No Ajax', function(assert) {
-        configure(true, "", 'someURL.post', assert);
-        testOpen({
+    test('CustomTileSource No Ajax', function() {
+        configure(true, "", 'someURL.post');
+        return testOpen({
             height: 512 * 256,
             width: 512 * 256,
             tileSize: 256,
@@ -267,9 +262,9 @@
         }, false, true);
     });
 
-    QUnit.test('CustomTileSource With Ajax', function(assert) {
-        configure(false, "d1=a1&d2=a2###", 'someURL.post', assert);
-        testOpen({
+    test('CustomTileSource With Ajax', function() {
+        configure(false, "d1=a1&d2=a2###", 'someURL.post');
+        return testOpen({
             height: 512 * 256,
             width: 512 * 256,
             tileSize: 256,
@@ -284,4 +279,4 @@
         DONE = true; // mark the module as completed so the viewer can be destroyed
     });
 
-})();
+});

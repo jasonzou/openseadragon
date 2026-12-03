@@ -1,7 +1,8 @@
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 /* eslint-disable new-cap */
-/* global QUnit, Util, $ */
+/* global Util, $ */
 
-(function () {
+describe("navigator", function() {
     const debug = false;
     let viewer;
     let displayRegion;
@@ -27,47 +28,45 @@
         topNavigatorClickAdjustment = 0;
     };
 
-    QUnit.module("navigator", {
-        beforeEach: function () {
-            Util.initializeTestDOM();
-            resetTestVariables();
-            $(document).scrollTop(0);
-            $(document).scrollLeft(0);
-        },
-        afterEach: function () {
-            // jQuery UI creates its controls outside the normal DOM hierarchy which QUnit cleans up:
-            if ($('#exampleNavigator').is(':ui-dialog')) {
-                $('#exampleNavigator').dialog('destroy');
-            }
-
-            resetTestVariables();
-
-            if (viewer){
-                viewer.destroy();
-            }
-
-            viewer = null;
-        }
+    beforeEach(function () {
+        Util.initializeTestDOM();
+        resetTestVariables();
+        $(document).scrollTop(0);
+        $(document).scrollLeft(0);
     });
 
-    const assessNavigatorLocation = function (assert, expectedX, expectedY) {
+    afterEach(function () {
+        // jQuery UI creates its controls outside the normal DOM hierarchy which the test fixture reset does not remove:
+        if ($('#exampleNavigator').is(':ui-dialog')) {
+            $('#exampleNavigator').dialog('destroy');
+        }
+
+        resetTestVariables();
+
+        if (viewer){
+            viewer.destroy();
+        }
+
+        viewer = null;
+    });
+
+    const assessNavigatorLocation = function (expectedX, expectedY) {
         navigatorElement = navigatorElement || $(".navigator");
-        Util.assessNumericValue(assert, navigatorElement.offset().left, expectedX, 10, ' Navigator x Position');
-        Util.assessNumericValue(assert, navigatorElement.offset().top, expectedY, 10, ' Navigator y Position');
+        Util.assessNumericValue(navigatorElement.offset().left, expectedX, 10, ' Navigator x Position');
+        Util.assessNumericValue(navigatorElement.offset().top, expectedY, 10, ' Navigator y Position');
     };
 
-    const assessNavigatorSize = function (assert, expectedWidth, expectedHeight, msg) {
+    const assessNavigatorSize = function (expectedWidth, expectedHeight, msg) {
         msg = msg || "";
         navigatorElement = navigatorElement || $(".navigator");
-        Util.assessNumericValue(assert, navigatorElement.width(), expectedWidth, 2, ' Navigator Width ' + msg);
-        Util.assessNumericValue(assert, navigatorElement.height(), expectedHeight, 2, ' Navigator Height ' + msg);
+        Util.assessNumericValue(navigatorElement.width(), expectedWidth, 2, ' Navigator Width ' + msg);
+        Util.assessNumericValue(navigatorElement.height(), expectedHeight, 2, ' Navigator Height ' + msg);
     };
 
-    const assessNavigatorAspectRatio = function (assert, expectedAspectRatio, variance, msg) {
+    const assessNavigatorAspectRatio = function (expectedAspectRatio, variance, msg) {
         msg = msg || "";
         navigatorElement = navigatorElement || $(".navigator");
         Util.assessNumericValue(
-            assert,
             navigatorElement.width() / navigatorElement.height(),
             expectedAspectRatio,
             variance,
@@ -75,11 +74,10 @@
         );
     };
 
-    const assessNavigatorArea = function (assert, expectedArea, msg) {
+    const assessNavigatorArea = function (expectedArea, msg) {
         msg = msg || "";
         navigatorElement = navigatorElement || $(".navigator");
         Util.assessNumericValue(
-            assert,
             navigatorElement.width() * navigatorElement.height(),
             expectedArea,
             Math.max(navigatorElement.width(), navigatorElement.height()),
@@ -135,32 +133,30 @@
         return regionBoundsInPoints;
     };
 
-    const assessDisplayRegion = function (assert, status) {
+    const assessDisplayRegion = function (status) {
         if (debug) {
             console.log(status);
         }
         const expectedBounds = navigatorRegionBoundsInPoints();
         Util.assessNumericValue(
-            assert,
             displayRegion.width() + viewer.navigator.totalBorderWidths.x,
             expectedBounds.width,
             2,
             status + ' Width synchronization'
         );
         Util.assessNumericValue(
-            assert,
             displayRegion.height() + viewer.navigator.totalBorderWidths.y,
             expectedBounds.height,
             2,
             status + ' Height synchronization'
         );
-        Util.assessNumericValue(assert, displayRegion.position().left, expectedBounds.x, 2, status + ' Left synchronization');
-        Util.assessNumericValue(assert, displayRegion.position().top, expectedBounds.y, 2, status + ' Top synchronization');
+        Util.assessNumericValue(displayRegion.position().left, expectedBounds.x, 2, status + ' Left synchronization');
+        Util.assessNumericValue(displayRegion.position().top, expectedBounds.y, 2, status + ' Top synchronization');
     };
 
 
     const waitForViewer = function () {
-        return function (assert, handler, count, lastDisplayRegionLeft, lastDisplayWidth) {
+        return function (handler, count, lastDisplayRegionLeft, lastDisplayWidth) {
             let viewerAndNavigatorDisplayReady = false,
                 currentDisplayRegionLeft,
                 currentDisplayWidth;
@@ -193,7 +189,7 @@
             if (( !viewerAndNavigatorDisplayReady) && count < 50) {
                 count++;
                 setTimeout(function () {
-                    waitForViewer(assert, handler, count, currentDisplayRegionLeft, currentDisplayWidth);
+                    waitForViewer(handler, count, currentDisplayRegionLeft, currentDisplayWidth);
                 }, 100);
             }
             else {
@@ -209,7 +205,7 @@
                         count);
                 }
                 if (handler) {
-                    handler(assert);
+                    handler();
                 }
             }
         };
@@ -265,23 +261,22 @@
     };
 
 
-    const assessViewerInCenter = function (assert) {
+    const assessViewerInCenter = function () {
         let yPositionVariance = 0.04;
         if (viewer.source.aspectRatio < 1) {
             yPositionVariance /= viewer.source.aspectRatio;
         }
         Util.assessNumericValue(
-            assert,
             viewer.viewport.getCenter().y,
             1 / viewer.source.aspectRatio / 2,
             yPositionVariance,
             ' Viewer at center, y coord'
         );
-        Util.assessNumericValue(assert, viewer.viewport.getCenter().x, 0.5, 0.4, ' Viewer at center, x coord');
+        Util.assessNumericValue(viewer.viewport.getCenter().x, 0.5, 0.4, ' Viewer at center, x coord');
     };
 
 
-    const assessViewerInCorner = function (theContentCorner, assert) {
+    const assessViewerInCorner = function (theContentCorner) {
         return function () {
             let expectedXCoordinate, expectedYCoordinate;
             if (theContentCorner === "TOPLEFT") {
@@ -302,7 +297,6 @@
             }
             if (viewer.viewport.getBounds().width < 1) {
                 Util.assessNumericValue(
-                    assert,
                     viewer.viewport.getBounds().x,
                     expectedXCoordinate,
                     0.04,
@@ -311,7 +305,6 @@
             }
             if (viewer.viewport.getBounds().height < 1 / viewer.source.aspectRatio) {
                 Util.assessNumericValue(
-                    assert,
                     viewer.viewport.getBounds().y,
                     expectedYCoordinate,
                     0.04,
@@ -321,8 +314,8 @@
         };
     };
 
-    const assessNavigatorViewerPlacement = function (assert, seadragonProperties, testProperties) {
-        const done = assert.async();
+    const assessNavigatorViewerPlacement = function (seadragonProperties, testProperties) {
+        const { promise, resolve: done } = Promise.withResolvers();
 
         seadragonProperties.visibilityRatio = 1;
         viewer = OpenSeadragon(seadragonProperties);
@@ -353,25 +346,25 @@
 
         const navigatorOperationScenarios = [
                 {interactionOperation: clickOnNavigator("TOPRIGHT"),
-                  assessmentOperation: assessViewerInCorner("TOPRIGHT", assert),
+                  assessmentOperation: assessViewerInCorner("TOPRIGHT"),
                     assessmentMessage: "After click on navigator on top right"},
                 {interactionOperation: dragNavigatorBackToCenter,
                   assessmentOperation: assessViewerInCenter,
                     assessmentMessage: "After drag on navigator from top right"},
                 {interactionOperation: clickOnNavigator("BOTTOMLEFT"),
-                  assessmentOperation: assessViewerInCorner("BOTTOMLEFT", assert),
+                  assessmentOperation: assessViewerInCorner("BOTTOMLEFT"),
                     assessmentMessage: "After click on navigator on bottom left"},
                 {interactionOperation: dragNavigatorBackToCenter,
                   assessmentOperation: assessViewerInCenter,
                     assessmentMessage: "After drag on navigator from bottom left"},
                 {interactionOperation: clickOnNavigator("BOTTOMRIGHT"),
-                  assessmentOperation: assessViewerInCorner("BOTTOMRIGHT", assert),
+                  assessmentOperation: assessViewerInCorner("BOTTOMRIGHT"),
                     assessmentMessage: "After click on navigator on bottom right"},
                 {interactionOperation: dragNavigatorBackToCenter,
                   assessmentOperation: assessViewerInCenter,
                     assessmentMessage: "After drag on navigator from bottom right"},
                 {interactionOperation: clickOnNavigator("TOPLEFT"),
-                  assessmentOperation: assessViewerInCorner("TOPLEFT", assert),
+                  assessmentOperation: assessViewerInCorner("TOPLEFT"),
                     assessmentMessage: "After click on navigator on top left"},
                 {interactionOperation: dragNavigatorBackToCenter,
                   assessmentOperation: assessViewerInCenter,
@@ -401,53 +394,53 @@
         const assessNavigatorOperationAndTakeNextStep = function (step) {
             return function () {
                 const nextStep = step + 1;
-                assessDisplayRegion(assert, navigatorOperationScenarios[step].assessmentMessage);
-                navigatorOperationScenarios[step].assessmentOperation(assert);
+                assessDisplayRegion(navigatorOperationScenarios[step].assessmentMessage);
+                navigatorOperationScenarios[step].assessmentOperation();
                 if (step === navigatorOperationScenarios.length - 1) {
                     done();
                 }
                 else {
                     navigatorOperationScenarios[nextStep].interactionOperation();
-                    waitForViewer(assert, assessNavigatorOperationAndTakeNextStep(nextStep));
+                    waitForViewer(assessNavigatorOperationAndTakeNextStep(nextStep));
                 }
             };
         };
 
         const assessAfterSnapback = function () {
-            assessDisplayRegion(assert, "After snapback");
+            assessDisplayRegion("After snapback");
             navigatorOperationScenarios[0].interactionOperation();
-            waitForViewer(assert, assessNavigatorOperationAndTakeNextStep(0));
+            waitForViewer(assessNavigatorOperationAndTakeNextStep(0));
         };
 
         const assessAfterDragOnViewer = function () {
-            assessDisplayRegion(assert, "After pan");
+            assessDisplayRegion("After pan");
             viewer.viewport.applyConstraints();
-            waitForViewer(assert, assessAfterSnapback);
+            waitForViewer(assessAfterSnapback);
         };
 
         const assessAfterZoomOnViewer = function () {
             const target = new OpenSeadragon.Point(0.4, 0.4);
-            assessDisplayRegion(assert, "After image zoom");
+            assessDisplayRegion("After image zoom");
             viewer.viewport.panTo(target);
-            waitForViewer(assert, assessAfterDragOnViewer);
+            waitForViewer(assessAfterDragOnViewer);
         };
 
         const assessAfterResizeNavigator = function () {
             viewer.viewport.zoomTo(viewer.viewport.getZoom() * 2);
-            waitForViewer(assert, assessAfterZoomOnViewer);
+            waitForViewer(assessAfterZoomOnViewer);
         };
 
         const assessNavigatorResizeAndTakeNextStep = function (step) {
             return function () {
                 const nextStep = step + 1;
-                assessNavigatorSize(assert, navigatorOriginalSize.x * navigatorResizeScenarios[step].resizeFactorX, navigatorOriginalSize.y * navigatorResizeScenarios[step].resizeFactorY, navigatorResizeScenarios[step].assessmentMessage);
-                assessDisplayRegion(assert, navigatorResizeScenarios[step].assessmentMessage);
+                assessNavigatorSize(navigatorOriginalSize.x * navigatorResizeScenarios[step].resizeFactorX, navigatorOriginalSize.y * navigatorResizeScenarios[step].resizeFactorY, navigatorResizeScenarios[step].assessmentMessage);
+                assessDisplayRegion(navigatorResizeScenarios[step].assessmentMessage);
                 if (step === viewerResizeScenarios.length - 1) {
                     assessAfterResizeNavigator();
                 }
                 else {
                     resizeElement(navigatorElement, navigatorOriginalSize.x * navigatorResizeScenarios[nextStep].resizeFactorX, navigatorOriginalSize.y * navigatorResizeScenarios[nextStep].resizeFactorY);
-                    waitForViewer(assert, assessNavigatorResizeAndTakeNextStep(nextStep));
+                    waitForViewer(assessNavigatorResizeAndTakeNextStep(nextStep));
                 }
             };
         };
@@ -458,7 +451,6 @@
                 if (seadragonProperties.navigatorId) {
                     // Navigator hosted in outside element...size shouldn't change
                     assessNavigatorSize(
-                        assert,
                         navigatorOriginalSize.x,
                         navigatorOriginalSize.y,
                         viewerResizeScenarios[step].assessmentMessage
@@ -470,7 +462,6 @@
                         // Navigator positioned 'ABSOLUTE'...size shouldn't change
 
                         assessNavigatorSize(
-                            assert,
                             navigatorOriginalSize.x,
                             navigatorOriginalSize.y,
                             viewerResizeScenarios[step].assessmentMessage
@@ -481,13 +472,11 @@
                         if (seadragonProperties.navigatorMaintainSizeRatio) {
                             // Navigator should maintain aspect ratio and size proportioned to viewer size
                             assessNavigatorAspectRatio(
-                                assert,
                                 viewerElement.width() / viewerElement.height(),
                                 0.0001,
                                 viewerResizeScenarios[step].assessmentMessage
                             );
                             assessNavigatorSize(
-                                assert,
                                 viewerElement.width() * seadragonProperties.navigatorSizeRatio,
                                 viewerElement.height() * seadragonProperties.navigatorSizeRatio,
                                 viewerResizeScenarios[step].assessmentMessage
@@ -498,13 +487,11 @@
                             // Variances are loosened up here, since 1 pixel rounding difference in resizing to maintain area
                             //   can cause a relatively large difference in area and aspect ratio.
                             assessNavigatorAspectRatio(
-                                assert,
                                 viewerElement.width() / viewerElement.height(),
                                 0.1,
                                 viewerResizeScenarios[step].assessmentMessage
                             );
                             assessNavigatorArea(
-                                assert,
                                 navigatorOriginalSize.x * navigatorOriginalSize.y,
                                 viewerResizeScenarios[step].assessmentMessage
                             );
@@ -516,7 +503,7 @@
                     if (seadragonProperties.navigatorId) {
                         // Navigator hosted in outside element...run navigator resize tests
                         resizeElement(navigatorElement, navigatorOriginalSize.x * navigatorResizeScenarios[0].resizeFactorX, navigatorOriginalSize.y * navigatorResizeScenarios[0].resizeFactorY);
-                        waitForViewer(assert, assessNavigatorResizeAndTakeNextStep(0));
+                        waitForViewer(assessNavigatorResizeAndTakeNextStep(0));
                     }
                     else {
                         // Navigator hosted in viewer...skip navigator resize tests
@@ -525,30 +512,30 @@
                 }
                 else {
                     resizeElement(viewerElement, viewerOriginalSize.x * viewerResizeScenarios[nextStep].resizeFactorX, viewerOriginalSize.y * viewerResizeScenarios[nextStep].resizeFactorY);
-                    waitForViewer(assert, assessViewerResizeAndTakeNextStep(nextStep));
+                    waitForViewer(assessViewerResizeAndTakeNextStep(nextStep));
                 }
             };
         };
 
         const captureInitialStateThenAct = function () {
-            assessDisplayRegion(assert, "After image load");
-            testProperties.determineExpectationsAndAssessNavigatorLocation(assert, seadragonProperties, testProperties);
+            assessDisplayRegion("After image load");
+            testProperties.determineExpectationsAndAssessNavigatorLocation(seadragonProperties, testProperties);
             viewerOriginalSize = new OpenSeadragon.Point(viewerElement.width(), viewerElement.height());
             navigatorOriginalSize = new OpenSeadragon.Point(navigatorElement.width(), navigatorElement.height());
 
             resizeElement(viewerElement, viewerOriginalSize.x * viewerResizeScenarios[0].resizeFactorX, viewerOriginalSize.y * viewerResizeScenarios[0].resizeFactorY);
 
-            waitForViewer(assert, assessViewerResizeAndTakeNextStep(0));
+            waitForViewer(assessViewerResizeAndTakeNextStep(0));
         };
 
         const assessAutoFadeTriggered = function () {
-            assert.ok(navigatorElement.parent().css("opacity") < 1, "Expecting navigator to be autofade when in the default location");
-            waitForViewer(assert, captureInitialStateThenAct());
+            expect.soft(navigatorElement.parent().css("opacity") < 1, "Expecting navigator to be autofade when in the default location").toBeTruthy();
+            waitForViewer(captureInitialStateThenAct());
         };
 
         const assessAutoFadeDisabled = function () {
-            assert.ok(navigatorElement.parent().css("opacity") > 0, "Expecting navigator to be always visible when in a custom location");
-            waitForViewer(assert, captureInitialStateThenAct());
+            expect.soft(navigatorElement.parent().css("opacity") > 0, "Expecting navigator to be always visible when in a custom location").toBeTruthy();
+            waitForViewer(captureInitialStateThenAct());
         };
 
         const openHandler = function () {
@@ -559,10 +546,10 @@
 
             //TODO This should be testProperties.testAutoFade, but test hangs. Fix this!
             if (!testProperties.testAutohide) {
-                waitForViewer(assert, captureInitialStateThenAct());
+                waitForViewer(captureInitialStateThenAct());
             }
             else {
-                assert.ok(navigatorElement.parent().css("opacity") > 0, "Expecting navigator to be visible initially");
+                expect.soft(navigatorElement.parent().css("opacity") > 0, "Expecting navigator to be visible initially").toBeTruthy();
                 const event = {
                      clientX: 1,
                      clientY: 1
@@ -578,10 +565,11 @@
             }
         };
         viewer.addHandler('open', openHandler);
+        return promise;
     };
 
-    QUnit.test('DefaultNavigatorLocationWithWideImageTallViewer', function (assert) {
-        assessNavigatorViewerPlacement(assert, {
+    test('DefaultNavigatorLocationWithWideImageTallViewer', function () {
+        return assessNavigatorViewerPlacement({
                 id: 'tallexample',
                 prefixUrl: '/build/openseadragon/images/',
                 tileSources: '/test/data/wide.dzi',
@@ -594,26 +582,24 @@
                 displayRegionLocator: '.navigator .displayregion',
                 navigatorLocator: '.navigator',
                 testAutoFade: false,
-                determineExpectationsAndAssessNavigatorLocation: function (assert, seadragonProperties, testProperties) {
+                determineExpectationsAndAssessNavigatorLocation: function (seadragonProperties, testProperties) {
                     const mainViewerElement = $("#" + seadragonProperties.id);
                     navigatorElement = navigatorElement || $(testProperties.navigatorLocator);
                     assessNavigatorLocation(
-                        assert,
                         mainViewerElement.offset().left + mainViewerElement.width() - navigatorElement.width(),
                         mainViewerElement.offset().top
                     );
                     assessNavigatorSize(
-                        assert,
                         mainViewerElement.width() * seadragonProperties.navigatorSizeRatio,
                         mainViewerElement.height() * seadragonProperties.navigatorSizeRatio
                     );
-                    assessNavigatorAspectRatio(assert, mainViewerElement.width() / mainViewerElement.height(), 0.0001);
+                    assessNavigatorAspectRatio(mainViewerElement.width() / mainViewerElement.height(), 0.0001);
                 }
             });
     });
 
-    QUnit.test('DefaultNavigatorLocationWithTallImageWideViewer', function (assert) {
-        assessNavigatorViewerPlacement(assert, {
+    test('DefaultNavigatorLocationWithTallImageWideViewer', function () {
+        return assessNavigatorViewerPlacement({
                 id: 'wideexample',
                 prefixUrl: '/build/openseadragon/images/',
                 tileSources: '/test/data/tall.dzi',
@@ -629,19 +615,19 @@
                 navigatorLocator: '.navigator',
                 testAutoFade: true,
                 expectedAutoFade: true,
-                determineExpectationsAndAssessNavigatorLocation: function (assert, seadragonProperties, testProperties) {
+                determineExpectationsAndAssessNavigatorLocation: function (seadragonProperties, testProperties) {
                     const mainViewerElement = $("#" + seadragonProperties.id);
                     navigatorElement = navigatorElement || $(testProperties.navigatorLocator);
-                    assessNavigatorLocation(assert, mainViewerElement.offset().left + mainViewerElement.width() - navigatorElement.width(),
+                    assessNavigatorLocation(mainViewerElement.offset().left + mainViewerElement.width() - navigatorElement.width(),
                         mainViewerElement.offset().top);
-                    assessNavigatorSize(assert, mainViewerElement.width() * seadragonProperties.navigatorSizeRatio, mainViewerElement.height() * seadragonProperties.navigatorSizeRatio);
-                    assessNavigatorAspectRatio(assert, mainViewerElement.width() / mainViewerElement.height(), 0.0001);
+                    assessNavigatorSize(mainViewerElement.width() * seadragonProperties.navigatorSizeRatio, mainViewerElement.height() * seadragonProperties.navigatorSizeRatio);
+                    assessNavigatorAspectRatio(mainViewerElement.width() / mainViewerElement.height(), 0.0001);
                 }
             });
     });
 
-    QUnit.test('TopLeftNavigatorLocation', function (assert) {
-        assessNavigatorViewerPlacement(assert, {
+    test('TopLeftNavigatorLocation', function () {
+        return assessNavigatorViewerPlacement({
                 id: 'example',
                 prefixUrl: '/build/openseadragon/images/',
                 tileSources: '/test/data/testpattern.dzi',
@@ -659,18 +645,18 @@
                 navigatorLocator: '.navigator',
                 testAutoFade: true,
                 expectedAutoFade: true,
-                determineExpectationsAndAssessNavigatorLocation: function (assert, seadragonProperties, testProperties) {
+                determineExpectationsAndAssessNavigatorLocation: function (seadragonProperties, testProperties) {
                     const mainViewerElement = $("#" + seadragonProperties.id);
-                    assessNavigatorLocation(assert, mainViewerElement.offset().left,
+                    assessNavigatorLocation(mainViewerElement.offset().left,
                         mainViewerElement.offset().top);
-                    assessNavigatorSize(assert, mainViewerElement.width() * seadragonProperties.navigatorSizeRatio, mainViewerElement.height() * seadragonProperties.navigatorSizeRatio);
-                    assessNavigatorAspectRatio(assert, mainViewerElement.width() / mainViewerElement.height(), 0.0001);
+                    assessNavigatorSize(mainViewerElement.width() * seadragonProperties.navigatorSizeRatio, mainViewerElement.height() * seadragonProperties.navigatorSizeRatio);
+                    assessNavigatorAspectRatio(mainViewerElement.width() / mainViewerElement.height(), 0.0001);
                 }
             });
     });
 
-    QUnit.test('TopRightNavigatorLocation', function (assert) {
-        assessNavigatorViewerPlacement(assert, {
+    test('TopRightNavigatorLocation', function () {
+        return assessNavigatorViewerPlacement({
                 id: 'example',
                 prefixUrl: '/build/openseadragon/images/',
                 tileSources: '/test/data/testpattern.dzi',
@@ -688,19 +674,19 @@
                 navigatorLocator: '.navigator',
                 testAutoFade: true,
                 expectedAutoFade: true,
-                determineExpectationsAndAssessNavigatorLocation: function (assert, seadragonProperties, testProperties) {
+                determineExpectationsAndAssessNavigatorLocation: function (seadragonProperties, testProperties) {
                     const mainViewerElement = $("#" + seadragonProperties.id);
                     navigatorElement = navigatorElement || $(testProperties.navigatorLocator);
-                    assessNavigatorLocation(assert, mainViewerElement.offset().left + mainViewerElement.width() - navigatorElement.width(),
+                    assessNavigatorLocation(mainViewerElement.offset().left + mainViewerElement.width() - navigatorElement.width(),
                         mainViewerElement.offset().top);
-                    assessNavigatorSize(assert, mainViewerElement.width() * seadragonProperties.navigatorSizeRatio, mainViewerElement.height() * seadragonProperties.navigatorSizeRatio);
-                    assessNavigatorAspectRatio(assert, mainViewerElement.width() / mainViewerElement.height(), 0.0001);
+                    assessNavigatorSize(mainViewerElement.width() * seadragonProperties.navigatorSizeRatio, mainViewerElement.height() * seadragonProperties.navigatorSizeRatio);
+                    assessNavigatorAspectRatio(mainViewerElement.width() / mainViewerElement.height(), 0.0001);
                 }
             });
     });
 
-    QUnit.test('BottomLeftNavigatorLocation', function (assert) {
-        assessNavigatorViewerPlacement(assert, {
+    test('BottomLeftNavigatorLocation', function () {
+        return assessNavigatorViewerPlacement({
                 id: 'example',
                 prefixUrl: '/build/openseadragon/images/',
                 tileSources: '/test/data/testpattern.dzi',
@@ -718,19 +704,19 @@
                 navigatorLocator: '.navigator',
                 testAutoFade: true,
                 expectedAutoFade: true,
-                determineExpectationsAndAssessNavigatorLocation: function (assert, seadragonProperties, testProperties) {
+                determineExpectationsAndAssessNavigatorLocation: function (seadragonProperties, testProperties) {
                     const mainViewerElement = $("#" + seadragonProperties.id);
                     navigatorElement = navigatorElement || $(testProperties.navigatorLocator);
-                    assessNavigatorLocation(assert, mainViewerElement.offset().left,
+                    assessNavigatorLocation(mainViewerElement.offset().left,
                         mainViewerElement.offset().top + mainViewerElement.height() - navigatorElement.height());
-                    assessNavigatorSize(assert, mainViewerElement.width() * seadragonProperties.navigatorSizeRatio, mainViewerElement.height() * seadragonProperties.navigatorSizeRatio);
-                    assessNavigatorAspectRatio(assert, mainViewerElement.width() / mainViewerElement.height(), 0.0001);
+                    assessNavigatorSize(mainViewerElement.width() * seadragonProperties.navigatorSizeRatio, mainViewerElement.height() * seadragonProperties.navigatorSizeRatio);
+                    assessNavigatorAspectRatio(mainViewerElement.width() / mainViewerElement.height(), 0.0001);
                 }
             });
     });
 
-    QUnit.test('BottomRightNavigatorLocation', function (assert) {
-        assessNavigatorViewerPlacement(assert, {
+    test('BottomRightNavigatorLocation', function () {
+        return assessNavigatorViewerPlacement({
                 id: 'example',
                 prefixUrl: '/build/openseadragon/images/',
                 tileSources: '/test/data/testpattern.dzi',
@@ -748,19 +734,19 @@
                 navigatorLocator: '.navigator',
                 testAutoFade: true,
                 expectedAutoFade: true,
-                determineExpectationsAndAssessNavigatorLocation: function (assert, seadragonProperties, testProperties) {
+                determineExpectationsAndAssessNavigatorLocation: function (seadragonProperties, testProperties) {
                     const mainViewerElement = $("#" + seadragonProperties.id);
                     navigatorElement = navigatorElement || $(testProperties.navigatorLocator);
-                    assessNavigatorLocation(assert, mainViewerElement.offset().left + mainViewerElement.width() - navigatorElement.width(),
+                    assessNavigatorLocation(mainViewerElement.offset().left + mainViewerElement.width() - navigatorElement.width(),
                         mainViewerElement.offset().top + mainViewerElement.height() - navigatorElement.height());
-                    assessNavigatorSize(assert, mainViewerElement.width() * seadragonProperties.navigatorSizeRatio, mainViewerElement.height() * seadragonProperties.navigatorSizeRatio);
-                    assessNavigatorAspectRatio(assert, mainViewerElement.width() / mainViewerElement.height(), 0.0001);
+                    assessNavigatorSize(mainViewerElement.width() * seadragonProperties.navigatorSizeRatio, mainViewerElement.height() * seadragonProperties.navigatorSizeRatio);
+                    assessNavigatorAspectRatio(mainViewerElement.width() / mainViewerElement.height(), 0.0001);
                 }
             });
     });
 
-    // QUnit.test('AbsoluteNavigatorLocation', function (assert) {
-    //     assessNavigatorViewerPlacement(assert, {
+    // test('AbsoluteNavigatorLocation', function () {
+    //     return assessNavigatorViewerPlacement({
     //             id: 'example',
     //             prefixUrl: '/build/openseadragon/images/',
     //             tileSources: '/test/data/testpattern.dzi',
@@ -780,17 +766,17 @@
     //             navigatorLocator: '.navigator',
     //             testAutoFade: true,
     //             expectedAutoFade: true,
-    //             determineExpectationsAndAssessNavigatorLocation: function (assert, seadragonProperties, testProperties) {
+    //             determineExpectationsAndAssessNavigatorLocation: function (seadragonProperties, testProperties) {
     //                 const mainViewerElement = $("#" + seadragonProperties.id);
-    //                 assessNavigatorLocation(assert, mainViewerElement.offset().left + seadragonProperties.navigatorLeft,
+    //                 assessNavigatorLocation(mainViewerElement.offset().left + seadragonProperties.navigatorLeft,
     //                     mainViewerElement.offset().top + seadragonProperties.navigatorTop);
-    //                 assessNavigatorSize(assert, seadragonProperties.navigatorWidth, seadragonProperties.navigatorHeight);
+    //                 assessNavigatorSize(seadragonProperties.navigatorWidth, seadragonProperties.navigatorHeight);
     //             }
     //         });
     // });
 
-    // QUnit.test('CustomNavigatorElementWithWideImageWideViewer', function (assert) {
-    //     assessNavigatorViewerPlacement(assert, {
+    // test('CustomNavigatorElementWithWideImageWideViewer', function () {
+    //     return assessNavigatorViewerPlacement({
     //             id: 'wideexample',
     //             navigatorId: 'exampleNavigator',
     //             prefixUrl: '/build/openseadragon/images/',
@@ -802,16 +788,16 @@
     //             displayRegionLocator: '#exampleNavigator .displayregion',
     //             navigatorLocator: '#exampleNavigator',
     //             testAutoFade: false,
-    //             determineExpectationsAndAssessNavigatorLocation: function (assert, seadragonProperties, testProperties) {
+    //             determineExpectationsAndAssessNavigatorLocation: function (seadragonProperties, testProperties) {
     //                 const mainViewerElement = $("#" + seadragonProperties.id);
     //                 const navigatorViewerElement = $("#" + seadragonProperties.navigatorId);
-    //                 assessNavigatorLocation(assert, mainViewerElement.offset().left,
+    //                 assessNavigatorLocation(mainViewerElement.offset().left,
     //                     mainViewerElement.offset().top - navigatorViewerElement.parent().height());
     //             }
     //         });
     // });
 
-    // QUnit.test('CustomDialogNavigatorElementWithTallImageTallViewer', function (assert) {
+    // test('CustomDialogNavigatorElementWithTallImageTallViewer', function () {
     //     $('#exampleNavigator').dialog({ width: 150,
     //                                     height: 100,
     //                                     open: function (event, ui) {
@@ -826,7 +812,7 @@
     //                                     //    //$('#exampleNavigator').dialog("option", "width", 200);
     //                                     //}
     //                                   });
-    //     assessNavigatorViewerPlacement(assert, {
+    //     return assessNavigatorViewerPlacement({
     //             id: 'tallexample',
     //             navigatorId: 'exampleNavigator',
     //             prefixUrl: '/build/openseadragon/images/',
@@ -844,17 +830,17 @@
     //             //On Firefox at some screen size/resolution/magnification combinations, there is an issue with the
     //             //simulated click.  This property is a work around for that problem
     //             topNavigatorClickAdjustment: 15,
-    //             determineExpectationsAndAssessNavigatorLocation: function (assert, seadragonProperties, testProperties) {
+    //             determineExpectationsAndAssessNavigatorLocation: function (seadragonProperties, testProperties) {
     //                 const jqueryDialog = $(testProperties.navigatorLocator);
-    //                 assessNavigatorLocation(assert, jqueryDialog.offset().left,
+    //                 assessNavigatorLocation(jqueryDialog.offset().left,
     //                     jqueryDialog.offset().top);
-    //                 assessNavigatorSize(assert, jqueryDialog.width(), jqueryDialog.height());
+    //                 assessNavigatorSize(jqueryDialog.width(), jqueryDialog.height());
     //             }
     //         });
     // });
 
-    QUnit.test('Viewer closing one image and opening another', function(assert) {
-        const timeWatcher = Util.timeWatcher(assert);
+    test('Viewer closing one image and opening another', async function() {
+        const timeWatcher = Util.timeWatcher();
 
         viewer = OpenSeadragon({
             id:            'example',
@@ -866,21 +852,21 @@
 
         const closeHandler1 = function(event) {
             viewer.removeHandler('close', closeHandler1);
-            assert.ok(true, 'calling open closes the old one');
-            assert.equal(viewer.navigator.source, null, 'navigator source has been cleared');
+            expect.soft(true, 'calling open closes the old one').toBeTruthy();
+            expect.soft(viewer.navigator.source, 'navigator source has been cleared').toBe(null);
         };
 
         const closeHandler2 = function(event) {
             viewer.removeHandler('close', closeHandler2);
             setTimeout(function() {
-                assert.ok(!viewer.navigator._updateRequestId, 'navigator timer is off');
+                expect.soft(!viewer.navigator._updateRequestId, 'navigator timer is off').toBeTruthy();
                 timeWatcher.done();
             }, 100);
         };
 
         const navOpenHandler2 = function(event) {
             viewer.navigator.world.removeHandler('add-item', navOpenHandler2);
-            assert.equal(viewer.navigator.source, viewer.source, 'viewer and navigator have the same source');
+            expect.soft(viewer.navigator.source, 'viewer and navigator have the same source').toBe(viewer.source);
             viewer.addHandler('close', closeHandler2);
             viewer.close();
         };
@@ -892,8 +878,8 @@
 
         const navOpenHandler1 = function(event) {
             viewer.navigator.world.removeHandler('add-item', navOpenHandler1);
-            assert.equal(viewer.navigator.source, viewer.source, 'viewer and navigator have the same source');
-            assert.ok(viewer.navigator._updateRequestId, 'navigator timer is on');
+            expect.soft(viewer.navigator.source, 'viewer and navigator have the same source').toBe(viewer.source);
+            expect.soft(viewer.navigator._updateRequestId, 'navigator timer is on').toBeTruthy();
             viewer.addHandler('close', closeHandler1);
             viewer.addHandler('open', openHandler2);
             viewer.open('/test/data/tall.dzi');
@@ -901,15 +887,16 @@
 
         const openHandler1 = function(event) {
             viewer.removeHandler('open', openHandler1);
-            assert.ok(viewer.navigator, 'navigator exists');
+            expect.soft(viewer.navigator, 'navigator exists').toBeTruthy();
             viewer.navigator.world.addHandler('add-item', navOpenHandler1);
         };
 
         viewer.addHandler('open', openHandler1);
+        await timeWatcher.finished;
     });
 
-    QUnit.test('Item positions including collection mode', function(assert) {
-        const done = assert.async();
+    test('Item positions including collection mode', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
 
         viewer = OpenSeadragon({
             id:            'example',
@@ -927,14 +914,12 @@
                 setTimeout(function() {
                     // Test initial formation
                     for (let i = 0; i < 2; i++) {
-                        assert.propEqual(viewer.navigator.world.getItemAt(i).getBounds(),
-                            viewer.world.getItemAt(i).getBounds(), 'bounds are the same');
+                        expect.soft(viewer.navigator.world.getItemAt(i).getBounds(), 'bounds are the same').toEqual(viewer.world.getItemAt(i).getBounds());
                     }
 
                     // Try moving one
                     viewer.world.getItemAt(0).setPosition(new OpenSeadragon.Point(-200, -200));
-                    assert.propEqual(viewer.navigator.world.getItemAt(0).getBounds(),
-                        viewer.world.getItemAt(0).getBounds(), 'bounds are the same after move');
+                    expect.soft(viewer.navigator.world.getItemAt(0).getBounds(), 'bounds are the same after move').toEqual(viewer.world.getItemAt(0).getBounds());
 
                     done();
                 }, 1);
@@ -949,10 +934,11 @@
         };
 
         viewer.addHandler('open', openHandler);
+        await finished;
     });
 
-    QUnit.test('Item opacity is synchronized', function(assert) {
-        const done = assert.async();
+    test('Item opacity is synchronized', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         viewer = OpenSeadragon({
             id:            'example',
             prefixUrl:     '/build/openseadragon/images/',
@@ -968,14 +954,12 @@
                 setTimeout(function() {
                     // Test initial formation
                     for (let i = 0; i < 2; i++) {
-                        assert.equal(viewer.navigator.world.getItemAt(i).getOpacity(),
-                            viewer.world.getItemAt(i).getOpacity(), 'opacity is the same');
+                        expect.soft(viewer.navigator.world.getItemAt(i).getOpacity(), 'opacity is the same').toBe(viewer.world.getItemAt(i).getOpacity());
                     }
 
                     // Try changing the opacity of one
                     viewer.world.getItemAt(1).setOpacity(0.5);
-                    assert.equal(viewer.navigator.world.getItemAt(1).getOpacity(),
-                        viewer.world.getItemAt(1).getOpacity(), 'opacity is the same after change');
+                    expect.soft(viewer.navigator.world.getItemAt(1).getOpacity(), 'opacity is the same after change').toBe(viewer.world.getItemAt(1).getOpacity());
 
                     done();
                 }, 1);
@@ -990,10 +974,11 @@
         };
 
         viewer.addHandler('open', openHandler);
+        await finished;
     });
 
-    QUnit.test('Item composite operation is synchronized', function(assert) {
-        const done = assert.async();
+    test('Item composite operation is synchronized', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         viewer = OpenSeadragon({
             id:            'example',
             prefixUrl:     '/build/openseadragon/images/',
@@ -1009,14 +994,12 @@
                 setTimeout(function() {
                     // Test initial formation
                     for (let i = 0; i < 2; i++) {
-                        assert.equal(viewer.navigator.world.getItemAt(i).getCompositeOperation(),
-                            viewer.world.getItemAt(i).getCompositeOperation(), 'composite operation is the same');
+                        expect.soft(viewer.navigator.world.getItemAt(i).getCompositeOperation(), 'composite operation is the same').toBe(viewer.world.getItemAt(i).getCompositeOperation());
                     }
 
                     // Try changing the composite operation of one
                     viewer.world.getItemAt(1).setCompositeOperation('multiply');
-                    assert.equal(viewer.navigator.world.getItemAt(1).getCompositeOperation(),
-                        viewer.world.getItemAt(1).getCompositeOperation(), 'composite operation is the same after change');
+                    expect.soft(viewer.navigator.world.getItemAt(1).getCompositeOperation(), 'composite operation is the same after change').toBe(viewer.world.getItemAt(1).getCompositeOperation());
 
                     done();
                 }, 1);
@@ -1031,10 +1014,11 @@
         };
 
         viewer.addHandler('open', openHandler);
+        await finished;
     });
 
-    QUnit.test('Viewer options transmitted to navigator', function(assert) {
-        const done = assert.async();
+    test('Viewer options transmitted to navigator', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         viewer = OpenSeadragon({
             id:            'example',
             prefixUrl:     '/build/openseadragon/images/',
@@ -1047,17 +1031,16 @@
         viewer.addHandler('open', function openHandler() {
             viewer.removeHandler('open', openHandler);
 
-            assert.equal(viewer.navigator.prefixUrl, viewer.prefixUrl,
-                "Prefix URL should be transmitted to the navigator.");
-            assert.equal(viewer.navigator.crossOriginPolicy, viewer.crossOriginPolicy,
-                "Cross origin policy should be transmitted to the navigator.");
+            expect.soft(viewer.navigator.prefixUrl, "Prefix URL should be transmitted to the navigator.").toBe(viewer.prefixUrl);
+            expect.soft(viewer.navigator.crossOriginPolicy, "Cross origin policy should be transmitted to the navigator.").toBe(viewer.crossOriginPolicy);
             done();
         });
 
+        await finished;
     });
 
-    QUnit.test('Viewer rotation applied to navigator by default', function(assert) {
-        const done = assert.async();
+    test('Viewer rotation applied to navigator by default', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         viewer = OpenSeadragon({
             id:            'example',
             prefixUrl:     '/build/openseadragon/images/',
@@ -1069,19 +1052,18 @@
         viewer.addHandler('open', function openHandler() {
             viewer.removeHandler('open', openHandler);
 
-            assert.equal(viewer.navigator.viewport.getRotation(), 45,
-                "Rotation set in constructor should be applied to navigator by default.");
+            expect.soft(viewer.navigator.viewport.getRotation(), "Rotation set in constructor should be applied to navigator by default.").toBe(45);
 
             viewer.viewport.setRotation(90);
-            assert.equal(viewer.navigator.viewport.getRotation(), 90,
-                "Rotation set by setRotation should be applied to navigator by default.");
+            expect.soft(viewer.navigator.viewport.getRotation(), "Rotation set by setRotation should be applied to navigator by default.").toBe(90);
 
             done();
         });
+        await finished;
     });
 
-    QUnit.test('Viewer rotation not applied to navigator when navigatorRotate=false', function(assert) {
-        const done = assert.async();
+    test('Viewer rotation not applied to navigator when navigatorRotate=false', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         viewer = OpenSeadragon({
             id:            'example',
             prefixUrl:     '/build/openseadragon/images/',
@@ -1094,19 +1076,18 @@
         viewer.addHandler('open', function openHandler() {
             viewer.removeHandler('open', openHandler);
 
-            assert.equal(viewer.navigator.viewport.getRotation(), 0,
-                "Rotation set in constructor should not be applied to navigator when navigatorRotate is false.");
+            expect.soft(viewer.navigator.viewport.getRotation(), "Rotation set in constructor should not be applied to navigator when navigatorRotate is false.").toBe(0);
 
             viewer.viewport.setRotation(90);
-            assert.equal(viewer.navigator.viewport.getRotation(), 0,
-                "Rotation set by setRotation should not be applied to navigator when navigatorRotate is false.");
+            expect.soft(viewer.navigator.viewport.getRotation(), "Rotation set by setRotation should not be applied to navigator when navigatorRotate is false.").toBe(0);
 
             done();
         });
+        await finished;
     });
 
-    QUnit.test('Explicit height/width', function(assert) {
-        const done = assert.async();
+    test('Explicit height/width', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         viewer = OpenSeadragon({
             id:            'example',
             prefixUrl:     '/build/openseadragon/images/',
@@ -1120,20 +1101,21 @@
             const $navigator = $('.navigator');
 
             // With the current configuration, the default values would be 100 x 100 if we hadn't set navigatorWidth and navigatorHeight.
-            assert.equal($navigator.width(), 200, "Navigator starts with the correct width.");
-            assert.equal($navigator.height(), 300, "Navigator starts with the correct height.");
+            expect.soft($navigator.width(), "Navigator starts with the correct width.").toBe(200);
+            expect.soft($navigator.height(), "Navigator starts with the correct height.").toBe(300);
 
             viewer.navigator.setWidth(400);
             viewer.navigator.setHeight(500);
-            assert.equal($navigator.width(), 400, "Navigator changes to the correct width.");
-            assert.equal($navigator.height(), 500, "Navigator changes to the correct height.");
+            expect.soft($navigator.width(), "Navigator changes to the correct width.").toBe(400);
+            expect.soft($navigator.height(), "Navigator changes to the correct height.").toBe(500);
 
             done();
         });
+        await finished;
     });
 
-    QUnit.test('Navigator inherits parent drawerCandidates by default', function(assert) {
-        const done = assert.async();
+    test('Navigator inherits parent drawerCandidates by default', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         viewer = OpenSeadragon({
             id:            'example',
             prefixUrl:     '/build/openseadragon/images/',
@@ -1143,17 +1125,14 @@
             drawer:        ['webgl', 'canvas']
         });
         viewer.addOnceHandler('open', function() {
-            assert.deepEqual(
-                viewer.navigator.drawerCandidates,
-                viewer.drawerCandidates,
-                'Navigator drawerCandidates should match parent viewer drawerCandidates when navigatorDrawer is not set.'
-            );
+            expect.soft(viewer.navigator.drawerCandidates, 'Navigator drawerCandidates should match parent viewer drawerCandidates when navigatorDrawer is not set.').toStrictEqual(viewer.drawerCandidates);
             done();
         });
+        await finished;
     });
 
-    QUnit.test('navigatorDrawer overrides parent drawer for navigator', function(assert) {
-        const done = assert.async();
+    test('navigatorDrawer overrides parent drawer for navigator', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         viewer = OpenSeadragon({
             id:            'example',
             prefixUrl:     '/build/openseadragon/images/',
@@ -1164,13 +1143,10 @@
             navigatorDrawer: 'canvas'
         });
         viewer.addOnceHandler('open', function() {
-            assert.equal(
-                viewer.navigator.drawer.getType(),
-                'canvas',
-                'Navigator should use the drawer type specified by navigatorDrawer.'
-            );
+            expect.soft(viewer.navigator.drawer.getType(), 'Navigator should use the drawer type specified by navigatorDrawer.').toBe('canvas');
             done();
         });
+        await finished;
     });
 
-})();
+});

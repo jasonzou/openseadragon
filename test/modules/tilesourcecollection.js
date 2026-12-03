@@ -1,19 +1,20 @@
-/* global QUnit, Util, testLog */
+import { afterEach, beforeEach, describe, test } from "vitest";
+/* global Util, testLog */
 
-(function() {
-    QUnit.module('TileSourceCollection', {
-        beforeEach: function () {
-            testLog.reset();
-        },
-        afterEach: function () {
-        }
+describe('TileSourceCollection', function() {
+    beforeEach(function () {
+        testLog.reset();
+    });
+
+    afterEach(function () {
     });
 
     // ----------
-    QUnit.test('deprecation', function(assert) {
-        const done = assert.async();
-        Util.testDeprecation(assert, OpenSeadragon, 'TileSourceCollection');
+    test('deprecation', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
+        Util.testDeprecation(OpenSeadragon, 'TileSourceCollection');
         done();
+        await finished;
     });
 
-})();
+});

@@ -1,5 +1,5 @@
-(function() {
-    QUnit.module('Iris');
+import { describe, expect, test } from "vitest";
+describe('Iris', function() {
 
     const mockMetadata = {
         extent: {
@@ -14,26 +14,26 @@
         }
     };
 
-    QUnit.test('IrisTileSource getMetadataUrl', function(assert) {
+    test('IrisTileSource getMetadataUrl', function() {
         const test = new OpenSeadragon.IrisTileSource({
             serverUrl: "http://localhost",
             slideId: "12345",
             metadata: mockMetadata
         });
 
-        assert.ok(test.ready, "IrisTileSource should be ready after metadata");
+        expect(test.ready, "IrisTileSource should be ready after metadata").toBeTruthy();
 
         const expectedWidth = Math.ceil(
             mockMetadata.extent.width * mockMetadata.extent.layers[mockMetadata.extent.layers.length - 1].scale
         );
 
-        assert.equal(test.width, expectedWidth, "Width should be correctly parsed from metadata");
+        expect(test.width, "Width should be correctly parsed from metadata").toBe(expectedWidth);
 
         const expectedUrl = "http://localhost/slides/12345/metadata";
-        assert.equal(test.getMetadataUrl(), expectedUrl, "Metadata URL should match expected format");
+        expect(test.getMetadataUrl(), "Metadata URL should match expected format").toBe(expectedUrl);
     });
 
-    QUnit.test('IrisTileSource metadata parsing', function(assert) {
+    test('IrisTileSource metadata parsing', function() {
         const test = new OpenSeadragon.IrisTileSource({
             serverUrl: "http://localhost",
             slideId: "12345",
@@ -48,123 +48,79 @@
             mockMetadata.extent.height * mockMetadata.extent.layers[mockMetadata.extent.layers.length - 1].scale
         );
 
-        assert.ok(test.width, "Width exists");
-        assert.equal(test.width, expectedWidth, "Parsing width correctly");
-        assert.equal(test.height, expectedHeight, "Parsing height correctly");
+        expect(test.width, "Width exists").toBeTruthy();
+        expect(test.width, "Parsing width correctly").toBe(expectedWidth);
+        expect(test.height, "Parsing height correctly").toBe(expectedHeight);
 
         // Check level sizes and scales
-        assert.ok(test.levelSizes, "Level sizes exist");
-        assert.ok(Array.isArray(test.levelSizes), "Level sizes is an array");
-        assert.equal(test.levelSizes.length, mockMetadata.extent.layers.length, "Number of levels is correct");
-        assert.equal(test.maxLevel, mockMetadata.extent.layers.length - 1, "Max level is correctly set");
+        expect(test.levelSizes, "Level sizes exist").toBeTruthy();
+        expect(Array.isArray(test.levelSizes), "Level sizes is an array").toBeTruthy();
+        expect(test.levelSizes.length, "Number of levels is correct").toBe(mockMetadata.extent.layers.length);
+        expect(test.maxLevel, "Max level is correctly set").toBe(mockMetadata.extent.layers.length - 1);
 
-        assert.ok(test.levelScales, "Level scales exist");
-        assert.equal(test.levelScales.length, 4, "Number of scales matches number of levels");
-        assert.deepEqual(
-            test.levelScales,
-            [
+        expect(test.levelScales, "Level scales exist").toBeTruthy();
+        expect(test.levelScales.length, "Number of scales matches number of levels").toBe(4);
+        expect(test.levelScales, "Parsing scales correctly").toStrictEqual([
                 (mockMetadata.extent.layers[0].scale / mockMetadata.extent.layers[3].scale),
                 (mockMetadata.extent.layers[1].scale / mockMetadata.extent.layers[3].scale),
                 (mockMetadata.extent.layers[2].scale / mockMetadata.extent.layers[3].scale),
                 (mockMetadata.extent.layers[3].scale / mockMetadata.extent.layers[3].scale)
-            ],
-            "Parsing scales correctly"
-        );
+            ]);
     });
 
-    QUnit.test('IrisTileSource getTileUrl', function(assert) {
+    test('IrisTileSource getTileUrl', function() {
         const test = new OpenSeadragon.IrisTileSource({
             serverUrl: "http://localhost",
             slideId: "12345",
             metadata: mockMetadata
         });
 
-        assert.equal(
-            test.getTileUrl(0, 0, 0),
-            "http://localhost/slides/12345/layers/0/tiles/0",
-            "Tile URL for level 0, x=0, y=0 should match expected format"
-        );
-        assert.equal(
-            test.getTileUrl(1, 1, 0),
-            "http://localhost/slides/12345/layers/1/tiles/1",
-            "Tile URL for level 1, x=1, y=0 should match expected format"
-        );
-        assert.equal(
-            test.getTileUrl(2, 1, 1),
-            "http://localhost/slides/12345/layers/2/tiles/125",
-            "Tile URL for level 2, x=1, y=1 should match expected format"
-        );
-        assert.equal(
-            test.getTileUrl(3, 2, 2),
-            "http://localhost/slides/12345/layers/3/tiles/994",
-            "Tile URL for level 3, x=2, y=2 should match expected format"
-        );
-        assert.equal(
-            test.getTileUrl(3, 3, 2),
-            "http://localhost/slides/12345/layers/3/tiles/995",
-            "Tile URL for level 3, x=3, y=2 should match expected format"
-        );
+        expect(test.getTileUrl(0, 0, 0), "Tile URL for level 0, x=0, y=0 should match expected format").toBe("http://localhost/slides/12345/layers/0/tiles/0");
+        expect(test.getTileUrl(1, 1, 0), "Tile URL for level 1, x=1, y=0 should match expected format").toBe("http://localhost/slides/12345/layers/1/tiles/1");
+        expect(test.getTileUrl(2, 1, 1), "Tile URL for level 2, x=1, y=1 should match expected format").toBe("http://localhost/slides/12345/layers/2/tiles/125");
+        expect(test.getTileUrl(3, 2, 2), "Tile URL for level 3, x=2, y=2 should match expected format").toBe("http://localhost/slides/12345/layers/3/tiles/994");
+        expect(test.getTileUrl(3, 3, 2), "Tile URL for level 3, x=3, y=2 should match expected format").toBe("http://localhost/slides/12345/layers/3/tiles/995");
     });
 
-    QUnit.test('IrisTileSource throws without serverUrl', function(assert) {
-        assert.throws(function() {
+    test('IrisTileSource throws without serverUrl', function() {
+        expect(function() {
             return new OpenSeadragon.IrisTileSource({
                 slideId: "12345",
                 metadata: mockMetadata
             });
-        }, /requires serverUrl and slideId/, 'should throw error');
+        }, 'should throw error').toThrow(/requires serverUrl and slideId/);
     });
 
-    QUnit.test('IrisTileSource throws without slideId', function(assert) {
-        assert.throws(function() {
+    test('IrisTileSource throws without slideId', function() {
+        expect(function() {
             return new OpenSeadragon.IrisTileSource({
                 serverUrl: "http://localhost",
                 metadata: mockMetadata
             });
-        }, /requires serverUrl and slideId/, 'should throw error');
+        }, 'should throw error').toThrow(/requires serverUrl and slideId/);
     });
 
-    QUnit.test('IrisTileSource supports', function(assert) {
-        assert.strictEqual(
-            OpenSeadragon.IrisTileSource.prototype.supports({
+    test('IrisTileSource supports', function() {
+        expect(OpenSeadragon.IrisTileSource.prototype.supports({
                 type: "iris",
                 serverUrl: "http://localhost",
                 slideId: "12345"
-            }),
-            true,
-            'should return true (boolean) for valid iris data'
-        );
+            }), 'should return true (boolean) for valid iris data').toBe(true);
 
-        assert.strictEqual(
-            OpenSeadragon.IrisTileSource.prototype.supports({
+        expect(OpenSeadragon.IrisTileSource.prototype.supports({
                 type: "dzi"
-            }),
-            false,
-            'should return false (boolean) for non-iris type'
-        );
+            }), 'should return false (boolean) for non-iris type').toBe(false);
 
-        assert.strictEqual(
-            OpenSeadragon.IrisTileSource.prototype.supports(null),
-            false,
-            'should return false (boolean) for null'
-        );
+        expect(OpenSeadragon.IrisTileSource.prototype.supports(null), 'should return false (boolean) for null').toBe(false);
 
-        assert.strictEqual(
-            OpenSeadragon.IrisTileSource.prototype.supports({}),
-            false,
-            'should return false (boolean) for empty object'
-        );
+        expect(OpenSeadragon.IrisTileSource.prototype.supports({}), 'should return false (boolean) for empty object').toBe(false);
 
-        assert.strictEqual(
-            OpenSeadragon.IrisTileSource.prototype.supports({
+        expect(OpenSeadragon.IrisTileSource.prototype.supports({
                 type: "iris"
-            }),
-            false,
-            'should return false (boolean) without serverUrl'
-        );
+            }), 'should return false (boolean) without serverUrl').toBe(false);
     });
 
-    QUnit.test('IrisTileSource getNumTiles', function(assert) {
+    test('IrisTileSource getNumTiles', function() {
         const test = new OpenSeadragon.IrisTileSource({
             serverUrl: "http://localhost",
             slideId: "12345",
@@ -173,24 +129,24 @@
 
         // Valid levels
         var tiles0 = test.getNumTiles(0);
-        assert.equal(tiles0.x, 8, 'level 0 x tiles');
-        assert.equal(tiles0.y, 6, 'level 0 y tiles');
+        expect(tiles0.x, 'level 0 x tiles').toBe(8);
+        expect(tiles0.y, 'level 0 y tiles').toBe(6);
 
         var tiles3 = test.getNumTiles(3);
-        assert.equal(tiles3.x, 496, 'level 3 x tiles');
-        assert.equal(tiles3.y, 346, 'level 3 y tiles');
+        expect(tiles3.x, 'level 3 x tiles').toBe(496);
+        expect(tiles3.y, 'level 3 y tiles').toBe(346);
 
         // Invalid levels - should return Point(0, 0)
         var invalidLow = test.getNumTiles(-1);
-        assert.equal(invalidLow.x, 0, 'invalid low level x should be 0');
-        assert.equal(invalidLow.y, 0, 'invalid low level y should be 0');
+        expect(invalidLow.x, 'invalid low level x should be 0').toBe(0);
+        expect(invalidLow.y, 'invalid low level y should be 0').toBe(0);
 
         var invalidHigh = test.getNumTiles(99);
-        assert.equal(invalidHigh.x, 0, 'invalid high level x should be 0');
-        assert.equal(invalidHigh.y, 0, 'invalid high level y should be 0');
+        expect(invalidHigh.x, 'invalid high level x should be 0').toBe(0);
+        expect(invalidHigh.y, 'invalid high level y should be 0').toBe(0);
     });
 
-    QUnit.test('IrisTileSource getLevelScale', function(assert) {
+    test('IrisTileSource getLevelScale', function() {
         const test = new OpenSeadragon.IrisTileSource({
             serverUrl: "http://localhost",
             slideId: "12345",
@@ -199,21 +155,13 @@
 
         var maxScale = mockMetadata.extent.layers[3].scale;
 
-        assert.equal(
-            test.getLevelScale(0),
-            mockMetadata.extent.layers[0].scale / maxScale,
-            'level 0 scale'
-        );
-        assert.equal(
-            test.getLevelScale(3),
-            1,
-            'max level scale should be 1'
-        );
+        expect(test.getLevelScale(0), 'level 0 scale').toBe(mockMetadata.extent.layers[0].scale / maxScale);
+        expect(test.getLevelScale(3), 'max level scale should be 1').toBe(1);
     });
 
-    QUnit.test('IrisTileSource configure', function(assert) {
+    test('IrisTileSource configure', function() {
         var options = { test: 'value' };
         var result = OpenSeadragon.IrisTileSource.prototype.configure(options);
-        assert.equal(result, options, 'configure should return the options object');
+        expect(result, 'configure should return the options object').toBe(options);
     });
-})();
+});

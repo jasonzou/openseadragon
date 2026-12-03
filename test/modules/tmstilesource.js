@@ -1,8 +1,8 @@
-/* global QUnit, OpenSeadragon */
-(function() {
-    QUnit.module('TmsTileSource');
+import { describe, expect, test } from "vitest";
+/* global OpenSeadragon */
+describe('TmsTileSource', function() {
 
-    QUnit.test('object constructor pads dimensions and uses 256-pixel tiles', function(assert) {
+    test('object constructor pads dimensions and uses 256-pixel tiles', function() {
         const source = new OpenSeadragon.TmsTileSource({
             width: 257,
             height: 513,
@@ -11,28 +11,28 @@
             tilesUrl: '/tms/'
         });
 
-        assert.strictEqual(source.width, 512, 'width rounds up to a multiple of 256');
-        assert.strictEqual(source.height, 768, 'height rounds up to a multiple of 256');
-        assert.strictEqual(source.maxLevel, 1, 'three tiles on the long side require two levels');
-        assert.strictEqual(source.minLevel, 0, 'minimum level defaults to zero');
-        assert.strictEqual(source.getTileWidth(1), 256, 'TMS forces 256-pixel tile width');
-        assert.strictEqual(source.getTileHeight(1), 256, 'TMS forces 256-pixel tile height');
-        assert.strictEqual(source.tileOverlap, 3, 'tile overlap is preserved');
-        assert.strictEqual(source.tilesUrl, '/tms/', 'URL prefix is preserved');
+        expect(source.width, 'width rounds up to a multiple of 256').toBe(512);
+        expect(source.height, 'height rounds up to a multiple of 256').toBe(768);
+        expect(source.maxLevel, 'three tiles on the long side require two levels').toBe(1);
+        expect(source.minLevel, 'minimum level defaults to zero').toBe(0);
+        expect(source.getTileWidth(1), 'TMS forces 256-pixel tile width').toBe(256);
+        expect(source.getTileHeight(1), 'TMS forces 256-pixel tile height').toBe(256);
+        expect(source.tileOverlap, 'tile overlap is preserved').toBe(3);
+        expect(source.tilesUrl, 'URL prefix is preserved').toBe('/tms/');
     });
 
-    QUnit.test('positional constructor uses the same normalization', function(assert) {
+    test('positional constructor uses the same normalization', function() {
         const source = new OpenSeadragon.TmsTileSource(800, 300, 512, 2, '/positional/');
 
-        assert.strictEqual(source.width, 1024, 'width is padded');
-        assert.strictEqual(source.height, 512, 'height is padded');
-        assert.strictEqual(source.maxLevel, 1, 'four tiles across produce levels zero and one');
-        assert.strictEqual(source.getTileWidth(1), 256, 'provided tile size is overridden');
-        assert.strictEqual(source.tileOverlap, 2, 'positional overlap is preserved');
-        assert.strictEqual(source.tilesUrl, '/positional/', 'positional URL is preserved');
+        expect(source.width, 'width is padded').toBe(1024);
+        expect(source.height, 'height is padded').toBe(512);
+        expect(source.maxLevel, 'four tiles across produce levels zero and one').toBe(1);
+        expect(source.getTileWidth(1), 'provided tile size is overridden').toBe(256);
+        expect(source.tileOverlap, 'positional overlap is preserved').toBe(2);
+        expect(source.tilesUrl, 'positional URL is preserved').toBe('/positional/');
     });
 
-    QUnit.test('supports exact TMS type and configure returns the input', function(assert) {
+    test('supports exact TMS type and configure returns the input', function() {
         const source = new OpenSeadragon.TmsTileSource({
             width: 512,
             height: 512,
@@ -40,15 +40,14 @@
         });
         const config = { type: 'tiledmapservice', width: 512, height: 512 };
 
-        assert.strictEqual(source.supports(config, '/tiles.json'), true, 'TMS type is accepted');
-        assert.notOk(source.supports({ type: 'openstreetmaps' }), 'OSM type is rejected');
-        assert.notOk(source.supports({ type: 'TiledMapService' }), 'type is case sensitive');
-        assert.notOk(source.supports({}), 'missing type is rejected');
-        assert.strictEqual(source.configure(config, '/tiles.json', 'a=1'), config,
-            'configure returns the same object without translating it');
+        expect(source.supports(config, '/tiles.json'), 'TMS type is accepted').toBe(true);
+        expect(source.supports({ type: 'openstreetmaps' }), 'OSM type is rejected').toBeFalsy();
+        expect(source.supports({ type: 'TiledMapService' }), 'type is case sensitive').toBeFalsy();
+        expect(source.supports({}), 'missing type is rejected').toBeFalsy();
+        expect(source.configure(config, '/tiles.json', 'a=1'), 'configure returns the same object without translating it').toBe(config);
     });
 
-    QUnit.test('tile URLs reverse Y at the highest level', function(assert) {
+    test('tile URLs reverse Y at the highest level', function() {
         const source = new OpenSeadragon.TmsTileSource({
             width: 257,
             height: 513,
@@ -56,17 +55,14 @@
         });
         const tiles = source.getNumTiles(1);
 
-        assert.strictEqual(tiles.x, 2, 'padded 512-pixel width gives two columns');
-        assert.strictEqual(tiles.y, 3, 'padded 768-pixel height gives three rows');
-        assert.strictEqual(source.getTileUrl(1, 1, 0), '/tms/1/1/2.png',
-            'top row maps to bottom-origin row two');
-        assert.strictEqual(source.getTileUrl(1, 1, 1), '/tms/1/1/1.png',
-            'middle row stays row one');
-        assert.strictEqual(source.getTileUrl(1, 0, 2), '/tms/1/0/0.png',
-            'bottom row maps to bottom-origin row zero');
+        expect(tiles.x, 'padded 512-pixel width gives two columns').toBe(2);
+        expect(tiles.y, 'padded 768-pixel height gives three rows').toBe(3);
+        expect(source.getTileUrl(1, 1, 0), 'top row maps to bottom-origin row two').toBe('/tms/1/1/2.png');
+        expect(source.getTileUrl(1, 1, 1), 'middle row stays row one').toBe('/tms/1/1/1.png');
+        expect(source.getTileUrl(1, 0, 2), 'bottom row maps to bottom-origin row zero').toBe('/tms/1/0/0.png');
     });
 
-    QUnit.test('tile URLs recalculate the Y flip at lower levels', function(assert) {
+    test('tile URLs recalculate the Y flip at lower levels', function() {
         const source = new OpenSeadragon.TmsTileSource({
             width: 257,
             height: 513,
@@ -74,21 +70,19 @@
         });
         const tiles = source.getNumTiles(0);
 
-        assert.strictEqual(tiles.x, 1, 'half-scale padded width needs one column');
-        assert.strictEqual(tiles.y, 2, 'half-scale padded height still needs two rows');
-        assert.strictEqual(source.getTileUrl(0, 0, 0), '/tms/0/0/1.png',
-            'top row flips using the lower-level row count');
-        assert.strictEqual(source.getTileUrl(0, 0, 1), '/tms/0/0/0.png',
-            'bottom row flips to zero at the lower level');
+        expect(tiles.x, 'half-scale padded width needs one column').toBe(1);
+        expect(tiles.y, 'half-scale padded height still needs two rows').toBe(2);
+        expect(source.getTileUrl(0, 0, 0), 'top row flips using the lower-level row count').toBe('/tms/0/0/1.png');
+        expect(source.getTileUrl(0, 0, 1), 'bottom row flips to zero at the lower level').toBe('/tms/0/0/0.png');
     });
 
-    QUnit.test('equals compares tile URL prefixes', function(assert) {
+    test('equals compares tile URL prefixes', function() {
         const first = new OpenSeadragon.TmsTileSource({ width: 512, height: 512, tilesUrl: '/a/' });
         const sameUrl = new OpenSeadragon.TmsTileSource({ width: 1024, height: 512, tilesUrl: '/a/' });
         const otherUrl = new OpenSeadragon.TmsTileSource({ width: 512, height: 512, tilesUrl: '/b/' });
 
-        assert.ok(first.equals(sameUrl), 'sources with the same URL compare equal');
-        assert.notOk(first.equals(otherUrl), 'different URLs compare unequal');
-        assert.notOk(first.equals(null), 'null is not equal');
+        expect(first.equals(sameUrl), 'sources with the same URL compare equal').toBeTruthy();
+        expect(first.equals(otherUrl), 'different URLs compare unequal').toBeFalsy();
+        expect(first.equals(null), 'null is not equal').toBeFalsy();
     });
-}());
+});

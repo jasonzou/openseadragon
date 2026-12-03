@@ -1,14 +1,14 @@
-/* global QUnit, OpenSeadragon */
-(function () {
+import { describe, expect, test } from "vitest";
+/* global OpenSeadragon */
+describe('Placement', function() {
     'use strict';
 
     const Placement = OpenSeadragon.Placement;
     const horizontalFlags = ['isLeft', 'isHorizontallyCentered', 'isRight'];
     const verticalFlags = ['isTop', 'isVerticallyCentered', 'isBottom'];
 
-    QUnit.module('Placement');
 
-    QUnit.test('all nine positions expose the correct horizontal and vertical anchors', function (assert) {
+    test('all nine positions expose the correct horizontal and vertical anchors', function () {
         // Horizontal: left = 0, center = 1, right = 2.
         // Vertical: top = 0, center = 1, bottom = 2.
         const positions = [
@@ -30,23 +30,22 @@
             const vertical = entry[3];
             const properties = Placement.properties[id];
 
-            assert.strictEqual(Placement[name], id, name + ' enumeration value');
-            assert.ok(properties, name + ' has properties');
+            expect.soft(Placement[name], name + ' enumeration value').toBe(id);
+            expect.soft(properties, name + ' has properties').toBeTruthy();
 
             horizontalFlags.forEach(function (flag, index) {
-                assert.strictEqual(properties[flag], index === horizontal, name + ' ' + flag);
+                expect.soft(properties[flag], name + ' ' + flag).toBe(index === horizontal);
             });
             verticalFlags.forEach(function (flag, index) {
-                assert.strictEqual(properties[flag], index === vertical, name + ' ' + flag);
+                expect.soft(properties[flag], name + ' ' + flag).toBe(index === vertical);
             });
         });
     });
 
-    QUnit.test('the property table has no out-of-range entries', function (assert) {
-        assert.strictEqual(Object.keys(Placement.properties).length, 9, 'exactly nine placements');
-        assert.strictEqual(Placement.properties[-1], undefined, 'negative id is absent');
-        assert.strictEqual(Placement.properties[9], undefined, 'id after LEFT is absent');
-        assert.notStrictEqual(Placement.properties[Placement.TOP_LEFT],
-            Placement.properties[Placement.BOTTOM_LEFT], 'different placements have distinct descriptors');
+    test('the property table has no out-of-range entries', function () {
+        expect(Object.keys(Placement.properties).length, 'exactly nine placements').toBe(9);
+        expect(Placement.properties[-1], 'negative id is absent').toBe(undefined);
+        expect(Placement.properties[9], 'id after LEFT is absent').toBe(undefined);
+        expect(Placement.properties[Placement.TOP_LEFT], 'different placements have distinct descriptors').not.toBe(Placement.properties[Placement.BOTTOM_LEFT]);
     });
-}());
+});

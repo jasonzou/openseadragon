@@ -1,133 +1,115 @@
-/* global QUnit, Util */
+import { describe, expect, test } from "vitest";
+/* global Util */
 
-(function() {
+describe("utils", function() {
 
-    QUnit.module("utils");
 
     // ----------
-    QUnit.test("addRemoveClass", function(assert) {
+    test("addRemoveClass", function() {
         const div = OpenSeadragon.makeNeutralElement('div');
-        assert.strictEqual(div.className, '',
-            "makeNeutralElement set no classes");
+        expect(div.className, "makeNeutralElement set no classes").toBe('');
 
         OpenSeadragon.addClass(div, 'foo');
-        assert.strictEqual(div.className, 'foo',
-            "Added first class");
+        expect(div.className, "Added first class").toBe('foo');
         OpenSeadragon.addClass(div, 'bar');
-        assert.strictEqual(div.className, 'foo bar',
-            "Added second class");
+        expect(div.className, "Added second class").toBe('foo bar');
         OpenSeadragon.addClass(div, 'baz');
-        assert.strictEqual(div.className, 'foo bar baz',
-            "Added third class");
+        expect(div.className, "Added third class").toBe('foo bar baz');
         OpenSeadragon.addClass(div, 'plugh');
-        assert.strictEqual(div.className, 'foo bar baz plugh',
-            "Added fourth class");
+        expect(div.className, "Added fourth class").toBe('foo bar baz plugh');
 
         OpenSeadragon.addClass(div, 'foo');
-        assert.strictEqual(div.className, 'foo bar baz plugh',
-            "Re-added first class");
+        expect(div.className, "Re-added first class").toBe('foo bar baz plugh');
         OpenSeadragon.addClass(div, 'bar');
-        assert.strictEqual(div.className, 'foo bar baz plugh',
-            "Re-added middle class");
+        expect(div.className, "Re-added middle class").toBe('foo bar baz plugh');
         OpenSeadragon.addClass(div, 'plugh');
-        assert.strictEqual(div.className, 'foo bar baz plugh',
-            "Re-added last class");
+        expect(div.className, "Re-added last class").toBe('foo bar baz plugh');
 
         OpenSeadragon.removeClass(div, 'xyzzy');
-        assert.strictEqual(div.className, 'foo bar baz plugh',
-            "Removed nonexistent class");
+        expect(div.className, "Removed nonexistent class").toBe('foo bar baz plugh');
         OpenSeadragon.removeClass(div, 'ba');
-        assert.strictEqual(div.className, 'foo bar baz plugh',
-            "Removed nonexistent class with existent substring");
+        expect(div.className, "Removed nonexistent class with existent substring").toBe('foo bar baz plugh');
 
         OpenSeadragon.removeClass(div, 'bar');
-        assert.strictEqual(div.className, 'foo baz plugh',
-            "Removed middle class");
+        expect(div.className, "Removed middle class").toBe('foo baz plugh');
         OpenSeadragon.removeClass(div, 'plugh');
-        assert.strictEqual(div.className, 'foo baz',
-            "Removed last class");
+        expect(div.className, "Removed last class").toBe('foo baz');
         OpenSeadragon.removeClass(div, 'foo');
-        assert.strictEqual(div.className, 'baz',
-            "Removed first class");
+        expect(div.className, "Removed first class").toBe('baz');
         OpenSeadragon.removeClass(div, 'baz');
-        assert.strictEqual(div.className, '',
-            "Removed only class");
+        expect(div.className, "Removed only class").toBe('');
     });
 
     // ----------
-    QUnit.test("makeAjaxRequest", function(assert) {
-        const timeWatcher = Util.timeWatcher(assert);
+    test("makeAjaxRequest", async function() {
+        const timeWatcher = Util.timeWatcher();
 
-        OpenSeadragon.makeAjaxRequest('data/testpattern.dzi',
+        OpenSeadragon.makeAjaxRequest('/test/data/testpattern.dzi',
             function(xhr) {
-                assert.equal(xhr.status, 200, 'Success callback called for HTTP 200');
-                assert.ok(/deepzoom/.test(xhr.responseText), 'Success function called');
+                expect.soft(xhr.status, 'Success callback called for HTTP 200').toBe(200);
+                expect.soft(/deepzoom/.test(xhr.responseText), 'Success function called').toBeTruthy();
                 timeWatcher.done();
             },
             function(xhr) {
-                assert.ok(false, 'Error callback should not be called');
+                expect.soft(false, 'Error callback should not be called').toBeTruthy();
                 timeWatcher.done();
             }
         );
+        await timeWatcher.finished;
     });
 
-    QUnit.test("makeAjaxRequest for invalid file", function(assert) {
-        const timeWatcher = Util.timeWatcher(assert);
+    test("makeAjaxRequest for invalid file", async function() {
+        const timeWatcher = Util.timeWatcher();
 
         OpenSeadragon.makeAjaxRequest('not-a-real-dzi-file',
             function(xhr) {
-                assert.ok(false, 'Success function should not be called for errors');
+                expect.soft(false, 'Success function should not be called for errors').toBeTruthy();
                 timeWatcher.done();
             },
             function(xhr) {
-                assert.equal(xhr.status, 404, 'Error callback called for HTTP 404');
-                assert.ok(true, 'Error function should be called for errors');
+                expect.soft(xhr.status, 'Error callback called for HTTP 404').toBe(404);
+                expect.soft(true, 'Error function should be called for errors').toBeTruthy();
                 timeWatcher.done();
             }
         );
+        await timeWatcher.finished;
     });
 
-    QUnit.test("getUrlProtocol", function(assert) {
+    test("getUrlProtocol", function() {
 
-        assert.equal(OpenSeadragon.getUrlProtocol("test"), window.location.protocol,
-            "'test' url protocol should be window.location.protocol");
+        expect(OpenSeadragon.getUrlProtocol("test"), "'test' url protocol should be window.location.protocol").toBe(window.location.protocol);
 
-        assert.equal(OpenSeadragon.getUrlProtocol("/test"), window.location.protocol,
-            "'/test' url protocol should be window.location.protocol");
+        expect(OpenSeadragon.getUrlProtocol("/test"), "'/test' url protocol should be window.location.protocol").toBe(window.location.protocol);
 
-        assert.equal(OpenSeadragon.getUrlProtocol("//test"), window.location.protocol,
-            "'//test' url protocol should be window.location.protocol");
+        expect(OpenSeadragon.getUrlProtocol("//test"), "'//test' url protocol should be window.location.protocol").toBe(window.location.protocol);
 
-        assert.equal(OpenSeadragon.getUrlProtocol("http://test"), "http:",
-            "'http://test' url protocol should be http:");
+        expect(OpenSeadragon.getUrlProtocol("http://test"), "'http://test' url protocol should be http:").toBe("http:");
 
-        assert.equal(OpenSeadragon.getUrlProtocol("https://test"), "https:",
-            "'https://test' url protocol should be https:");
+        expect(OpenSeadragon.getUrlProtocol("https://test"), "'https://test' url protocol should be https:").toBe("https:");
 
-        assert.equal(OpenSeadragon.getUrlProtocol("file://test"), "file:",
-            "'file://test' url protocol should be file:");
+        expect(OpenSeadragon.getUrlProtocol("file://test"), "'file://test' url protocol should be file:").toBe("file:");
 
-        assert.equal(OpenSeadragon.getUrlProtocol("FTP://test"), "ftp:",
-            "'FTP://test' url protocol should be ftp:");
+        expect(OpenSeadragon.getUrlProtocol("FTP://test"), "'FTP://test' url protocol should be ftp:").toBe("ftp:");
     });
 
     // ----------
-    QUnit.test("requestAnimationFrame", function(assert) {
-        const timeWatcher = Util.timeWatcher(assert);
+    test("requestAnimationFrame", async function() {
+        const timeWatcher = Util.timeWatcher();
 
         OpenSeadragon.requestAnimationFrame(function() {
-            assert.ok(true, 'frame fired');
+            expect.soft(true, 'frame fired').toBeTruthy();
             timeWatcher.done();
         });
+        await timeWatcher.finished;
     });
 
     // ----------
-    QUnit.test("cancelAnimationFrame", function(assert) {
-        const done = assert.async();
+    test("cancelAnimationFrame", async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         let frameFired = false;
 
         setTimeout(function() {
-            assert.strictEqual(frameFired, false, 'the frame never fired');
+            expect.soft(frameFired, 'the frame never fired').toBe(false);
             done();
         }, 150);
 
@@ -136,6 +118,7 @@
         });
 
         OpenSeadragon.cancelAnimationFrame(frameId);
+        await finished;
     });
 
-})();
+});

@@ -1,93 +1,92 @@
-/* global QUnit, $, testLog */
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
+/* global $, testLog */
 
-(function() {
+describe('ViewerRetrieval', function() {
     let viewer1;
     let viewer2;
 
-    QUnit.module('ViewerRetrieval', {
-        beforeEach: function () {
-            $('<div id="example1"></div><div id="example2"></div>')
-                .appendTo("#qunit-fixture");
+    beforeEach(function () {
+        $('<div id="example1"></div><div id="example2"></div>')
+            .appendTo("#test-fixture");
 
-            testLog.reset();
+        testLog.reset();
 
-            viewer1 = OpenSeadragon({
-                id: 'example1',
-                prefixUrl: 'build/openseadragon/images/',
-                springStiffness: 100 // Faster animation = faster tests
-            });
+        viewer1 = OpenSeadragon({
+            id: 'example1',
+            prefixUrl: 'build/openseadragon/images/',
+            springStiffness: 100 // Faster animation = faster tests
+        });
 
-            viewer2 = OpenSeadragon({
-                id: 'example2',
-                prefixUrl: 'build/openseadragon/images/',
-                springStiffness: 100
-            });
-        },
-
-        afterEach: function () {
-            if (viewer1){
-                viewer1.destroy();
-            }
-            if (viewer2){
-                viewer2.destroy();
-            }
-            viewer1 = viewer2 = null;
-        }
+        viewer2 = OpenSeadragon({
+            id: 'example2',
+            prefixUrl: 'build/openseadragon/images/',
+            springStiffness: 100
+        });
     });
 
-    QUnit.test('Get Viewers by Id', function(assert) {
+    afterEach(function () {
+        if (viewer1){
+            viewer1.destroy();
+        }
+        if (viewer2){
+            viewer2.destroy();
+        }
+        viewer1 = viewer2 = null;
+    });
+
+    test('Get Viewers by Id', function() {
         const retrievedViewer1 = OpenSeadragon.getViewer('example1');
-        assert.ok(retrievedViewer1, 'Attached viewer retrieved');
-        assert.equal(retrievedViewer1, viewer1, 'Viewers are same instance');
+        expect(retrievedViewer1, 'Attached viewer retrieved').toBeTruthy();
+        expect(retrievedViewer1, 'Viewers are same instance').toBe(viewer1);
 
         const retrievedViewer2 = OpenSeadragon.getViewer('example2');
-        assert.ok(retrievedViewer2, 'Attached viewer retrieved');
-        assert.equal(retrievedViewer2, viewer2, 'Viewers are same instance');
+        expect(retrievedViewer2, 'Attached viewer retrieved').toBeTruthy();
+        expect(retrievedViewer2, 'Viewers are same instance').toBe(viewer2);
 
         // Internal state
-        assert.equal(OpenSeadragon._viewers.size, 2, 'Correct amount of viewers');
+        expect(OpenSeadragon._viewers.size, 'Correct amount of viewers').toBe(2);
     });
 
-    QUnit.test('Get Viewers by Element', function(assert) {
+    test('Get Viewers by Element', function() {
         const retrievedViewer1 = OpenSeadragon.getViewer(
             document.getElementById('example1'));
-        assert.ok(retrievedViewer1, 'Attached viewer retrieved');
-        assert.equal(retrievedViewer1, viewer1, 'Viewers are same instance');
+        expect(retrievedViewer1, 'Attached viewer retrieved').toBeTruthy();
+        expect(retrievedViewer1, 'Viewers are same instance').toBe(viewer1);
 
         const retrievedViewer2 = OpenSeadragon.getViewer(
             document.getElementById('example2'));
-        assert.ok(retrievedViewer2, 'Attached viewer retrieved');
-        assert.equal(retrievedViewer2, viewer2, 'Viewers are same instance');
+        expect(retrievedViewer2, 'Attached viewer retrieved').toBeTruthy();
+        expect(retrievedViewer2, 'Viewers are same instance').toBe(viewer2);
 
         // Internal state
-        assert.equal(OpenSeadragon._viewers.size, 2, 'Correct amount of viewers');
+        expect(OpenSeadragon._viewers.size, 'Correct amount of viewers').toBe(2);
     });
 
-    QUnit.test('Undefined on Get Non-Existent Viewer by Id', function(assert) {
+    test('Undefined on Get Non-Existent Viewer by Id', function() {
         const notFoundViewer = OpenSeadragon.getViewer('no-viewer');
-        assert.equal(notFoundViewer, undefined, "Not found viewer is undefined");
+        expect(notFoundViewer, "Not found viewer is undefined").toBe(undefined);
     });
 
-    QUnit.test('Undefined on Get Non-Existent Viewer by Element', function(assert) {
+    test('Undefined on Get Non-Existent Viewer by Element', function() {
         const element = document.createElement('div');
         element.id = 'no-viewer';
         document.body.appendChild(element);
 
         const notFoundViewer = OpenSeadragon.getViewer(element);
-        assert.equal(notFoundViewer, undefined, "Not found viewer is undefined");
+        expect(notFoundViewer, "Not found viewer is undefined").toBe(undefined);
     });
 
-    QUnit.test('Cleanup Viewers Registration', function(assert) {
+    test('Cleanup Viewers Registration', function() {
         viewer1.destroy();
         viewer2.destroy();
         viewer1 = viewer2 = null;
 
         const retrievedViewer1 = OpenSeadragon.getViewer('example1');
         const retrievedViewer2 = OpenSeadragon.getViewer('example2');
-        assert.equal(retrievedViewer1, undefined, 'Viewer was destroyed');
-        assert.equal(retrievedViewer2, undefined, 'Viewer was destroyed');
+        expect(retrievedViewer1, 'Viewer was destroyed').toBe(undefined);
+        expect(retrievedViewer2, 'Viewer was destroyed').toBe(undefined);
 
         // Internal state
-        assert.equal(OpenSeadragon._viewers.size, 0, 'No viewers are registered');
+        expect(OpenSeadragon._viewers.size, 'No viewers are registered').toBe(0);
     });
-})();
+});

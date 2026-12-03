@@ -1,3 +1,10 @@
+// Classes implemented in TypeScript (src/). The `var X`/`type X` alias pairs
+// in the namespace below are replaced by declarations generated from the
+// source when the published types are bundled (scripts/build-types.mjs).
+import { Mat3 as TS$Mat3 } from "../src/matrix3";
+import { Point as TS$Point } from "../src/point";
+import { Rect as TS$Rect } from "../src/rectangle";
+
 declare namespace OpenSeadragon {
     class Browser {
         vendor: BROWSERS;
@@ -1085,35 +1092,8 @@ declare namespace OpenSeadragon {
         );
     }
 
-    class Mat3 {
-        values: number[];
-
-        constructor(values?: number[]);
-        multiply(other: Mat3): Mat3;
-        scaleAndTranslate(sx: number, sy: number, tx: number, ty: number): Mat3;
-        scaleAndTranslateSelf(
-            sx: number,
-            sy: number,
-            tx: number,
-            ty: number,
-        ): void;
-        scaleAndTranslateOtherSetSelf(other: Mat3): void;
-        setValues(
-            a00: number,
-            a01: number,
-            a02: number,
-            a10: number,
-            a11: number,
-            a12: number,
-            a20: number,
-            a21: number,
-            a22: number,
-        ): void;
-        static makeIdentity(): Mat3;
-        static makeRotation(angleInRadians: number): Mat3;
-        static makeScaling(sx: number, sy: number): Mat3;
-        static makeTranslation(tx: number, ty: number): Mat3;
-    }
+    var Mat3: typeof TS$Mat3;
+    type Mat3 = TS$Mat3;
 
     interface MouseTrackerOptions {
         element: Element | string;
@@ -1305,23 +1285,8 @@ declare namespace OpenSeadragon {
         update(location: Point | Rect | object, placement?: Placement): void;
     }
 
-    class Point {
-        x: number;
-        y: number;
-        constructor(x?: number, y?: number);
-        apply(func: (v: number) => number): Point;
-        clone(): Point;
-        distanceTo(point: Point): number;
-        divide(factor: number): Point;
-        equals(point: Point): boolean;
-        minus(point: Point): Point;
-        negate(): Point;
-        plus(point: Point): Point;
-        rotate(degrees: number, pivot?: Point): Point;
-        squaredDistanceTo(point: Point): number;
-        times(factor: number): Point;
-        toString(): string;
-    }
+    var Point: typeof TS$Point;
+    type Point = TS$Point;
 
     class PriorityQueue<K = any, V = any> {
         constructor(optHeap?: PriorityQueue<K, V>);
@@ -1355,43 +1320,8 @@ declare namespace OpenSeadragon {
         }
     }
 
-    class Rect {
-        x: number;
-        y: number;
-        width: number;
-        height: number;
-        degrees: number;
-        constructor(
-            x?: number,
-            y?: number,
-            width?: number,
-            height?: number,
-            degrees?: number,
-        );
-        static fromSummits(
-            topLeft: Point,
-            topRight: Point,
-            bottomLeft: Point,
-        ): Rect;
-        clone(): Rect;
-        containsPoint(point: Point, epsilon?: number): boolean;
-        equals(rectangle: Rect): boolean;
-        getAspectRatio(): number;
-        getBottomLeft(): Point;
-        getBottomRight(): Point;
-        getBoundingBox(): Rect;
-        getCenter(): Point;
-        getIntegerBoundingBox(): Rect;
-        getSize(): Point;
-        getTopLeft(): Point;
-        getTopRight(): Point;
-        intersection(rect: Rect): Rect | null;
-        rotate(degrees: number, pivot?: Point): Rect;
-        times(factor: number): Rect;
-        toString(): string;
-        translate(delta: Point): Rect;
-        union(rect: Rect): Rect;
-    }
+    var Rect: typeof TS$Rect;
+    type Rect = TS$Rect;
 
     class ReferenceStrip {
         element: HTMLElement;

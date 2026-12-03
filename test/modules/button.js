@@ -1,6 +1,5 @@
-/* global QUnit */
-
-(function () {
+import { afterEach, describe, expect, test } from "vitest";
+describe('Button', function() {
     const imageBase = '/build/openseadragon/images/zoomin_';
     let button;
     let pageStyle;
@@ -13,68 +12,66 @@
             srcHover: imageBase + 'hover.png',
             srcDown: imageBase + 'pressed.png'
         }, options));
-        document.getElementById('qunit-fixture').appendChild(button.element);
+        document.getElementById('test-fixture').appendChild(button.element);
         return button;
     }
 
-    QUnit.module('Button', {
-        afterEach: function () {
-            if (button) {
-                button.destroy();
-            }
-            button = null;
-            if (pageStyle) {
-                pageStyle.remove();
-                pageStyle = null;
-            }
+    afterEach(function () {
+        if (button) {
+            button.destroy();
+        }
+        button = null;
+        if (pageStyle) {
+            pageStyle.remove();
+            pageStyle = null;
         }
     });
 
-    QUnit.test('disable and enable toggle aria-disabled', function (assert) {
+    test('disable and enable toggle aria-disabled', function () {
         makeButton();
 
-        assert.notOk(button.isDisabled(), 'starts enabled');
-        assert.notOk(button.element.hasAttribute('aria-disabled'), 'no aria-disabled while enabled');
+        expect(button.isDisabled(), 'starts enabled').toBeFalsy();
+        expect(button.element.hasAttribute('aria-disabled'), 'no aria-disabled while enabled').toBeFalsy();
 
         button.disable();
-        assert.ok(button.isDisabled(), 'isDisabled after disable()');
-        assert.equal(button.element.getAttribute('aria-disabled'), 'true', 'aria-disabled set');
-        assert.notOk(button.element.disabled, 'native disabled not set on an OSD-created element');
+        expect(button.isDisabled(), 'isDisabled after disable()').toBeTruthy();
+        expect(button.element.getAttribute('aria-disabled'), 'aria-disabled set').toBe('true');
+        expect(button.element.disabled, 'native disabled not set on an OSD-created element').toBeFalsy();
 
         button.enable();
-        assert.notOk(button.isDisabled(), 'isDisabled false after enable()');
-        assert.notOk(button.element.hasAttribute('aria-disabled'), 'aria-disabled removed');
+        expect(button.isDisabled(), 'isDisabled false after enable()').toBeFalsy();
+        expect(button.element.hasAttribute('aria-disabled'), 'aria-disabled removed').toBeFalsy();
     });
 
-    QUnit.test('disable keeps native disabled on a page-supplied element', function (assert) {
+    test('disable keeps native disabled on a page-supplied element', function () {
         const element = document.createElement('button');
         makeButton({ element: element });
 
         button.disable();
-        assert.ok(element.disabled, 'native disabled set');
-        assert.equal(element.getAttribute('aria-disabled'), 'true', 'aria-disabled set');
+        expect(element.disabled, 'native disabled set').toBeTruthy();
+        expect(element.getAttribute('aria-disabled'), 'aria-disabled set').toBe('true');
 
         button.enable();
-        assert.notOk(element.disabled, 'native disabled cleared');
+        expect(element.disabled, 'native disabled cleared').toBeFalsy();
     });
 
-    QUnit.test('page-supplied element that starts disabled reports disabled', function (assert) {
+    test('page-supplied element that starts disabled reports disabled', function () {
         const element = document.createElement('button');
         element.disabled = true;
         makeButton({ element: element });
-        assert.ok(button.isDisabled(), 'isDisabled true');
+        expect(button.isDisabled(), 'isDisabled true').toBeTruthy();
     });
 
-    QUnit.test('disabled button ignores state changes', function (assert) {
+    test('disabled button ignores state changes', function () {
         makeButton();
         button.disable();
         const state = button.currentState;
 
         button.notifyGroupEnter();
-        assert.equal(button.currentState, state, 'state unchanged while disabled');
+        expect(button.currentState, 'state unchanged while disabled').toBe(state);
     });
 
-    QUnit.test('Enter and Space raise click and release', function (assert) {
+    test('Enter and Space raise click and release', function () {
         makeButton();
         const events = [];
         button.addHandler('click', function () {
@@ -93,11 +90,10 @@
             }));
         });
 
-        assert.deepEqual(events, ['click', 'release', 'click', 'release'],
-            'Enter and Space activate, other keys do not');
+        expect(events, 'Enter and Space activate, other keys do not').toStrictEqual(['click', 'release', 'click', 'release']);
     });
 
-    QUnit.test('held Space activates once', function (assert) {
+    test('held Space activates once', function () {
         makeButton();
         let clicks = 0;
         button.addHandler('click', function () {
@@ -114,10 +110,10 @@
             }));
         });
 
-        assert.equal(clicks, 1, 'repeats are ignored');
+        expect(clicks, 'repeats are ignored').toBe(1);
     });
 
-    QUnit.test('native click does not raise Button events', function (assert) {
+    test('native click does not raise Button events', function () {
         makeButton();
         let raised = 0;
         button.addHandler('click', function () {
@@ -128,33 +124,30 @@
         });
 
         button.element.click();
-        assert.equal(raised, 0, 'no click or release from a DOM click');
+        expect(raised, 'no click or release from a DOM click').toBe(0);
     });
 
-    QUnit.test('creates a non-submitting button named by its title', function (assert) {
+    test('creates a non-submitting button named by its title', function () {
         const form = document.createElement('form');
         let submitted = false;
         form.addEventListener('submit', function (event) {
             submitted = true;
             event.preventDefault();
         });
-        document.getElementById('qunit-fixture').appendChild(form);
+        document.getElementById('test-fixture').appendChild(form);
         makeButton();
         form.appendChild(button.element);
 
-        assert.equal(button.element.tagName, 'BUTTON', 'element is a button');
-        assert.equal(button.element.type, 'button', 'type is button');
-        assert.deepEqual(
-            [button.imgRest.alt, button.imgGroup.alt, button.imgHover.alt, button.imgDown.alt],
-            ['', '', '', ''],
-            'images leave title as the name');
-        assert.equal(button.element.title, 'Zoom in', 'title kept');
+        expect(button.element.tagName, 'element is a button').toBe('BUTTON');
+        expect(button.element.type, 'type is button').toBe('button');
+        expect([button.imgRest.alt, button.imgGroup.alt, button.imgHover.alt, button.imgDown.alt], 'images leave title as the name').toStrictEqual(['', '', '', '']);
+        expect(button.element.title, 'title kept').toBe('Zoom in');
 
         button.element.click();
-        assert.notOk(submitted, 'click does not submit the form');
+        expect(submitted, 'click does not submit the form').toBeFalsy();
     });
 
-    QUnit.test('page button styles do not reach the button', function (assert) {
+    test('page button styles do not reach the button', function () {
         pageStyle = document.createElement('style');
         pageStyle.textContent = 'button { padding: 20px; margin: 8px; background: red; ' +
             'border: 3px solid blue; border-radius: 9px; min-width: 80px; ' +
@@ -163,24 +156,24 @@
         makeButton();
 
         const computed = getComputedStyle(button.element);
-        assert.equal(computed.paddingTop, '0px', 'padding reset');
-        assert.equal(computed.marginTop, '0px', 'margin reset');
-        assert.equal(computed.borderTopWidth, '0px', 'border reset');
-        assert.equal(computed.borderTopLeftRadius, '0px', 'radius reset');
-        assert.equal(computed.minWidth, '0px', 'min-width reset');
-        assert.equal(computed.backgroundColor, 'rgba(0, 0, 0, 0)', 'background reset');
-        assert.equal(computed.transform, 'none', 'transform reset');
-        assert.equal(computed.transitionDuration, '0s', 'transition reset');
+        expect(computed.paddingTop, 'padding reset').toBe('0px');
+        expect(computed.marginTop, 'margin reset').toBe('0px');
+        expect(computed.borderTopWidth, 'border reset').toBe('0px');
+        expect(computed.borderTopLeftRadius, 'radius reset').toBe('0px');
+        expect(computed.minWidth, 'min-width reset').toBe('0px');
+        expect(computed.backgroundColor, 'background reset').toBe('rgba(0, 0, 0, 0)');
+        expect(computed.transform, 'transform reset').toBe('none');
+        expect(computed.transitionDuration, 'transition reset').toBe('0s');
     });
 
-    QUnit.test('disabled button stays focusable', function (assert) {
+    test('disabled button stays focusable', function () {
         makeButton();
         button.disable();
         button.element.focus();
-        assert.equal(document.activeElement, button.element, 'focus kept while disabled');
+        expect(document.activeElement, 'focus kept while disabled').toBe(button.element);
     });
 
-    QUnit.test('disabled button raises focus but not click', function (assert) {
+    test('disabled button raises focus but not click', function () {
         makeButton();
         button.disable();
         const events = [];
@@ -197,14 +190,14 @@
             bubbles: true,
             cancelable: true
         }));
-        assert.deepEqual(events, ['focus'], 'only focus raised');
+        expect(events, 'only focus raised').toStrictEqual(['focus']);
     });
 
-    QUnit.test('page-supplied element is left as it is', function (assert) {
+    test('page-supplied element is left as it is', function () {
         const element = document.createElement('div');
         makeButton({ element: element });
-        assert.equal(button.element, element, 'element used as given');
-        assert.notOk(element.hasAttribute('aria-label'), 'no aria-label added');
+        expect(button.element, 'element used as given').toBe(element);
+        expect(element.hasAttribute('aria-label'), 'no aria-label added').toBeFalsy();
     });
 
-})();
+});

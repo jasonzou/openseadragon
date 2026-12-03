@@ -11,8 +11,12 @@ npm test
 Or directly:
 
 ```bash
+npm run build
 npx tsd
 ```
+
+The assertions run against the declarations published with the package
+(`build/openseadragon/openseadragon.d.ts`), so a build has to come first.
 
 ## Test File
 

@@ -1,16 +1,16 @@
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 /* eslint-disable new-cap */
-/* global QUnit, $, Util, testLog */
+/* global $, Util, testLog */
 
-(function () {
+describe("viewport", function() {
     let viewer;
     const VIEWER_ID = "example";
     const PREFIX_URL = "/build/openseadragon/images/";
     const SPRING_STIFFNESS = 100; // Faster animation = faster tests
     const EPSILON = 0.0000000001;
 
-     QUnit.module("viewport", {
-        beforeEach: function () {
-            $('<div id="example"></div>').appendTo("#qunit-fixture");
+     beforeEach(function () {
+            $('<div id="example"></div>').appendTo("#test-fixture");
 
             testLog.reset();
 
@@ -19,15 +19,15 @@
                 prefixUrl:     PREFIX_URL,
                 springStiffness: SPRING_STIFFNESS
             });
-        },
-        afterEach: function () {
+        });
+
+     afterEach(function () {
             if (viewer){
                 viewer.destroy();
             }
 
             viewer = null;
-        }
-    });
+        });
 
     // helpers and constants
 
@@ -57,8 +57,8 @@
 
     // Test helper - a lot of these tests loop through a few possible
     // values for zoom levels, and reopen the viewer for each iteration.
-    const reopenViewerHelper = function(assert, config) {
-        const done = assert.async();
+    const reopenViewerHelper = function(config) {
+        const { promise, resolve: done } = Promise.withResolvers();
         let expected, level, actual;
         let i = 0;
         const openHandler = function(event) {
@@ -66,11 +66,7 @@
             expected = config.processExpected(level, expected);
             actual = viewport[config.method]();
 
-            assert.propEqual(
-                actual,
-                expected,
-                "Test " + config.method + " with zoom level of " + level + ". Expected : " + expected + ", got " + actual
-            );
+            expect.soft(actual, "Test " + config.method + " with zoom level of " + level + ". Expected : " + expected + ", got " + actual).toEqual(expected);
             i++;
             if (i < testZoomLevels.length) {
                 level = expected = testZoomLevels[i];
@@ -106,12 +102,13 @@
         viewer = OpenSeadragon(viewerConfig);
         viewer.addOnceHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        return promise;
     };
 
     // Test helper - a lot of these tests loop through a test data
     // array and test different values. This helper does not reopen the viewer.
-    const loopingTestHelper = function(assert, config) {
-        const done = assert.async();
+    const loopingTestHelper = function(config) {
+        const { promise, resolve: done } = Promise.withResolvers();
         const openHandler = function(event) {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
@@ -122,20 +119,15 @@
                 orig = config.getOrig(config.testArray[i], viewport);
                 expected = config.getExpected(orig, viewport);
                 actual = viewport[config.method](orig);
-                if(config.assert) {
-                    config.assert(
-                        assert,
+                if(config.compare) {
+                    config.compare(
                         actual,
                         expected,
                         1e-15,
                         "Correctly converted coordinates " + orig
                     );
                 } else {
-                    assert.propEqual(
-                        actual,
-                        expected,
-                        "Correctly converted coordinates " + orig
-                    );
+                    expect.soft(actual, "Correctly converted coordinates " + orig).toEqual(expected);
                 }
 
             }
@@ -144,85 +136,90 @@
         };
         viewer.addHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        return promise;
     };
 
-    function assertPointsEquals(assert, actual, expected, variance, message) {
-        Util.assertPointsEquals(assert, actual, expected, variance, message);
+    function assertPointsEquals(actual, expected, variance, message) {
+        Util.assertPointsEquals(actual, expected, variance, message);
     }
 
 // Tests start here.
 
-    QUnit.test('getContainerSize', function(assert) {
-        const done = assert.async();
+    test('getContainerSize', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function(event) {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
             viewport.zoomTo(ZOOM_FACTOR, null, true);
 
-            assert.propEqual(viewport.getContainerSize(), new OpenSeadragon.Point(500, 500), "Test container size");
+            expect.soft(viewport.getContainerSize(), "Test container size").toEqual(new OpenSeadragon.Point(500, 500));
             done();
         };
         viewer.addHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        await finished;
     });
 
-    QUnit.test('getAspectRatio', function(assert) {
-        const done = assert.async();
+    test('getAspectRatio', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function(event) {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
             viewport.zoomTo(ZOOM_FACTOR, null, true);
 
-            assert.equal(viewport.getAspectRatio(), 1, "Test aspect ratio");
+            expect.soft(viewport.getAspectRatio(), "Test aspect ratio").toBe(1);
             done();
         };
         viewer.addHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        await finished;
     });
 
-    QUnit.test('getMinZoomDefault', function(assert) {
-        const done = assert.async();
+    test('getMinZoomDefault', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function(event) {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
 
-            assert.equal(viewport.getMinZoom(), 0.9, "Test default min zoom level");
+            expect.soft(viewport.getMinZoom(), "Test default min zoom level").toBe(0.9);
             done();
         };
         viewer.addHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        await finished;
     });
 
-    QUnit.test('getMaxZoomDefault', function(assert) {
-    const done = assert.async();
+    test('getMaxZoomDefault', async function() {
+    const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function(event) {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
 
-            assert.equal(viewport.getMaxZoom(), 2.2, "Test default max zoom level");
+            expect.soft(viewport.getMaxZoom(), "Test default max zoom level").toBe(2.2);
             done();
         };
         viewer.addHandler('open', openHandler);
         viewer.open(DZI_PATH);
+    await finished;
     });
 
-    QUnit.test('getMinZoom', function(assert) {
-        reopenViewerHelper(assert, {
+    test('getMinZoom', function() {
+        return reopenViewerHelper({
             property: 'minZoomLevel',
             method: 'getMinZoom',
             processExpected: function(level, expected){
                 if(level === 0) { // 0 means use the default
                     expected = 0.9;
-                } else if(level > 1) {
-                    expected = 1; // min zoom won't go bigger than 1.
                 }
+                // A minZoomLevel above the home zoom is used as is (allowed since
+                // e4c3dfc8, 2015); the clamp to 1 this test used to expect is gone.
                 return expected;
             }
         });
     });
 
-    QUnit.test('getMaxZoom', function(assert) {
-        reopenViewerHelper(assert, {
+    test('getMaxZoom', function() {
+        return reopenViewerHelper({
             property: 'maxZoomLevel',
             method: 'getMaxZoom',
             processExpected: function(level, expected) {
@@ -237,8 +234,8 @@
         });
     });
 
-    QUnit.test('getHomeBounds', function(assert) {
-        reopenViewerHelper(assert, {
+    test('getHomeBounds', function() {
+        return reopenViewerHelper({
             property: 'defaultZoomLevel',
             method: 'getHomeBounds',
             processExpected: function(level, expected) {
@@ -249,14 +246,13 @@
         });
     });
 
-    QUnit.test('getHomeBoundsNoRotate with rotation', function(assert) {
-        const done = assert.async();
+    test('getHomeBoundsNoRotate with rotation', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         function openHandler() {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
             viewport.setRotation(-675, true);
             Util.assertRectangleEquals(
-                assert,
                 viewport.getHomeBoundsNoRotate(),
                 new OpenSeadragon.Rect(
                     (1 - Math.sqrt(2)) / 2,
@@ -269,16 +265,16 @@
         }
         viewer.addHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        await finished;
     });
 
-    QUnit.test('getHomeBounds with rotation', function(assert) {
-        const done = assert.async();
+    test('getHomeBounds with rotation', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         function openHandler() {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
             viewport.setRotation(-675, true);
             Util.assertRectangleEquals(
-                assert,
                 viewport.getHomeBounds(),
                 new OpenSeadragon.Rect(
                     0.5,
@@ -292,15 +288,15 @@
         }
         viewer.addHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        await finished;
     });
 
-    QUnit.test('getHomeBoundsWithMultiImages', function(assert) {
-        const done = assert.async();
+    test('getHomeBoundsWithMultiImages', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         function openHandler() {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
             Util.assertRectangleEquals(
-                assert,
                 new OpenSeadragon.Rect(0, 0, 4, 4),
                 viewport.getHomeBounds(),
                 0.00000001,
@@ -319,15 +315,15 @@
                 y: 3,
                 width: 1
         }]);
+        await finished;
     });
 
-    QUnit.test('getHomeBoundsWithMultiImagesAndClipping', function(assert) {
-        const done = assert.async();
+    test('getHomeBoundsWithMultiImagesAndClipping', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         function openHandler() {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
             Util.assertRectangleEquals(
-                assert,
                 new OpenSeadragon.Rect(1, 1, 4, 4),
                 viewport.getHomeBounds(),
                 0.00000001,
@@ -347,10 +343,11 @@
                 y: 4,
                 width: 1
         }]);
+        await finished;
     });
 
-    QUnit.test('getHomeZoom', function(assert) {
-        reopenViewerHelper(assert, {
+    test('getHomeZoom', function() {
+        return reopenViewerHelper({
             property: 'defaultZoomLevel',
             method: 'getHomeZoom',
             processExpected: function(level, expected){
@@ -365,18 +362,14 @@
 
     // I don't use the helper for this one because it sets a couple more
     // properties that would need special casing.
-    QUnit.test('getHomeZoomWithHomeFillsViewer', function(assert) {
-        const done = assert.async();
+    test('getHomeZoomWithHomeFillsViewer', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         let i = 0;
         const openHandler = function(event) {
             const viewport = viewer.viewport;
             viewport.zoomTo(ZOOM_FACTOR, null, true);
 
-            assert.equal(
-                viewport.getHomeZoom(),
-                testZoomLevels[i],
-                "Test getHomeZoom with homeFillsViewer = true and default zoom level of " + testZoomLevels[i]
-            );
+            expect.soft(viewport.getHomeZoom(), "Test getHomeZoom with homeFillsViewer = true and default zoom level of " + testZoomLevels[i]).toBe(testZoomLevels[i]);
             i++;
             if (i < testZoomLevels.length) {
                 if (viewer){
@@ -407,10 +400,11 @@
         });
         viewer.addOnceHandler('open', openHandler);
         viewer.open(TALL_PATH); // use a different image for homeFillsViewer
+        await finished;
     });
 
-    QUnit.test('resetContentSize', function(assert) {
-        const done = assert.async();
+    test('resetContentSize', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function(event) {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
@@ -418,20 +412,17 @@
             for(let i = 0; i < testRects.length; i++){
                 const rect = testRects[i].times(viewport.getContainerSize());
                 viewport.resetContentSize(rect.getSize());
-                assert.propEqual(
-                    viewport._contentSize,
-                    rect.getSize(),
-                    "Reset content size correctly."
-                );
+                expect.soft(viewport._contentSize, "Reset content size correctly.").toEqual(rect.getSize());
             }
             done();
         };
         viewer.addHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        await finished;
     });
 
-    QUnit.test('goHome', function(assert) {
-        const done = assert.async();
+    test('goHome', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function(event) {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
@@ -440,19 +431,16 @@
             viewport.zoomTo(ZOOM_FACTOR, true);
 
             viewport.goHome(true);
-            assert.propEqual(
-                viewport.getBounds(),
-                viewport.getHomeBounds(),
-                 "Went home."
-            );
+            expect.soft(viewport.getBounds(), "Went home.").toEqual(viewport.getHomeBounds());
             done();
         };
         viewer.addHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        await finished;
     });
 
-    QUnit.test('ensureVisible', function(assert) {
-        const done = assert.async();
+    test('ensureVisible', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function(event) {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
@@ -463,15 +451,16 @@
 
             viewport.ensureVisible(true);
             const bounds = viewport.getBounds();
-            assert.ok(bounds.getSize().x > 1 && bounds.getSize().y > 1, "Moved viewport so that image is visible.");
+            expect.soft(bounds.getSize().x > 1 && bounds.getSize().y > 1, "Moved viewport so that image is visible.").toBeTruthy();
             done();
         };
         viewer.addHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        await finished;
     });
 
-    QUnit.test('applyConstraints', function(assert) {
-        const done = assert.async();
+    test('applyConstraints', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function() {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
@@ -481,7 +470,6 @@
             viewport.applyConstraints(true);
             const bounds = viewport.getBounds();
             Util.assertRectangleEquals(
-                assert,
                 new OpenSeadragon.Rect(0.7, 0.7, 1, 1),
                 bounds,
                 EPSILON,
@@ -491,10 +479,11 @@
         };
         viewer.addHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        await finished;
     });
 
-    QUnit.test('applyConstraints flipped', function(assert) {
-        const done = assert.async();
+    test('applyConstraints flipped', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function() {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
@@ -506,7 +495,6 @@
             viewport.applyConstraints(true);
             const bounds = viewport.getBounds();
             Util.assertRectangleEquals(
-                assert,
                 new OpenSeadragon.Rect(0.7, 0.7, 1, 1),
                 bounds,
                 EPSILON,
@@ -516,10 +504,11 @@
         };
         viewer.addHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        await finished;
     });
 
-    QUnit.test('applyConstraints with visibilityRatio = 1 shouldn\'t bounce around', function(assert) {
-        const done = assert.async();
+    test('applyConstraints with visibilityRatio = 1 shouldn\'t bounce around', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function() {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
@@ -530,7 +519,6 @@
             viewport.applyConstraints(true);
             const bounds = viewport.getBounds();
             Util.assertRectangleEquals(
-                assert,
                 new OpenSeadragon.Rect(0, 1, 2, 2),
                 bounds,
                 EPSILON,
@@ -539,10 +527,11 @@
         };
         viewer.addHandler('open', openHandler);
         viewer.open(TALL_PATH);
+        await finished;
     });
 
-    QUnit.test('applyConstraints with rotation', function(assert) {
-        const done = assert.async();
+    test('applyConstraints with rotation', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function() {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
@@ -551,7 +540,6 @@
             viewport.applyConstraints(true);
             const bounds = viewport.getBounds();
             Util.assertRectangleEquals(
-                assert,
                 new OpenSeadragon.Rect(1.0, 0.0, Math.sqrt(2), Math.sqrt(2), 45),
                 bounds,
                 EPSILON,
@@ -561,10 +549,11 @@
         };
         viewer.addHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        await finished;
     });
 
-    QUnit.test('applyConstraints flipped with rotation', function(assert) {
-        const done = assert.async();
+    test('applyConstraints flipped with rotation', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function() {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
@@ -576,7 +565,6 @@
             viewport.applyConstraints(true);
             const bounds = viewport.getBounds();
             Util.assertRectangleEquals(
-                assert,
                 new OpenSeadragon.Rect(1.0, 0.0, Math.sqrt(2), Math.sqrt(2), 45),
                 bounds,
                 EPSILON,
@@ -586,6 +574,7 @@
         };
         viewer.addHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        await finished;
     });
 
     // Fit bounds tests
@@ -646,8 +635,8 @@
         new OpenSeadragon.Rect(0.25, 0.25, 0.5, 0.5)
     ];
 
-    QUnit.test('fitBounds', function(assert) {
-        const done = assert.async();
+    test('fitBounds', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function(event) {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
@@ -655,20 +644,17 @@
             for(let i = 0; i < testRectsFitBounds.length; i++){
                 const rect = testRectsFitBounds[i];
                 viewport.fitBounds(rect, true);
-                assert.propEqual(
-                    viewport.getBounds(),
-                    expectedRectsFitBounds[i],
-                    "Fit bounds correctly."
-                );
+                expect.soft(viewport.getBounds(), "Fit bounds correctly.").toEqual(expectedRectsFitBounds[i]);
             }
             done();
         };
         viewer.addHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        await finished;
     });
 
-    QUnit.test('fitBounds with viewport rotation', function(assert) {
-        const done = assert.async();
+    test('fitBounds with viewport rotation', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function(event) {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
@@ -678,7 +664,6 @@
                 const rect = testRectsFitBounds[i];
                 viewport.fitBounds(rect, true);
                 Util.assertRectangleEquals(
-                    assert,
                     viewport.getBounds(),
                     expectedRectsFitBoundsWithRotation[i],
                     EPSILON,
@@ -689,10 +674,11 @@
         };
         viewer.addHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        await finished;
     });
 
-    QUnit.test('fitBoundsWithConstraints', function(assert) {
-        const done = assert.async();
+    test('fitBoundsWithConstraints', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function(event) {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
@@ -701,95 +687,88 @@
                 const rect = testRectsFitBounds[i];
 
                 viewport.fitBoundsWithConstraints(rect, true);
-                assert.propEqual(
-                    viewport.getBounds(),
-                    expectedRectsFitBoundsWithConstraints[i],
-                    "Fit bounds correctly."
-                );
+                expect.soft(viewport.getBounds(), "Fit bounds correctly.").toEqual(expectedRectsFitBoundsWithConstraints[i]);
             }
             done();
         };
         viewer.addHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        await finished;
     });
 
-    QUnit.test('fitBounds with almost same zoom', function(assert) {
-        const done = assert.async();
+    test('fitBounds with almost same zoom', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function() {
             const viewport = viewer.viewport;
             const rect1 = new OpenSeadragon.Rect(0, 0, 1, 1);
             viewport.fitBounds(rect1, true);
-            Util.assertRectangleEquals(assert, rect1, viewport.getBounds(), 1e-6,
+            Util.assertRectangleEquals(rect1, viewport.getBounds(), 1e-6,
                 'Bounds should be ' + rect1);
 
             // Zoom and pan
             const rect2 = new OpenSeadragon.Rect(1, 1, 1 + 1e-8, 1 + 1e-8);
             viewport.fitBounds(rect2);
-            Util.assertRectangleEquals(assert, rect2, viewport.getBounds(), 1e-6,
+            Util.assertRectangleEquals(rect2, viewport.getBounds(), 1e-6,
                 'Bounds should be ' + rect2);
             done();
         };
         viewer.addOnceHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        await finished;
     });
 
-    QUnit.test('fitBounds with big rectangle', function(assert) {
-        const done = assert.async();
+    test('fitBounds with big rectangle', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function() {
             const viewport = viewer.viewport;
             const rect1 = new OpenSeadragon.Rect(0, 0, 1e9, 1e9);
             viewport.fitBounds(rect1, true);
-            Util.assertRectangleEquals(assert, rect1, viewport.getBounds(), 1e-6,
+            Util.assertRectangleEquals(rect1, viewport.getBounds(), 1e-6,
                 'Bounds should be ' + rect1);
 
             // Zoom and pan
             const rect2 = new OpenSeadragon.Rect(1, 1, 2e9, 2e9);
             viewport.fitBounds(rect2);
-            Util.assertRectangleEquals(assert, rect2, viewport.getBounds(), 1e-6,
+            Util.assertRectangleEquals(rect2, viewport.getBounds(), 1e-6,
                 'Bounds should be ' + rect2);
             done();
         };
         viewer.addOnceHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        await finished;
     });
 
-    QUnit.test('fitHorizontally', function(assert) {
-        const done = assert.async();
+    test('fitHorizontally', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function(event) {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
             viewport.fitHorizontally(true);
-            assert.propEqual(
-                viewport.getBounds(),
-                new OpenSeadragon.Rect(0, 1.5, 1, 1),
-                "Viewport fit a tall image horizontally."
-            );
+            expect.soft(viewport.getBounds(), "Viewport fit a tall image horizontally.").toEqual(new OpenSeadragon.Rect(0, 1.5, 1, 1));
             done();
         };
         viewer.addHandler('open', openHandler);
         viewer.open(TALL_PATH);
+        await finished;
     });
 
-    QUnit.test('fitVertically', function(assert) {
-        const done = assert.async();
+    test('fitVertically', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function(event) {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
             viewport.fitVertically(true);
-            assert.propEqual(
-                viewport.getBounds(),
-                new OpenSeadragon.Rect(0.375, 0, 0.25, 0.25),
-                "Viewport fit a wide image vertically."
-            );
+            expect.soft(viewport.getBounds(), "Viewport fit a wide image vertically.").toEqual(new OpenSeadragon.Rect(0.375, 0, 0.25, 0.25));
             done();
         };
         viewer.addHandler('open', openHandler);
         viewer.open(WIDE_PATH);
+        await finished;
     });
     // End fitBounds tests.
 
-    QUnit.test('panBy', function(assert) {
-        const done = assert.async();
+    test('panBy', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function(event) {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
@@ -797,21 +776,18 @@
             for (let i = 0; i < testPoints.length; i++){
                 const expected = viewport.getCenter().plus(testPoints[i]);
                 viewport.panBy(testPoints[i], true);
-                assert.propEqual(
-                    viewport.getCenter(),
-                    expected,
-                    "Panned by the correct amount."
-                );
+                expect.soft(viewport.getCenter(), "Panned by the correct amount.").toEqual(expected);
             }
 
             done();
         };
         viewer.addHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        await finished;
     });
 
-    QUnit.test('panBy flipped', function(assert) {
-        const done = assert.async();
+    test('panBy flipped', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function(event) {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
@@ -821,42 +797,36 @@
             for (let i = 0; i < testPoints.length; i++){
                 const expected = viewport.getCenter().plus(testPoints[i]);
                 viewport.panBy(testPoints[i], true);
-                assert.propEqual(
-                    viewport.getCenter(),
-                    expected,
-                    "Panned flipped by the correct amount."
-                );
+                expect.soft(viewport.getCenter(), "Panned flipped by the correct amount.").toEqual(expected);
             }
 
             done();
         };
         viewer.addHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        await finished;
     });
 
-    QUnit.test('panTo', function(assert) {
-        const done = assert.async();
+    test('panTo', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function(event) {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
 
             for (let i = 0; i < testPoints.length; i++){
                 viewport.panTo(testPoints[i], true);
-                assert.propEqual(
-                    viewport.getCenter(),
-                    testPoints[i],
-                    "Panned to the correct location."
-                );
+                expect.soft(viewport.getCenter(), "Panned to the correct location.").toEqual(testPoints[i]);
             }
 
             done();
         };
         viewer.addHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        await finished;
     });
 
-    QUnit.test('panTo flipped', function(assert) {
-        const done = assert.async();
+    test('panTo flipped', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function(event) {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
@@ -865,42 +835,37 @@
 
             for (let i = 0; i < testPoints.length; i++){
                 viewport.panTo(testPoints[i], true);
-                assert.propEqual(
-                    viewport.getCenter(),
-                    testPoints[i],
-                    "Panned flipped to the correct location."
-                );
+                expect.soft(viewport.getCenter(), "Panned flipped to the correct location.").toEqual(testPoints[i]);
             }
 
             done();
         };
         viewer.addHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        await finished;
     });
 
-    QUnit.test('zoomBy no ref point', function(assert) {
-        const done = assert.async();
+    test('zoomBy no ref point', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function(event) {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
 
             for (let i = 0; i < testZoomLevels.length; i++) {
+                const previousZoom = viewport.getZoom();
                 viewport.zoomBy(testZoomLevels[i], null, true);
-                assert.propEqual(
-                    viewport.getZoom(),
-                    testZoomLevels[i],
-                    "Zoomed by the correct amount."
-                );
+                expect.soft(viewport.getZoom(), "Zoomed by the correct amount.").toBeCloseTo(previousZoom * testZoomLevels[i], 12);
             }
 
             done();
         };
         viewer.addHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        await finished;
     });
 
-    QUnit.test('zoomBy with ref point', function(assert) {
-        const done = assert.async();
+    test('zoomBy with ref point', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function(event) {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
@@ -915,14 +880,10 @@
             ];
 
             for (let i = 0; i < testZoomLevels.length; i++) {
+                const previousZoom = viewport.getZoom();
                 viewport.zoomBy(testZoomLevels[i], testPoints[i], true);
-                assert.propEqual(
-                    viewport.getZoom(),
-                    testZoomLevels[i],
-                    "Zoomed by the correct amount."
-                );
+                expect.soft(viewport.getZoom(), "Zoomed by the correct amount.").toBeCloseTo(previousZoom * testZoomLevels[i], 12);
                 assertPointsEquals(
-                    assert,
                     viewport.getCenter(),
                     expectedCenters[i],
                     1e-14,
@@ -934,10 +895,11 @@
         };
         viewer.addHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        await finished;
     });
 
-    QUnit.test('zoomBy flipped with ref point', function(assert) {
-        const done = assert.async();
+    test('zoomBy flipped with ref point', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function(event) {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
@@ -954,14 +916,10 @@
             ];
 
             for (let i = 0; i < testZoomLevels.length; i++) {
+                const previousZoom = viewport.getZoom();
                 viewport.zoomBy(testZoomLevels[i], testPoints[i], true);
-                assert.propEqual(
-                    testZoomLevels[i],
-                    viewport.getZoom(),
-                    "Zoomed flipped by the correct amount."
-                );
+                expect.soft(viewport.getZoom(), "Zoomed flipped by the correct amount.").toBeCloseTo(previousZoom * testZoomLevels[i], 12);
                 assertPointsEquals(
-                    assert,
                     expectedFlippedCenters[i],
                     viewport.getCenter(),
                     1e-6,
@@ -973,31 +931,29 @@
         };
         viewer.addHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        await finished;
     });
 
-    QUnit.test('zoomTo no ref point', function(assert) {
-        const done = assert.async();
+    test('zoomTo no ref point', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function(event) {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
 
             for (let i = 0; i < testZoomLevels.length; i++) {
                 viewport.zoomTo(testZoomLevels[i], null, true);
-                assert.propEqual(
-                    viewport.getZoom(),
-                    testZoomLevels[i],
-                    "Zoomed to the correct level."
-                );
+                expect.soft(viewport.getZoom(), "Zoomed to the correct level.").toEqual(testZoomLevels[i]);
             }
 
             done();
         };
         viewer.addHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        await finished;
     });
 
-    QUnit.test('zoomTo with ref point', function(assert) {
-        const done = assert.async();
+    test('zoomTo with ref point', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function(event) {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
@@ -1013,13 +969,8 @@
 
             for (let i = 0; i < testZoomLevels.length; i++) {
                 viewport.zoomTo(testZoomLevels[i], testPoints[i], true);
-                assert.propEqual(
-                    viewport.getZoom(),
-                    testZoomLevels[i],
-                    "Zoomed to the correct level."
-                );
+                expect.soft(viewport.getZoom(), "Zoomed to the correct level.").toEqual(testZoomLevels[i]);
                 assertPointsEquals(
-                    assert,
                     expectedCenters[i],
                     viewport.getCenter(),
                     1e-14,
@@ -1031,10 +982,11 @@
         };
         viewer.addHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        await finished;
     });
 
-    QUnit.test('zoomTo flipped with ref point', function(assert) {
-        const done = assert.async();
+    test('zoomTo flipped with ref point', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function(event) {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
@@ -1052,13 +1004,8 @@
 
             for (let i = 0; i < testZoomLevels.length; i++) {
                 viewport.zoomTo(testZoomLevels[i], testPoints[i], true);
-                assert.propEqual(
-                    viewport.getZoom(),
-                    testZoomLevels[i],
-                    "Zoomed flipped to the correct level."
-                );
+                expect.soft(viewport.getZoom(), "Zoomed flipped to the correct level.").toEqual(testZoomLevels[i]);
                 assertPointsEquals(
-                    assert,
                     expectedFlippedCenters[i],
                     viewport.getCenter(),
                     1e-14,
@@ -1070,62 +1017,65 @@
         };
         viewer.addHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        await finished;
     });
 
-    QUnit.test('rotation', function(assert){
-        const done = assert.async();
+    test('rotation', async function(){
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function(event) {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
 
-            assert.propEqual(viewport.getRotation, 0, "Original rotation should be 0 degrees");
+            expect.soft(viewport.getRotation(), "Original rotation should be 0 degrees").toEqual(0);
             viewport.setRotation(90, true);
-            assert.propEqual(viewport.getRotation, 90, "Rotation should be 90 degrees");
+            expect.soft(viewport.getRotation(), "Rotation should be 90 degrees").toEqual(90);
             viewport.setRotation(-75, true);
-            assert.propEqual(viewport.getRotation, -75, "Rotation should be -75 degrees");
+            expect.soft(viewport.getRotation(), "Rotation should be -75 degrees").toEqual(-75);
 
             viewport.setRotation(0, true);
-            assert.strictEqual(viewport.getRotation(true), 0, 'viewport has default current rotation');
-            assert.strictEqual(viewport.getRotation(false), 0, 'viewport has default target rotation');
+            expect.soft(viewport.getRotation(true), 'viewport has default current rotation').toBe(0);
+            expect.soft(viewport.getRotation(false), 'viewport has default target rotation').toBe(0);
 
             viewport.setRotation(33);
-            assert.strictEqual(viewport.getRotation(true), 0, 'current rotation is not changed');
-            assert.strictEqual(viewport.getRotation(false), 33, 'target rotation is set correctly');
+            expect.soft(viewport.getRotation(true), 'current rotation is not changed').toBe(0);
+            expect.soft(viewport.getRotation(false), 'target rotation is set correctly').toBe(33);
 
             viewport.setRotation(200, true);
-            assert.strictEqual(viewport.getRotation(true), 200, 'current rotation is set correctly');
-            assert.strictEqual(viewport.getRotation(false), 200, 'target rotation is set correctly');
+            expect.soft(viewport.getRotation(true), 'current rotation is set correctly').toBe(200);
+            expect.soft(viewport.getRotation(false), 'target rotation is set correctly').toBe(200);
 
             done();
         };
 
         viewer.addHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        await finished;
     });
 
-    QUnit.test('rotation (flipped)', function(assert){
-        const done = assert.async();
+    test('rotation (flipped)', async function(){
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function(event) {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
 
             viewport.setFlip(true);
 
-            assert.propEqual(viewport.getRotation, 0, "Original flipped rotation should be 0 degrees");
+            expect.soft(viewport.getRotation(), "Original flipped rotation should be 0 degrees").toEqual(0);
             viewport.setRotation(90, true);
-            assert.propEqual(viewport.getRotation, 90, "Flipped rotation should be 90 degrees");
+            expect.soft(viewport.getRotation(), "Flipped rotation should be 90 degrees").toEqual(90);
             viewport.setRotation(-75, true);
-            assert.propEqual(viewport.getRotation, -75, "Flipped rotation should be -75 degrees");
+            expect.soft(viewport.getRotation(), "Flipped rotation should be -75 degrees").toEqual(-75);
 
             done();
         };
 
         viewer.addHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        await finished;
     });
 
-    QUnit.test('resize', function(assert) {
-        const done = assert.async();
+    test('resize', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         const openHandler = function(event) {
             viewer.removeHandler('open', openHandler);
             const viewport = viewer.viewport;
@@ -1133,16 +1083,17 @@
             for(let i = 0; i < testPoints.length; i++){
                 const newSize = testPoints[i].times(viewer.source.dimensions.x);
                 viewport.resize(newSize);
-                assert.propEqual(viewport.getContainerSize(), newSize, "Viewport resized successfully.");
+                expect.soft(viewport.getContainerSize(), "Viewport resized successfully.").toEqual(newSize);
             }
             done();
         };
         viewer.addHandler('open', openHandler);
         viewer.open(DZI_PATH);
+        await finished;
     });
 
-    QUnit.test('deltaPixelsFromPoints', function(assert) {
-         loopingTestHelper(assert, {
+    test('deltaPixelsFromPoints', function() {
+         loopingTestHelper({
             testArray: testPoints,
             getOrig: function(el, viewport){
                 return el.times(viewer.source.dimensions.x);
@@ -1154,8 +1105,8 @@
         });
     });
 
-    QUnit.test('deltaPointsFromPixels', function(assert) {
-        loopingTestHelper(assert, {
+    test('deltaPointsFromPixels', function() {
+        return loopingTestHelper({
             testArray: testPoints,
             getOrig: function(el, viewport) {
                 return el.times(viewport.getContainerSize().x);
@@ -1167,8 +1118,8 @@
         });
     });
 
-    QUnit.test('pixelFromPoint', function(assert) {
-        loopingTestHelper(assert, {
+    test('pixelFromPoint', function() {
+        return loopingTestHelper({
             testArray: testPoints,
             getOrig: function(el, viewport) {
                 return el.times(viewer.source.dimensions.x);
@@ -1180,8 +1131,8 @@
         });
     });
 
-    QUnit.test('pointFromPixel', function(assert) {
-        loopingTestHelper(assert, {
+    test('pointFromPixel', function() {
+        return loopingTestHelper({
             testArray: testPoints,
             getOrig: function(el, viewport) {
                 return el.times(viewport.getContainerSize().x);
@@ -1193,8 +1144,8 @@
         });
     });
 
-    QUnit.test('viewportToImageCoordinates', function(assert) {
-        loopingTestHelper(assert, {
+    test('viewportToImageCoordinates', function() {
+        return loopingTestHelper({
             testArray: testPoints,
             getOrig: function(el, viewport) {
                 return el.times(viewport.getContainerSize().x);
@@ -1203,12 +1154,12 @@
                 return orig.divide(viewer.source.dimensions.x);
             },
             method: 'imageToViewportCoordinates',
-            assert: assertPointsEquals
+            compare: assertPointsEquals
         });
     });
 
-    QUnit.test('imageToViewportCoordinates', function(assert) {
-        loopingTestHelper(assert, {
+    test('imageToViewportCoordinates', function() {
+        return loopingTestHelper({
             testArray: testPoints,
             getOrig: function(el, viewport) {
                 return el.times(viewer.source.dimensions.x);
@@ -1217,11 +1168,11 @@
                 return orig.divide(ZOOM_FACTOR * viewport.getContainerSize().x);
             },
             method: 'imageToViewportCoordinates',
-            assert: assertPointsEquals
+            compare: assertPointsEquals
         });
     });
-    QUnit.test('imageToViewportRectangle', function(assert) {
-        loopingTestHelper(assert, {
+    test('imageToViewportRectangle', function() {
+        return loopingTestHelper({
             testArray: testRects,
             getOrig: function(el, viewport) {
                 return el.times(viewer.source.dimensions.x);
@@ -1235,12 +1186,12 @@
                 );
             },
             method: 'imageToViewportRectangle',
-            assert: assertPointsEquals
+            compare: assertPointsEquals
         });
     });
 
-    QUnit.test('viewportToImageRectangle', function(assert) {
-        loopingTestHelper(assert, {
+    test('viewportToImageRectangle', function() {
+        return loopingTestHelper({
             testArray: testRects,
             getOrig: function(el, viewport) {
                 return el.times(viewport.getContainerSize().x);
@@ -1257,8 +1208,8 @@
         });
     });
 
-    QUnit.test('viewerElementToImageCoordinates', function(assert) {
-        loopingTestHelper(assert, {
+    test('viewerElementToImageCoordinates', function() {
+        return loopingTestHelper({
             testArray: testPoints,
             getOrig: function(el, viewport) {
                 return el.times(viewport.getContainerSize().x);
@@ -1270,8 +1221,8 @@
         });
     });
 
-    QUnit.test('imageToViewerElementCoordinates', function(assert) {
-        loopingTestHelper(assert, {
+    test('imageToViewerElementCoordinates', function() {
+        return loopingTestHelper({
             testArray: testPoints,
             getOrig: function(el, viewport) {
                 return el.times(viewer.source.dimensions.x);
@@ -1283,8 +1234,8 @@
         });
     });
 
-    QUnit.test('windowToImageCoordinates', function(assert) {
-        loopingTestHelper(assert, {
+    test('windowToImageCoordinates', function() {
+        return loopingTestHelper({
             testArray: testPoints,
             getOrig: function(el, viewport) {
                 const windowBoundary = Math.min(window.innerWidth, window.innerHeight);
@@ -1298,8 +1249,8 @@
         });
     });
 
-    QUnit.test('imageToWindowCoordinates', function(assert) {
-        loopingTestHelper(assert, {
+    test('imageToWindowCoordinates', function() {
+        return loopingTestHelper({
             testArray: testPoints,
             getOrig: function(el, viewport) {
                 return el.times(viewer.source.dimensions.x);
@@ -1312,8 +1263,8 @@
         });
     });
 
-    QUnit.test('windowToViewportCoordinates', function(assert) {
-        loopingTestHelper(assert, {
+    test('windowToViewportCoordinates', function() {
+        return loopingTestHelper({
             testArray: testPoints,
             getOrig: function(el, viewport) {
                 const windowBoundary = Math.min(window.innerWidth, window.innerHeight);
@@ -1327,8 +1278,8 @@
         });
     });
 
-    QUnit.test('viewportToWindowCoordinates', function(assert) {
-        loopingTestHelper(assert, {
+    test('viewportToWindowCoordinates', function() {
+        return loopingTestHelper({
             testArray: testPoints,
             getOrig: function(el, viewport) {
                 return el.times(viewer.source.dimensions.x);
@@ -1341,8 +1292,8 @@
         });
     });
 
-    QUnit.test('viewportToImageZoom', function(assert) {
-        loopingTestHelper(assert, {
+    test('viewportToImageZoom', function() {
+        return loopingTestHelper({
             testArray: testPoints,
             getOrig: function(el, viewport) {
                 return el;
@@ -1354,8 +1305,8 @@
         });
     });
 
-    QUnit.test('imageToViewportZoom', function(assert) {
-        loopingTestHelper(assert, {
+    test('imageToViewportZoom', function() {
+        return loopingTestHelper({
             testArray: testPoints,
             getOrig: function(el, viewport) {
                 return el;
@@ -1367,65 +1318,68 @@
         });
     });
 
-    QUnit.test('toggleFlipState', function(assert) {
-      const done = assert.async();
+    test('toggleFlipState', async function() {
+      const { promise: finished, resolve: done } = Promise.withResolvers();
       const openHandler = function(event) {
           viewer.removeHandler('open', openHandler);
           const viewport = viewer.viewport;
 
-          assert.deepEqual(viewport.getFlip(), false, "Get original flip state should be false");
+          expect.soft(viewport.getFlip(), "Get original flip state should be false").toStrictEqual(false);
 
           viewport.toggleFlip();
-          assert.deepEqual(viewport.getFlip(), true, "Toggling flip state variable, viewport should be true");
+          expect.soft(viewport.getFlip(), "Toggling flip state variable, viewport should be true").toStrictEqual(true);
 
           viewport.toggleFlip();
-          assert.deepEqual(viewport.getFlip(), false, "Toggling back flip state variable, viewport should be false again");
+          expect.soft(viewport.getFlip(), "Toggling back flip state variable, viewport should be false again").toStrictEqual(false);
 
           done();
       };
       viewer.addHandler('open', openHandler);
       viewer.open(DZI_PATH);
+      await finished;
     });
 
-    QUnit.test('setFlipState', function(assert) {
-      const done = assert.async();
+    test('setFlipState', async function() {
+      const { promise: finished, resolve: done } = Promise.withResolvers();
       const openHandler = function(event) {
           viewer.removeHandler('open', openHandler);
           const viewport = viewer.viewport;
 
-          assert.deepEqual(viewport.getFlip(), false, "Get original flip state should be false");
+          expect.soft(viewport.getFlip(), "Get original flip state should be false").toStrictEqual(false);
 
           viewport.setFlip(true);
-          assert.deepEqual(viewport.getFlip(), true, "Setting flip state variable should be true");
+          expect.soft(viewport.getFlip(), "Setting flip state variable should be true").toStrictEqual(true);
 
           viewport.setFlip(false);
-          assert.deepEqual(viewport.getFlip(), false, "Unsetting flip state variable, viewport should be false again");
+          expect.soft(viewport.getFlip(), "Unsetting flip state variable, viewport should be false again").toStrictEqual(false);
 
           done();
       };
       viewer.addHandler('open', openHandler);
       viewer.open(DZI_PATH);
+      await finished;
     });
 
-    QUnit.test('setMaxZoomPixelRatio', function(assert) {
-      const done = assert.async();
+    test('setMaxZoomPixelRatio', async function() {
+      const { promise: finished, resolve: done } = Promise.withResolvers();
       const openHandler = function(event) {
           viewer.removeHandler('open', openHandler);
           const viewport = viewer.viewport;
 
           for (let i = 0; i < testZoomLevels.length; i++) {
               viewport.setMaxZoomPixelRatio(testZoomLevels[i])
-              assert.equal(viewport.getMaxZoomPixelRatio(), testZoomLevels[i], "Max zoom pixel ratio is set correctly.");
+              expect.soft(viewport.getMaxZoomPixelRatio(), "Max zoom pixel ratio is set correctly.").toBe(testZoomLevels[i]);
           }
 
           viewport.zoomTo(viewport.getMaxZoom())
           viewport.setMaxZoomPixelRatio(testZoomLevels[0], true)
-          assert.equal(viewport.getZoom(), viewport.getMaxZoom(), "Zoom should be adjusted to max zoom level.");
+          expect.soft(viewport.getZoom(), "Zoom should be adjusted to max zoom level.").toBe(viewport.getMaxZoom());
 
           done();
       };
       viewer.addHandler('open', openHandler);
       viewer.open(DZI_PATH);
+      await finished;
     });
 
-})();
+});

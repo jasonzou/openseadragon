@@ -1,84 +1,85 @@
-/* global QUnit, $, Util, testLog */
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
+/* global $, Util, testLog */
 
-(function() {
+describe('Basic', function() {
     let viewer;
 
-    QUnit.module('Basic', {
-        beforeEach: function () {
-            $('<div id="example"></div>').appendTo("#qunit-fixture");
+    beforeEach(function () {
+        $('<div id="example"></div>').appendTo("#test-fixture");
 
-            testLog.reset();
+        testLog.reset();
 
-            viewer = OpenSeadragon({
-                id:            'example',
-                prefixUrl:     '/build/openseadragon/images/',
-                springStiffness: 100 // Faster animation = faster tests
-            });
-        },
-        afterEach: function () {
-            if (viewer){
-                viewer.destroy();
-            }
+        viewer = OpenSeadragon({
+            id:            'example',
+            prefixUrl:     '/build/openseadragon/images/',
+            springStiffness: 100 // Faster animation = faster tests
+        });
+    });
 
-            viewer = null;
+    afterEach(function () {
+        if (viewer){
+            viewer.destroy();
         }
+
+        viewer = null;
     });
 
     // ----------
-    QUnit.test('Open', function(assert) {
-        const done = assert.async();
-        assert.ok(viewer, 'Viewer exists');
+    test('Open', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
+        expect(viewer, 'Viewer exists').toBeTruthy();
 
         const openHandler = function(event) {
             viewer.removeHandler('open', openHandler);
-            assert.ok(true, 'Open event was sent');
-            assert.ok(event, 'Handler received event data');
-            assert.equal(event.eventSource, viewer, 'Sender of open event was viewer');
-            assert.ok(viewer.viewport, 'Viewport exists');
-            assert.ok(viewer.source, 'source exists');
-            assert.ok(viewer._updateRequestId, 'timer is on');
+            expect.soft(true, 'Open event was sent').toBeTruthy();
+            expect.soft(event, 'Handler received event data').toBeTruthy();
+            expect.soft(event.eventSource, 'Sender of open event was viewer').toBe(viewer);
+            expect.soft(viewer.viewport, 'Viewport exists').toBeTruthy();
+            expect.soft(viewer.source, 'source exists').toBeTruthy();
+            expect.soft(viewer._updateRequestId, 'timer is on').toBeTruthy();
             done();
         };
 
         viewer.addHandler('open', openHandler);
         viewer.open('/test/data/testpattern.dzi');
+        await finished;
     });
 
-    QUnit.test('Open Error Handling', function(assert) {
-        const done = assert.async();
-        assert.ok(viewer, 'Viewer exists');
+    test('Open Error Handling', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
+        expect(viewer, 'Viewer exists').toBeTruthy();
 
         viewer.addHandler('open', function(event) {
-            assert.ok(false, "The open event should not fire for failed opens");
+            expect.soft(false, "The open event should not fire for failed opens").toBeTruthy();
             done();
         });
 
         viewer.addHandler('open-failed', function(event) {
-            assert.ok(true, "The open-failed event should be fired when the source 404s");
+            expect.soft(true, "The open-failed event should be fired when the source 404s").toBeTruthy();
 
-            assert.equal(event.status, 404, "The open-failed event should expose the HTTP status");
+            expect.soft(event.status, "The open-failed event should expose the HTTP status").toBe(404);
 
-            assert.equal($(".openseadragon-message").length, 1, "Open failures should display a message");
+            expect.soft($(".openseadragon-message").length, "Open failures should display a message").toBe(1);
 
-            assert.ok(testLog.error.contains('["HTTP 404 attempting to load TileSource: /test/data/not-a-real-file"]'),
-                "'open-failed' fired after AJAX error handler prints error to the console.'");
+            expect.soft(testLog.error.contains('["HTTP 404 attempting to load TileSource: /test/data/not-a-real-file"]'), "'open-failed' fired after AJAX error handler prints error to the console.'").toBeTruthy();
 
             done();
         });
 
         viewer.open('/test/data/not-a-real-file');
+        await finished;
     });
 
-    QUnit.test('Zoom', function(assert) {
-        const done = assert.async();
+    test('Zoom', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         viewer.addHandler("open", function () {
             const viewport = viewer.viewport;
 
-            assert.equal(viewport.getZoom(), 1, 'We start out unzoomed');
+            expect.soft(viewport.getZoom(), 'We start out unzoomed').toBe(1);
 
             const zoomHandler = function() {
                 viewer.removeHandler('animation-finish', zoomHandler);
-                assert.equal(viewport.getZoom(), 2, 'Zoomed correctly');
+                expect.soft(viewport.getZoom(), 'Zoomed correctly').toBe(2);
                 done();
             };
 
@@ -86,21 +87,22 @@
             viewport.zoomTo(2);
         });
         viewer.open('/test/data/testpattern.dzi');
+        await finished;
     });
 
-    QUnit.test('Pan', function(assert) {
-        const done = assert.async();
+    test('Pan', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         viewer.addHandler("open", function () {
             const viewport = viewer.viewport;
             let center = viewport.getCenter();
 
-            assert.ok(center.x === 0.5 && center.y === 0.5, 'We start out unpanned');
+            expect.soft(center.x === 0.5 && center.y === 0.5, 'We start out unpanned').toBeTruthy();
 
             const panHandler = function() {
                 viewer.removeHandler('animation-finish', panHandler);
                 center = viewport.getCenter();
-                Util.assessNumericValue(assert, center.x, 0.1, 0.00001, 'panned horizontally');
-                Util.assessNumericValue(assert, center.y, 0.1, 0.00001, 'panned vertically');
+                Util.assessNumericValue(center.x, 0.1, 0.00001, 'panned horizontally');
+                Util.assessNumericValue(center.y, 0.1, 0.00001, 'panned vertically');
                 done();
             };
 
@@ -109,10 +111,11 @@
         });
 
         viewer.open('/test/data/testpattern.dzi');
+        await finished;
     });
 
-    QUnit.test('Home', function(assert) {
-        const done = assert.async();
+    test('Home', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         // Test beforeEach:
         function opener() {
             const viewport = viewer.viewport;
@@ -126,14 +129,14 @@
 
             viewer.removeHandler('animation-finish', stage1);
 
-            assert.ok(center.x !== 0.5 && center.y !== 0.5, 'We start out panned');
-            assert.notEqual(viewport.getZoom(), 1, 'We start out zoomed');
+            expect.soft(center.x !== 0.5 && center.y !== 0.5, 'We start out panned').toBeTruthy();
+            expect.soft(viewport.getZoom(), 'We start out zoomed').not.toBe(1);
 
             const homeHandler = function() {
                 viewer.removeHandler('animation-finish', homeHandler);
                 center = viewport.getCenter();
-                assert.ok(center.x === 0.5 && center.y === 0.5, 'We end up unpanned');
-                assert.equal(viewport.getZoom(), 1, 'We end up unzoomed');
+                expect.soft(center.x === 0.5 && center.y === 0.5, 'We end up unpanned').toBeTruthy();
+                expect.soft(viewport.getZoom(), 'We end up unzoomed').toBe(1);
                 done();
             };
 
@@ -145,22 +148,23 @@
         viewer.addHandler("animation-finish", stage1);
 
         viewer.open('/test/data/testpattern.dzi');
+        await finished;
     });
 
-    QUnit.test('Click', function(assert) {
-        const done = assert.async();
+    test('Click', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         viewer.addHandler("open", function () {
             const viewport = viewer.viewport;
             let center = viewport.getCenter();
 
-            assert.ok(center.x === 0.5 && center.y === 0.5, 'We start out unpanned');
-            assert.equal(viewport.getZoom(), 1, 'We start out unzoomed');
+            expect.soft(center.x === 0.5 && center.y === 0.5, 'We start out unpanned').toBeTruthy();
+            expect.soft(viewport.getZoom(), 'We start out unzoomed').toBe(1);
 
             const clickHandler = function() {
                 viewer.removeHandler('animation-finish', clickHandler);
                 center = viewport.getCenter();
-                assert.ok(center.x > 0.37 && center.x < 0.38 && center.y > 0.37 && center.y < 0.38, 'Panned correctly');
-                assert.equal(viewport.getZoom(), 2, 'Zoomed correctly');
+                expect.soft(center.x > 0.37 && center.x < 0.38 && center.y > 0.37 && center.y < 0.38, 'Panned correctly').toBeTruthy();
+                expect.soft(viewport.getZoom(), 'Zoomed correctly').toBe(2);
                 done();
             };
 
@@ -176,40 +180,38 @@
         } );
 
         viewer.open('/test/data/testpattern.dzi');
+        await finished;
     });
 
-    QUnit.test('FullPage', function(assert) {
-        const done = assert.async();
+    test('FullPage', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         viewer.addHandler("open", function () {
-            assert.ok(!viewer.isFullPage(), 'Started out not fullpage');
-            assert.ok(!$(viewer.element).hasClass('fullpage'),
-                'No fullpage class on div');
+            expect.soft(!viewer.isFullPage(), 'Started out not fullpage').toBeTruthy();
+            expect.soft(!$(viewer.element).hasClass('fullpage'), 'No fullpage class on div').toBeTruthy();
 
             const checkEnteringPreFullPage = function(event) {
                 viewer.removeHandler('pre-full-page', checkEnteringPreFullPage);
-                assert.ok(event.fullPage, 'Switching to fullpage');
-                assert.ok(!viewer.isFullPage(), 'Not yet fullpage');
+                expect.soft(event.fullPage, 'Switching to fullpage').toBeTruthy();
+                expect.soft(!viewer.isFullPage(), 'Not yet fullpage').toBeTruthy();
             };
 
             const checkEnteringFullPage = function(event) {
                 viewer.removeHandler('full-page', checkEnteringFullPage);
-                assert.ok(event.fullPage, 'Switched to fullpage');
-                assert.ok(viewer.isFullPage(), 'Enabled fullpage');
-                assert.ok($(viewer.element).hasClass('fullpage'),
-                    'Fullpage class added to div');
+                expect.soft(event.fullPage, 'Switched to fullpage').toBeTruthy();
+                expect.soft(viewer.isFullPage(), 'Enabled fullpage').toBeTruthy();
+                expect.soft($(viewer.element).hasClass('fullpage'), 'Fullpage class added to div').toBeTruthy();
 
                 const checkExitingPreFullPage = function(event) {
                     viewer.removeHandler('pre-full-page', checkExitingPreFullPage);
-                    assert.ok(!event.fullPage, 'Exiting fullpage');
-                    assert.ok(viewer.isFullPage(), 'Still fullpage');
+                    expect.soft(!event.fullPage, 'Exiting fullpage').toBeTruthy();
+                    expect.soft(viewer.isFullPage(), 'Still fullpage').toBeTruthy();
                 };
 
                 const checkExitingFullPage = function(event) {
                     viewer.removeHandler('full-page', checkExitingFullPage);
-                    assert.ok(!event.fullPage, 'Exiting fullpage');
-                    assert.ok(!viewer.isFullPage(), 'Disabled fullpage');
-                    assert.ok(!$(viewer.element).hasClass('fullpage'),
-                        'Fullpage class removed from div');
+                    expect.soft(!event.fullPage, 'Exiting fullpage').toBeTruthy();
+                    expect.soft(!viewer.isFullPage(), 'Disabled fullpage').toBeTruthy();
+                    expect.soft(!$(viewer.element).hasClass('fullpage'), 'Fullpage class removed from div').toBeTruthy();
                     done();
                 };
 
@@ -223,30 +225,29 @@
         });
 
         viewer.open('/test/data/testpattern.dzi');
+        await finished;
     });
 
-    QUnit.test('FullScreen', function(assert) {
+    test('FullScreen', async function() {
         if (!OpenSeadragon.supportsFullScreen) {
-            const done = assert.async();
-            assert.expect(0);
-            done();
+            expect.assertions(0);
             return;
         }
-        const timeWatcher = Util.timeWatcher(assert, 7000);
+        const timeWatcher = Util.timeWatcher(7000);
 
         viewer.addHandler('open', function () {
-            assert.ok(!OpenSeadragon.isFullScreen(), 'Started out not fullscreen');
+            expect.soft(!OpenSeadragon.isFullScreen(), 'Started out not fullscreen').toBeTruthy();
 
             const checkEnteringPreFullScreen = (event) => {
                 viewer.removeHandler('pre-full-screen', checkEnteringPreFullScreen);
-                assert.ok(event.fullScreen, 'Switching to fullscreen');
-                assert.ok(!OpenSeadragon.isFullScreen(), 'Not yet fullscreen');
+                expect.soft(event.fullScreen, 'Switching to fullscreen').toBeTruthy();
+                expect.soft(!OpenSeadragon.isFullScreen(), 'Not yet fullscreen').toBeTruthy();
             };
 
             const checkExitingFullScreen = (event) => {
                 viewer.removeHandler('full-screen', checkExitingFullScreen);
-                assert.ok(!event.fullScreen, 'Disabling fullscreen');
-                assert.ok(!OpenSeadragon.isFullScreen(), 'Fullscreen disabled');
+                expect.soft(!event.fullScreen, 'Disabling fullscreen').toBeTruthy();
+                expect.soft(!OpenSeadragon.isFullScreen(), 'Fullscreen disabled').toBeTruthy();
                 timeWatcher.done();
             }
 
@@ -259,12 +260,12 @@
 
                 // Check if fullscreen was actually acquired (may fail due to browser security policies)
                 if (event.fullScreen && OpenSeadragon.isFullScreen()) {
-                    assert.ok(event.fullScreen, 'Acquired fullscreen');
-                    assert.ok(OpenSeadragon.isFullScreen(), 'Fullscreen enabled');
+                    expect.soft(event.fullScreen, 'Acquired fullscreen').toBeTruthy();
+                    expect.soft(OpenSeadragon.isFullScreen(), 'Fullscreen enabled').toBeTruthy();
                     viewer.setFullScreen(false);
                 } else {
                     // Fullscreen was blocked by browser security - this is expected in automated tests
-                    assert.ok(true, 'Fullscreen was blocked by browser security (expected in automated tests)');
+                    expect.soft(true, 'Fullscreen was blocked by browser security (expected in automated tests)').toBeTruthy();
                     // Simulate the exit to complete the test
                     checkExitingFullScreen({fullScreen: false});
                 }
@@ -276,17 +277,18 @@
         });
 
         viewer.open('/test/data/testpattern.dzi');
+        await timeWatcher.finished;
     });
 
-    QUnit.test('Close', function(assert) {
-        const done = assert.async();
+    test('Close', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         viewer.addHandler("open", function () {
             const closeHandler = function() {
                 viewer.removeHandler('close', closeHandler);
-                assert.ok(!viewer.source, 'no source');
-                assert.ok(true, 'Close event was sent');
+                expect.soft(!viewer.source, 'no source').toBeTruthy();
+                expect.soft(true, 'Close event was sent').toBeTruthy();
                 setTimeout(function() {
-                    assert.ok(!viewer._updateRequestId, 'timer is off');
+                    expect.soft(!viewer._updateRequestId, 'timer is off').toBeTruthy();
                     done();
                 }, 100);
             };
@@ -295,13 +297,14 @@
             viewer.close();
         });
         viewer.open('/test/data/testpattern.dzi');
+        await finished;
     });
 
-    QUnit.test('Destroy', function(assert) {
-        const done = assert.async();
+    test('Destroy', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         viewer.addHandler("open", function () {
             // Check that the DOM has been modified
-            assert.notEqual(0, $('#example').children().length);
+            expect.soft(0).not.toBe($('#example').children().length);
 
             let closeCalled = false;
             const closeHandler = function() {
@@ -313,24 +316,26 @@
             viewer.destroy();
 
             // Check that the DOM has been cleaned up
-            assert.equal(0, $('#example').children().length);
-            assert.equal(null, viewer.canvas);
-            assert.equal(null, viewer.keyboardCommandArea);
-            assert.equal(null, viewer.container);
-            assert.equal(null, viewer.element);
-            assert.equal(true, closeCalled);
+            expect.soft($('#example').children().length).toBe(0);
+            expect.soft(viewer.canvas).toBeNull();
+            // keyboardCommandArea is no longer created by the viewer
+            expect.soft(viewer.keyboardCommandArea).toBeUndefined();
+            expect.soft(viewer.container).toBeNull();
+            expect.soft(viewer.element).toBeNull();
+            expect.soft(closeCalled).toBe(true);
             viewer = null;
             done();
         });
         viewer.open('/test/data/testpattern.dzi');
+        await finished;
     });
 
 
     // The Wikipedia logo has CORS enabled
     const corsImg = 'https://upload.wikimedia.org/wikipedia/en/b/bc/Wiki.png';
 
-    QUnit.test( 'CrossOriginPolicyMissing', function (assert) {
-        const done = assert.async();
+    test( 'CrossOriginPolicyMissing', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         viewer.crossOriginPolicy = false;
         viewer.smoothTileEdgesMinZoom = Infinity;
         viewer.open( {
@@ -343,15 +348,15 @@
         } );
         viewer.addOnceHandler('tiled-image-drawn', function(event) {
             event.tiles[0].getCache().getDataAs("context2d", false).then(context =>
-                assert.ok(OpenSeadragon.isCanvasTainted(context.canvas),
-                    "Canvas should be tainted.")
+                expect.soft(OpenSeadragon.isCanvasTainted(context.canvas), "Canvas should be tainted.").toBeTruthy()
             ).then(done);
         });
 
+        await finished;
     } );
 
-    QUnit.test( 'CrossOriginPolicyAnonymous', function (assert) {
-        const done = assert.async();
+    test( 'CrossOriginPolicyAnonymous', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
 
         viewer.crossOriginPolicy = 'Anonymous';
         viewer.open( {
@@ -364,15 +369,15 @@
         } );
         viewer.addOnceHandler('tiled-image-drawn', function(event) {
             event.tiles[0].getCache().getDataAs("context2d", false).then(context =>
-                assert.notOk(OpenSeadragon.isCanvasTainted(context.canvas),
-                    "Canvas should be tainted.")
+                expect.soft(OpenSeadragon.isCanvasTainted(context.canvas), "Canvas should be tainted.").toBeFalsy()
             ).then(done);
         });
 
+        await finished;
     } );
 
-    QUnit.test( 'CrossOriginPolicyOption', function (assert) {
-        const done = assert.async();
+    test( 'CrossOriginPolicyOption', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
 
         viewer.crossOriginPolicy = "Anonymous";
         viewer.smoothTileEdgesMinZoom = Infinity;
@@ -389,15 +394,15 @@
         } );
         viewer.addOnceHandler('tiled-image-drawn', function(event) {
             event.tiles[0].getCache().getDataAs("context2d", false).then(context =>
-                assert.ok(OpenSeadragon.isCanvasTainted(context.canvas),
-                    "Canvas should be tainted.")
+                expect.soft(OpenSeadragon.isCanvasTainted(context.canvas), "Canvas should be tainted.").toBeTruthy()
             ).then(done);
         });
 
+        await finished;
     } );
 
-    QUnit.test( 'CrossOriginPolicyTileSource', function (assert) {
-        const done = assert.async();
+    test( 'CrossOriginPolicyTileSource', async function () {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
 
         viewer.crossOriginPolicy = false;
         viewer.smoothTileEdgesMinZoom = Infinity;
@@ -414,17 +419,17 @@
         } );
         viewer.addOnceHandler('tiled-image-drawn', function(event) {
             event.tiles[0].getCache().getDataAs("context2d", false).then(context =>
-                assert.notOk(OpenSeadragon.isCanvasTainted(context.canvas),
-                    "Canvas should be tainted.")
+                expect.soft(OpenSeadragon.isCanvasTainted(context.canvas), "Canvas should be tainted.").toBeFalsy()
             ).then(done);
         });
 
+        await finished;
     } );
 
 
-    QUnit.test('SetDebugMode', function(assert) {
-        const done = assert.async();
-        assert.ok(viewer, 'Viewer exists');
+    test('SetDebugMode', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
+        expect(viewer, 'Viewer exists').toBeTruthy();
 
         const checkImageTilesDebugState = function (expectedState) {
 
@@ -441,45 +446,46 @@
 
             //Ensure we start with debug mode turned off
             viewer.setDebugMode(false);
-            assert.ok(checkImageTilesDebugState(false), "All image tiles have debug mode turned off.");
-            assert.ok(!viewer.debugMode, "Viewer debug mode is turned off.");
+            expect.soft(checkImageTilesDebugState(false), "All image tiles have debug mode turned off.").toBeTruthy();
+            expect.soft(!viewer.debugMode, "Viewer debug mode is turned off.").toBeTruthy();
 
             //Turn debug mode on and check that the Viewer and all tiled images are in debug mode.
             viewer.setDebugMode(true);
-            assert.ok(checkImageTilesDebugState(true), "All image tiles have debug mode turned on.");
-            assert.ok(viewer.debugMode, "Viewer debug mode is turned on.");
+            expect.soft(checkImageTilesDebugState(true), "All image tiles have debug mode turned on.").toBeTruthy();
+            expect.soft(viewer.debugMode, "Viewer debug mode is turned on.").toBeTruthy();
 
             done();
         };
 
         viewer.addHandler('open', openHandler);
         viewer.open('/test/data/testpattern.dzi');
+        await finished;
     });
 
-    QUnit.test('SetMouseNavEnabled', function(assert) {
-        assert.strictEqual(viewer.isMouseNavEnabled(), true, "Mouse navigation is enabled by default.");
+    test('SetMouseNavEnabled', function() {
+        expect(viewer.isMouseNavEnabled(), "Mouse navigation is enabled by default.").toBe(true);
 
         viewer.setMouseNavEnabled(false);
-        assert.strictEqual(viewer.isMouseNavEnabled(), false, "Mouse navigation is disabled.");
+        expect(viewer.isMouseNavEnabled(), "Mouse navigation is disabled.").toBe(false);
 
         viewer.setMouseNavEnabled(true);
-        assert.strictEqual(viewer.isMouseNavEnabled(), true, "Mouse navigation is enabled again.");
+        expect(viewer.isMouseNavEnabled(), "Mouse navigation is enabled again.").toBe(true);
     });
 
     //Version numbers are injected by the build process, so skip version tests if we are only running code coverage
     if(!window.COVERAGE_RUN){
-        QUnit.test('version object', function(assert) {
-            assert.equal(typeof OpenSeadragon.version.versionStr, "string", "versionStr should be a string");
-            assert.ok(OpenSeadragon.version.major >= 0, "major should be a positive number");
-            assert.ok(OpenSeadragon.version.minor >= 0, "minor should be a positive number");
-            assert.ok(OpenSeadragon.version.revision >= 0, "revision should be a positive number");
+        test('version object', function() {
+            expect(typeof OpenSeadragon.version.versionStr, "versionStr should be a string").toBe("string");
+            expect(OpenSeadragon.version.major >= 0, "major should be a positive number").toBeTruthy();
+            expect(OpenSeadragon.version.minor >= 0, "minor should be a positive number").toBeTruthy();
+            expect(OpenSeadragon.version.revision >= 0, "revision should be a positive number").toBeTruthy();
         });
     }
     // Ensures positiveModulo returns a positive result for negative inputs
-    QUnit.test('positiveModulo', function(assert) {
-        assert.equal(OpenSeadragon.positiveModulo(-1, 5), 4, 'positiveModulo(-1, 5) should be 4');
-        assert.equal(OpenSeadragon.positiveModulo(-8, 7), 6, 'positiveModulo(-8, 7) should be 6');
+    test('positiveModulo', function() {
+        expect(OpenSeadragon.positiveModulo(-1, 5), 'positiveModulo(-1, 5) should be 4').toBe(4);
+        expect(OpenSeadragon.positiveModulo(-8, 7), 'positiveModulo(-8, 7) should be 6').toBe(6);
     });
 
 
-})();
+});

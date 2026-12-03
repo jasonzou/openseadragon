@@ -1,14 +1,15 @@
-/* eslint-env node */
-/* eslint-disable no-implicit-globals */
-
 /**
  * Audits types/index.d.ts against the public API surface of src/*.js.
  *
- * Neither `grunt dts:check` (tsc compiles the .d.ts in isolation) nor
- * `grunt dts:smoke` (tsd runs the assertions in test-dts/) ever look at
- * src/*.js, so a public method/property can exist in the JS with no
- * declaration -- or a declaration can outlive the JS it once described --
+ * Neither `npm run dts:check` (tsc compiles the .d.ts in isolation) nor
+ * `npm run dts:smoke` (tsd runs the assertions in test-dts/) ever look at
+ * src/*, so a public method/property can exist in the sources with no
+ * declaration -- or a declaration can outlive the code it once described --
  * without either check noticing. This script diffs the two directly.
+ *
+ * Classes already converted to TypeScript (src/*.ts) are not diffed member by
+ * member: their declarations in types/index.d.ts are aliases that the build
+ * replaces with declarations generated from those very classes.
  *
  * It's a heuristic AST diff, not a type checker: it flags candidates for a
  * human to triage, not confirmed bugs. Known sources of noise include
@@ -23,7 +24,7 @@
  *   - top-level: OpenSeadragon.Foo  (class/function/const/namespace member)
  *   - members:   Foo.bar            (prototype method/property)
  *
- * From src/*.js recognizes:
+ * From src/*.js and src/*.ts recognizes:
  *   $.Foo = function(...) {...}                       -> top-level Foo
  *   $.Foo = {...}                                      -> top-level Foo
  *   $.Foo.prototype.bar = function(...) {...}          -> Foo.bar
@@ -53,20 +54,23 @@ const ROOT = path.resolve(__dirname, "..");
 
 // ---------- source file list ----------
 
+// The build entry lists every module that is part of the library.
 function loadSourceList(root) {
-    const gruntfile = fs.readFileSync(path.join(root, "Gruntfile.js"), "utf8");
-    const arrayMatch = gruntfile.match(/sources\s*=\s*\[([\s\S]*?)\]/);
-    if (!arrayMatch) {
-        throw new Error("Could not find `sources = [...]` array in Gruntfile.js");
-    }
+    const entry = fs.readFileSync(path.join(root, "src/index.ts"), "utf8");
     const files = [];
-    for (const line of arrayMatch[1].split("\n")) {
+    for (const line of entry.split("\n")) {
         const uncommented = line.replace(/\/\/.*/, "");
-        const entryPattern = /["'](src\/[^"']+\.js)["']/g;
-        let entry;
-        while ((entry = entryPattern.exec(uncommented))) {
-            files.push(entry[1]);
+        const importMatch = /^\s*import\s+(?:[\w$]+\s+from\s+)?["']\.\/([^"']+)["']/.exec(uncommented);
+        if (!importMatch) {
+            continue;
         }
+        const base = "src/" + importMatch[1];
+        const file = [base, base + ".ts", base + ".js"].find(candidate =>
+            fs.existsSync(path.join(root, candidate)));
+        if (!file) {
+            throw new Error("src/index.ts imports a missing module: " + base);
+        }
+        files.push(file);
     }
     return files;
 }
@@ -187,7 +191,8 @@ function extractSrc(root, sourceFiles) {
             continue;
         }
         const text = fs.readFileSync(file, "utf8");
-        const sf = ts.createSourceFile(file, text, ts.ScriptTarget.ES2019, true, ts.ScriptKind.JS);
+        const scriptKind = /\.tsx?$/.test(rel) ? ts.ScriptKind.TS : ts.ScriptKind.JS;
+        const sf = ts.createSourceFile(file, text, ts.ScriptTarget.ES2019, true, scriptKind);
 
         // `class Foo extends ... {...}` declarations in this file, by name, so
         // `$.Foo = Foo;` (declare-then-assign-by-reference) can be resolved.

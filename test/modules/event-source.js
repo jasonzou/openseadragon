@@ -1,12 +1,13 @@
-/* global QUnit, $, TouchUtil, Util, testLog */
+import { beforeEach, describe, expect, test } from "vitest";
+/* global $, TouchUtil, Util, testLog */
 
-(function () {
+describe('EventSource', function() {
     let context, result=[], eName = "test", eventCounter = 0, finished = false;
 
     function evaluateTest(e) {
         if (finished) return;
         finished = true;
-        e.assert.strictEqual(JSON.stringify(result), JSON.stringify(e.expected), e.message);
+        expect.soft(JSON.stringify(result), e.message).toBe(JSON.stringify(e.expected));
         e.done();
     }
 
@@ -41,103 +42,108 @@
         context.raiseEventAwaiting(eName, e);
     }
 
-    QUnit.module( 'EventSource', {
-        beforeEach: function () {
-            context = new OpenSeadragon.EventSource();
-            eventCounter = 0;
-            result = [];
-            finished = false;
-        }
-    } );
+    beforeEach(function () {
+        context = new OpenSeadragon.EventSource();
+        eventCounter = 0;
+        result = [];
+        finished = false;
+    });
 
     // ----------
-    QUnit.test('EventSource: no events', function(assert) {
+    test('EventSource: no events', async function() {
+        const { promise, resolve: done } = Promise.withResolvers();
         context.addHandler(eName, evaluateTest);
         runTest({
-            assert: assert,
-            done: assert.async(),
+            done,
             expected: [],
             message: 'No handlers registered - arrays should be empty.'
         });
+        await promise;
     });
 
-    QUnit.test('EventSource: simple callbacks order', function(assert) {
+    test('EventSource: simple callbacks order', async function() {
+        const { promise, resolve: done } = Promise.withResolvers();
         context.addHandler(eName, executor(1));
         context.addHandler(eName, executor(2));
         context.addHandler(eName, executor(3));
         runTest({
-            assert: assert,
-            done: assert.async(),
+            done,
             expected: [1, 2, 3],
             message: 'Simple callback order should follow [1,2,3].'
         });
+        await promise;
     });
 
-    QUnit.test('EventSource: priority callbacks order', function(assert) {
+    test('EventSource: priority callbacks order', async function() {
+        const { promise, resolve: done } = Promise.withResolvers();
         context.addHandler(eName, executor(1), undefined, 20);
         context.addHandler(eName, executor(2), undefined, 124);
         context.addHandler(eName, executor(3), undefined, -5);
         context.addHandler(eName, executor(4));
         context.addHandler(eName, executor(5), undefined, -2);
         runTest({
-            assert: assert,
-            done: assert.async(),
+            done,
             expected: [2, 1, 4, 5, 3],
             message: 'Prioritized callback order should follow [2,1,4,5,3].'
         });
+        await promise;
     });
 
-    QUnit.test('EventSource: async non-synchronized order', function(assert) {
+    test('EventSource: async non-synchronized order', async function() {
+        const { promise, resolve: done } = Promise.withResolvers();
         context.addHandler(eName, executor(1, 5));
         context.addHandler(eName, executor(2, 50));
         context.addHandler(eName, executor(3));
         context.addHandler(eName, executor(4));
         runTest({
-            assert: assert,
-            done: assert.async(),
+            done,
             expected: [3, 4, 1, 2],
             message: 'Async callback order should follow [3,4,1,2].'
         });
+        await promise;
     });
 
-    QUnit.test('EventSource: async non-synchronized priority order', function(assert) {
+    test('EventSource: async non-synchronized priority order', async function() {
+        const { promise, resolve: done } = Promise.withResolvers();
         context.addHandler(eName, executor(1, 5));
         context.addHandler(eName, executor(2, 50), undefined, -100);
         context.addHandler(eName, executor(3), undefined, -500);
         context.addHandler(eName, executor(4), undefined, 675);
         runTest({
-            assert: assert,
-            done: assert.async(),
+            done,
             expected: [4, 3, 1, 2],
             message: 'Async callback order with priority should follow [4,3,1,2]. Async functions do not respect priority.'
         });
+        await promise;
     });
 
-    QUnit.test('EventSource: async synchronized order', function(assert) {
+    test('EventSource: async synchronized order', async function() {
+        const { promise, resolve: done } = Promise.withResolvers();
         context.addHandler(eName, executor(1, 5));
         context.addHandler(eName, executor(2, 50));
         context.addHandler(eName, executor(3));
         context.addHandler(eName, executor(4));
         runTestAwaiting({
             waitForPromiseHandlers: true,
-            assert: assert,
-            done: assert.async(),
+            done,
             expected: [1, 2, 3, 4],
             message: 'Async callback order should follow [1,2,3,4], since it is synchronized.'
         });
+        await promise;
     });
 
-    QUnit.test('EventSource: async synchronized priority order', function(assert) {
+    test('EventSource: async synchronized priority order', async function() {
+        const { promise, resolve: done } = Promise.withResolvers();
         context.addHandler(eName, executor(1, 5));
         context.addHandler(eName, executor(2), undefined, -500);
         context.addHandler(eName, executor(3, 50), undefined, -200);
         context.addHandler(eName, executor(4), undefined, 675);
         runTestAwaiting({
             waitForPromiseHandlers: true,
-            assert: assert,
-            done: assert.async(),
+            done,
             expected: [4, 1, 3, 2],
             message: 'Async callback order with priority should follow [4,1,3,2], since priority is respected when synchronized.'
         });
+        await promise;
     });
-} )();
+});

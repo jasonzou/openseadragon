@@ -1,21 +1,21 @@
-/* global QUnit, $, testLog */
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
+/* global $, testLog */
 
-(function() {
+describe('ReferenceStrip', function() {
     let viewer;
 
-    QUnit.module('ReferenceStrip', {
-        beforeEach: function () {
-            $('<div id="example"></div>').appendTo("#qunit-fixture");
+    beforeEach(function () {
+        $('<div id="example"></div>').appendTo("#test-fixture");
 
-            testLog.reset();
-        },
-        afterEach: function () {
-            if (viewer){
-                viewer.destroy();
-            }
+        testLog.reset();
+    });
 
-            viewer = null;
+    afterEach(function () {
+        if (viewer){
+            viewer.destroy();
         }
+
+        viewer = null;
     });
 
     // ----------
@@ -29,8 +29,8 @@
     };
 
     // ----------
-    QUnit.test('basics', function(assert) {
-        const done = assert.async();
+    test('basics', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
         createViewer({
             sequenceMode: true,
             showReferenceStrip: true,
@@ -40,15 +40,14 @@
             ]
         });
 
-        assert.ok(viewer.referenceStrip, 'referenceStrip exists');
+        expect(viewer.referenceStrip, 'referenceStrip exists').toBeTruthy();
         done();
+        await finished;
     });
 
     // ----------
-    QUnit.test('shadow dom', function(assert) {
+    test('shadow dom', function() {
         if (document.head && document.head.attachShadow) {
-            const done = assert.async();
-
             const shadowDiv = document.createElement('div');
             shadowDiv.attachShadow({
                 mode: 'open'
@@ -65,13 +64,12 @@
                 ]
             });
 
-            $(shadowDiv).appendTo("#qunit-fixture");
+            $(shadowDiv).appendTo("#test-fixture");
 
-            assert.ok(viewer.referenceStrip, 'referenceStrip exists');
-            done();
+            expect(viewer.referenceStrip, 'referenceStrip exists').toBeTruthy();
         } else {
-            assert.expect(0);
+            expect.assertions(0);
         }
     })
 
-})();
+});

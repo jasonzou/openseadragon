@@ -1,29 +1,29 @@
-/* global QUnit, $, testLog */
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
+/* global $, testLog */
 
-(function () {
+describe('Cooperative Gestures', function() {
     let viewer;
 
-    QUnit.module( 'Cooperative Gestures', {
-        beforeEach: function () {
-            $( '<div id="coopexample"></div>' ).appendTo( '#qunit-fixture' );
+    beforeEach(function () {
+        $( '<div id="coopexample"></div>' ).appendTo( '#test-fixture' );
 
-            testLog.reset();
+        testLog.reset();
 
-            // eslint-disable-next-line new-cap
-            viewer = OpenSeadragon( {
-                id: 'coopexample',
-                prefixUrl: '/build/openseadragon/images/',
-                springStiffness: 100, // Faster animation = faster tests
-                cooperativeGestures: true
-            } );
-        },
-        afterEach: function () {
-            if ( viewer ) {
-                viewer.destroy();
-            }
-            viewer = null;
+        // eslint-disable-next-line new-cap
+        viewer = OpenSeadragon( {
+            id: 'coopexample',
+            prefixUrl: '/build/openseadragon/images/',
+            springStiffness: 100, // Faster animation = faster tests
+            cooperativeGestures: true
+        } );
+    });
+
+    afterEach(function () {
+        if ( viewer ) {
+            viewer.destroy();
         }
-    } );
+        viewer = null;
+    });
 
     // Dispatches a native wheel event over the viewer canvas.
     const simulateWheel = function ( viewer, options ) {
@@ -45,17 +45,17 @@
 
     // ----------
     // Touch is checked via config state rather than a simulated drag (TouchUtil cannot reproduce this)
-    QUnit.test( 'cooperativeGestures wires touch-action, tracker, and the getter', function ( assert ) {
-        assert.equal( viewer.cooperativeGestures, true, 'option is set on the instance' );
-        assert.equal( viewer._isCooperative, true, '_isCooperative is true outside fullscreen' );
-        assert.equal( viewer.canvas.style.touchAction, 'pan-x pan-y', 'canvas touch-action allows page pan' );
-        assert.equal( viewer.container.style.touchAction, 'pan-x pan-y', 'container touch-action allows page pan' );
-        assert.equal( viewer.innerTracker.cooperativeGestureHandling, true, 'inner tracker is cooperative' );
+    test( 'cooperativeGestures wires touch-action, tracker, and the getter', function (  ) {
+        expect(viewer.cooperativeGestures, 'option is set on the instance').toBe(true);
+        expect(viewer._isCooperative, '_isCooperative is true outside fullscreen').toBe(true);
+        expect(viewer.canvas.style.touchAction, 'canvas touch-action allows page pan').toBe('pan-x pan-y');
+        expect(viewer.container.style.touchAction, 'container touch-action allows page pan').toBe('pan-x pan-y');
+        expect(viewer.innerTracker.cooperativeGestureHandling, 'inner tracker is cooperative').toBe(true);
     } );
 
     // ----------
-    QUnit.test( 'a non-cooperative viewer keeps touch-action none', function ( assert ) {
-        $( '<div id="coopexample2"></div>' ).appendTo( '#qunit-fixture' );
+    test( 'a non-cooperative viewer keeps touch-action none', function (  ) {
+        $( '<div id="coopexample2"></div>' ).appendTo( '#test-fixture' );
         // eslint-disable-next-line new-cap
         const plain = OpenSeadragon( {
             id: 'coopexample2',
@@ -63,17 +63,17 @@
             springStiffness: 100
         } );
 
-        assert.equal( plain.cooperativeGestures, false, 'option defaults to false' );
-        assert.equal( plain._isCooperative, false, '_isCooperative is false' );
-        assert.equal( plain.canvas.style.touchAction, 'none', 'canvas captures all touches' );
-        assert.equal( plain.innerTracker.cooperativeGestureHandling, false, 'inner tracker is not cooperative' );
+        expect(plain.cooperativeGestures, 'option defaults to false').toBe(false);
+        expect(plain._isCooperative, '_isCooperative is false').toBe(false);
+        expect(plain.canvas.style.touchAction, 'canvas captures all touches').toBe('none');
+        expect(plain.innerTracker.cooperativeGestureHandling, 'inner tracker is not cooperative').toBe(false);
 
         plain.destroy();
     } );
 
     // ----------
-    QUnit.test( 'modifier-less wheel does not zoom and raises canvas-cooperative-gesture', function ( assert ) {
-        const done = assert.async();
+    test( 'modifier-less wheel does not zoom and raises canvas-cooperative-gesture', async function (  ) {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
 
         viewer.addOnceHandler( 'open', function () {
             let raised = null;
@@ -84,20 +84,21 @@
             const zoomBefore = viewer.viewport.getZoom();
             simulateWheel( viewer, { ctrlKey: false } );
 
-            assert.ok( raised, 'the event was raised' );
-            assert.equal( raised.gesture, 'scroll', 'gesture is "scroll"' );
-            assert.equal( raised.message, OpenSeadragon.getString( 'GestureHints.Scroll', /Mac/i.test( navigator.platform || navigator.userAgent || '' ) ? '⌘' : 'Ctrl' ), 'message is the default scroll hint' );
-            assert.equal( raised.preventDefaultAction, false, 'preventDefaultAction defaults to false' );
-            assert.equal( viewer.viewport.getZoom(), zoomBefore, 'the viewport did not zoom' );
+            expect.soft(raised, 'the event was raised').toBeTruthy();
+            expect.soft(raised.gesture, 'gesture is "scroll"').toBe('scroll');
+            expect.soft(raised.message, 'message is the default scroll hint').toBe(OpenSeadragon.getString( 'GestureHints.Scroll', /Mac/i.test( navigator.platform || navigator.userAgent || '' ) ? '⌘' : 'Ctrl' ));
+            expect.soft(raised.preventDefaultAction, 'preventDefaultAction defaults to false').toBe(false);
+            expect.soft(viewer.viewport.getZoom(), 'the viewport did not zoom').toBe(zoomBefore);
 
             done();
         } );
         viewer.open( '/test/data/testpattern.dzi' );
+        await finished;
     } );
 
     // ----------
-    QUnit.test( 'ctrl+wheel zooms and does not raise the event', function ( assert ) {
-        const done = assert.async();
+    test( 'ctrl+wheel zooms and does not raise the event', async function (  ) {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
 
         viewer.addOnceHandler( 'open', function () {
             let raised = false;
@@ -108,17 +109,18 @@
             const zoomBefore = viewer.viewport.getZoom();
             simulateWheel( viewer, { ctrlKey: true } );
 
-            assert.notOk( raised, 'the event was not raised' );
-            assert.notEqual( viewer.viewport.getZoom(), zoomBefore, 'the viewport zoomed' );
+            expect.soft(raised, 'the event was not raised').toBeFalsy();
+            expect.soft(viewer.viewport.getZoom(), 'the viewport zoomed').not.toBe(zoomBefore);
 
             done();
         } );
         viewer.open( '/test/data/testpattern.dzi' );
+        await finished;
     } );
 
     // ----------
-    QUnit.test( 'a subscriber can replace the hint message or suppress the overlay', function ( assert ) {
-        const done = assert.async();
+    test( 'a subscriber can replace the hint message or suppress the overlay', async function (  ) {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
 
         viewer.addOnceHandler( 'open', function () {
             // First: suppress the built-in overlay entirely.
@@ -127,7 +129,7 @@
             };
             viewer.addHandler( 'canvas-cooperative-gesture', suppress );
             simulateWheel( viewer, { ctrlKey: false } );
-            assert.notOk( viewer.cooperativeOverlay, 'no overlay is created when preventDefaultAction is set' );
+            expect.soft(viewer.cooperativeOverlay, 'no overlay is created when preventDefaultAction is set').toBeFalsy();
             viewer.removeHandler( 'canvas-cooperative-gesture', suppress );
 
             // Then: replace the message and let the overlay show it.
@@ -135,18 +137,19 @@
                 e.message = 'Custom hint';
             } );
             simulateWheel( viewer, { ctrlKey: false } );
-            assert.ok( viewer.cooperativeOverlay, 'an overlay is created' );
-            assert.equal( viewer.cooperativeOverlay.firstChild.textContent, 'Custom hint', 'the overlay shows the custom message' );
-            assert.equal( viewer.cooperativeOverlay.style.opacity, '1', 'the overlay is visible' );
+            expect.soft(viewer.cooperativeOverlay, 'an overlay is created').toBeTruthy();
+            expect.soft(viewer.cooperativeOverlay.firstChild.textContent, 'the overlay shows the custom message').toBe('Custom hint');
+            expect.soft(viewer.cooperativeOverlay.style.opacity, 'the overlay is visible').toBe('1');
 
             done();
         } );
         viewer.open( '/test/data/testpattern.dzi' );
+        await finished;
     } );
 
     // ----------
-    QUnit.test( 'composition: scrollToZoom:false raises no cooperative event', function ( assert ) {
-        const done = assert.async();
+    test( 'composition: scrollToZoom:false raises no cooperative event', async function (  ) {
+        const { promise: finished, resolve: done } = Promise.withResolvers();
 
         viewer.addOnceHandler( 'open', function () {
             viewer.gestureSettingsMouse.scrollToZoom = false;
@@ -159,39 +162,40 @@
             const zoomBefore = viewer.viewport.getZoom();
             simulateWheel( viewer, { ctrlKey: false } );
 
-            assert.notOk( raised, 'no event when the underlying gesture is already disabled' );
-            assert.equal( viewer.viewport.getZoom(), zoomBefore, 'the viewport did not zoom' );
+            expect.soft(raised, 'no event when the underlying gesture is already disabled').toBeFalsy();
+            expect.soft(viewer.viewport.getZoom(), 'the viewport did not zoom').toBe(zoomBefore);
 
             done();
         } );
         viewer.open( '/test/data/testpattern.dzi' );
+        await finished;
     } );
 
     // ----------
-    QUnit.test( 'setCooperativeGestures toggles state at runtime', function ( assert ) {
+    test( 'setCooperativeGestures toggles state at runtime', function (  ) {
         viewer.setCooperativeGestures( false );
-        assert.equal( viewer._isCooperative, false, 'disabled: _isCooperative false' );
-        assert.equal( viewer.canvas.style.touchAction, 'none', 'disabled: canvas captures all touches' );
-        assert.equal( viewer.innerTracker.cooperativeGestureHandling, false, 'disabled: inner tracker not cooperative' );
+        expect(viewer._isCooperative, 'disabled: _isCooperative false').toBe(false);
+        expect(viewer.canvas.style.touchAction, 'disabled: canvas captures all touches').toBe('none');
+        expect(viewer.innerTracker.cooperativeGestureHandling, 'disabled: inner tracker not cooperative').toBe(false);
 
         viewer.setCooperativeGestures( true );
-        assert.equal( viewer._isCooperative, true, 're-enabled: _isCooperative true' );
-        assert.equal( viewer.canvas.style.touchAction, 'pan-x pan-y', 're-enabled: canvas allows page pan' );
-        assert.equal( viewer.innerTracker.cooperativeGestureHandling, true, 're-enabled: inner tracker cooperative' );
+        expect(viewer._isCooperative, 're-enabled: _isCooperative true').toBe(true);
+        expect(viewer.canvas.style.touchAction, 're-enabled: canvas allows page pan').toBe('pan-x pan-y');
+        expect(viewer.innerTracker.cooperativeGestureHandling, 're-enabled: inner tracker cooperative').toBe(true);
     } );
 
     // ----------
-    QUnit.test( 'cooperative mode is suspended in full-page', function ( assert ) {
+    test( 'cooperative mode is suspended in full-page', function (  ) {
         viewer.setFullPage( true );
-        assert.equal( viewer.isFullPage(), true, 'viewer is in full-page' );
-        assert.equal( viewer._isCooperative, false, 'cooperative is suspended in full-page' );
-        assert.equal( viewer.canvas.style.touchAction, 'none', 'full-page: canvas captures all touches' );
-        assert.equal( viewer.innerTracker.cooperativeGestureHandling, false, 'full-page: inner tracker not cooperative' );
+        expect(viewer.isFullPage(), 'viewer is in full-page').toBe(true);
+        expect(viewer._isCooperative, 'cooperative is suspended in full-page').toBe(false);
+        expect(viewer.canvas.style.touchAction, 'full-page: canvas captures all touches').toBe('none');
+        expect(viewer.innerTracker.cooperativeGestureHandling, 'full-page: inner tracker not cooperative').toBe(false);
 
         viewer.setFullPage( false );
-        assert.equal( viewer._isCooperative, true, 'cooperative restored on exit' );
-        assert.equal( viewer.canvas.style.touchAction, 'pan-x pan-y', 'exit: canvas allows page pan again' );
-        assert.equal( viewer.innerTracker.cooperativeGestureHandling, true, 'exit: inner tracker cooperative again' );
+        expect(viewer._isCooperative, 'cooperative restored on exit').toBe(true);
+        expect(viewer.canvas.style.touchAction, 'exit: canvas allows page pan again').toBe('pan-x pan-y');
+        expect(viewer.innerTracker.cooperativeGestureHandling, 'exit: inner tracker cooperative again').toBe(true);
     } );
 
-})();
+});
