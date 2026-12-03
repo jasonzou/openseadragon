@@ -29,6 +29,8 @@ declare module "../types/index" {
     var isArray: (obj: unknown) => obj is unknown[];
     /** window.Promise (replaceable, e.g. by tests). */
     var Promise: PromiseConstructor;
+    /** window.requestAnimationFrame (replaceable with a polyfill). */
+    var requestAnimationFrame: (callback: FrameRequestCallback) => number;
     /** Loads the WebAssembly core module for a viewer's options (src/wasm/loader.ts). */
     var prepareWasm: (mode: WasmMode, wasmUrl?: string | null) => void;
 }

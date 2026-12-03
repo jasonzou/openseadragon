@@ -13,6 +13,8 @@ import { EventSource as TS$EventSource, EventHandler as TS$EventHandler, AsyncEv
 import { TileSource as TS$TileSource, TileSourceOptions as TS$TileSourceOptions, ConfigureOptions as TS$ConfigureOptions } from "../src/tilesource";
 import { wasmStatus as TS$wasmStatus, WasmStatus as TS$WasmStatus, WasmModuleStatus as TS$WasmModuleStatus, WasmMode as TS$WasmMode } from "../src/wasm/loader";
 import { fullScreenApi as TS$fullScreenApi, FullScreenApi as TS$FullScreenApi, supportsFullScreen as TS$supportsFullScreen, isFullScreen as TS$isFullScreen, getFullScreenElement as TS$getFullScreenElement, requestFullScreen as TS$requestFullScreen, exitFullScreen as TS$exitFullScreen, cancelFullScreen as TS$cancelFullScreen, fullScreenEventName as TS$fullScreenEventName, fullScreenErrorEventName as TS$fullScreenErrorEventName } from "../src/fullscreen";
+import { ButtonState as TS$ButtonState, Button as TS$Button } from "../src/button";
+import { ButtonGroup as TS$ButtonGroup } from "../src/buttongroup";
 
 declare namespace OpenSeadragon {
     class Browser {
@@ -32,12 +34,8 @@ declare namespace OpenSeadragon {
         CHROMEEDGE = 7,
     }
 
-    enum ButtonState {
-        REST,
-        GROUP,
-        HOVER,
-        DOWN,
-    }
+    var ButtonState: typeof TS$ButtonState;
+    type ButtonState = TS$ButtonState;
 
     enum ControlAnchor {
         NONE,
@@ -549,42 +547,11 @@ declare namespace OpenSeadragon {
         onBlur?: EventHandler<ButtonEvent<FocusEvent>>;
     }
 
-    class Button extends EventSource<ButtonEventMap> {
-        clickDistThreshold: number;
-        clickTimeThreshold: number;
-        currentState: ButtonState;
-        element: HTMLElement;
-        fadeDelay: number;
-        fadeLength: number;
-        srcDown: string | null;
-        srcGroup: string | null;
-        srcHover: string | null;
-        srcRest: string | null;
-        tooltip: string | null;
-        tracker: MouseTracker;
-        userData: any;
+    var Button: typeof TS$Button;
+    type Button = TS$Button;
 
-        constructor(options: ButtonOptions);
-        disable(): void;
-        enable(): void;
-        isDisabled(): boolean;
-        notifyGroupEnter(): void;
-        notifyGroupExit(): void;
-        destroy(): void;
-    }
-
-    class ButtonGroup {
-        buttons: Button[];
-        clickDistThreshold: number;
-        clickTimeThreshold: number;
-        element: HTMLElement;
-        tracker: MouseTracker;
-
-        constructor(options: { buttons: Button[]; element?: Element });
-
-        addButton(button: Button): void;
-        destroy(): void;
-    }
+    var ButtonGroup: typeof TS$ButtonGroup;
+    type ButtonGroup = TS$ButtonGroup;
 
     class InternalCacheRecord {
         constructor(

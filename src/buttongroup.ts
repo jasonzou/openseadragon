@@ -32,7 +32,9 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-(function( $ ){
+import $ from "./openseadragon.js";
+import { Button } from "./button";
+
 /**
  * @class ButtonGroup
  * @classdesc Manages events on groups of buttons.
@@ -42,75 +44,84 @@
  * @param {Array} options.buttons Array of buttons
  * @param {Element} [options.element] Element to use as the container
  **/
-$.ButtonGroup = function( options ) {
+export class ButtonGroup {
 
-    $.extend( true, this, {
-        /**
-         * An array containing the buttons themselves.
-         * @member {Array} buttons
-         * @memberof OpenSeadragon.ButtonGroup#
-         */
-        buttons:            [],
-        clickTimeThreshold: $.DEFAULT_SETTINGS.clickTimeThreshold,
-        clickDistThreshold: $.DEFAULT_SETTINGS.clickDistThreshold,
-        labelText:          ""
-    }, options );
+    /**
+     * An array containing the buttons themselves.
+     * @member {Array} buttons
+     * @memberof OpenSeadragon.ButtonGroup#
+     */
+    buttons!: Button[];
 
-    // copy the button elements  TODO: Why?
-    let buttons = this.buttons.concat([]),
-        _this = this,
-        i;
+    clickTimeThreshold!: number;
+    clickDistThreshold!: number;
 
     /**
      * The shared container for the buttons.
      * @member {Element} element
      * @memberof OpenSeadragon.ButtonGroup#
      */
-    this.element = options.element || $.makeNeutralElement( "div" );
-
-    // TODO What if there IS an options.group specified?
-    if( !options.group ){
-        this.element.style.display = "inline-block";
-        //this.label   = $.makeNeutralElement( "label" );
-        //TODO: support labels for ButtonGroups
-        //this.label.innerHTML = this.labelText;
-        //this.element.appendChild( this.label );
-        for ( i = 0; i < buttons.length; i++ ) {
-            this.element.appendChild( buttons[ i ].element );
-        }
-    }
-
-    $.setElementTouchActionNone( this.element );
+    element!: HTMLElement;
 
     /**
      * Tracks mouse/touch/key events across the group of buttons.
      * @member {OpenSeadragon.MouseTracker} tracker
      * @memberof OpenSeadragon.ButtonGroup#
      */
-    this.tracker = new $.MouseTracker({
-        userData:           'ButtonGroup.tracker',
-        element:            this.element,
-        clickTimeThreshold: this.clickTimeThreshold,
-        clickDistThreshold: this.clickDistThreshold,
-        enterHandler: function ( event ) {
-            let i;
-            for ( i = 0; i < _this.buttons.length; i++ ) {
-                _this.buttons[ i ].notifyGroupEnter();
-            }
-        },
-        leaveHandler: function ( event ) {
-            let i;
-            if ( !event.insideElementPressed ) {
-                for ( i = 0; i < _this.buttons.length; i++ ) {
-                    _this.buttons[ i ].notifyGroupExit();
-                }
-            }
-        },
-    });
-};
+    tracker!: $.MouseTracker;
 
-/** @lends OpenSeadragon.ButtonGroup.prototype */
-$.ButtonGroup.prototype = {
+    /** @internal */
+    labelText!: string;
+
+    constructor(options: { buttons: Button[]; element?: Element }) {
+
+        $.extend( true, this, {
+            buttons:            [],
+            clickTimeThreshold: $.DEFAULT_SETTINGS.clickTimeThreshold,
+            clickDistThreshold: $.DEFAULT_SETTINGS.clickDistThreshold,
+            labelText:          ""
+        }, options );
+
+        // copy the button elements  TODO: Why?
+        const buttons: Button[] = this.buttons.concat([]),
+            // eslint-disable-next-line @typescript-eslint/no-this-alias -- the tracker handlers need the group
+            _this = this;
+
+        this.element = (options.element as HTMLElement) || ( $.makeNeutralElement( "div" ) as HTMLElement );
+
+        // TODO What if there IS an options.group specified?
+        if( !(options as { group?: Element }).group ){
+            this.element.style.display = "inline-block";
+            //this.label   = $.makeNeutralElement( "label" );
+            //TODO: support labels for ButtonGroups
+            //this.label.innerHTML = this.labelText;
+            //this.element.appendChild( this.label );
+            for ( let i = 0; i < buttons.length; i++ ) {
+                this.element.appendChild( buttons[ i ].element );
+            }
+        }
+
+        $.setElementTouchActionNone( this.element );
+
+        this.tracker = new $.MouseTracker({
+            userData:           'ButtonGroup.tracker',
+            element:            this.element,
+            clickTimeThreshold: this.clickTimeThreshold,
+            clickDistThreshold: this.clickDistThreshold,
+            enterHandler: function () {
+                for ( let i = 0; i < _this.buttons.length; i++ ) {
+                    _this.buttons[ i ].notifyGroupEnter();
+                }
+            },
+            leaveHandler: function ( event ) {
+                if ( !event.insideElementPressed ) {
+                    for ( let i = 0; i < _this.buttons.length; i++ ) {
+                        _this.buttons[ i ].notifyGroupExit();
+                    }
+                }
+            },
+        });
+    }
 
     /**
      * Adds the given button to this button group.
@@ -118,41 +129,42 @@ $.ButtonGroup.prototype = {
      * @function
      * @param {OpenSeadragon.Button} button
      */
-    addButton: function( button ){
+    addButton( button: Button ): void {
         this.buttons.push(button);
         this.element.appendChild(button.element);
-    },
+    }
 
     /**
      * TODO: Figure out why this is used on the public API and if a more useful
      * api can be created.
      * @function
      * @private
+     * @internal
      */
-    emulateEnter: function() {
-        this.tracker.enterHandler( { eventSource: this.tracker } );
-    },
+    emulateEnter(): void {
+        this.tracker.enterHandler?.( { eventSource: this.tracker } as unknown as $.EnterLeaveMouseTrackerEvent );
+    }
 
     /**
      * TODO: Figure out why this is used on the public API and if a more useful
      * api can be created.
      * @function
      * @private
+     * @internal
      */
-    emulateLeave: function() {
-        this.tracker.leaveHandler( { eventSource: this.tracker } );
-    },
+    emulateLeave(): void {
+        this.tracker.leaveHandler?.( { eventSource: this.tracker } as unknown as $.EnterLeaveMouseTrackerEvent );
+    }
 
-    destroy: function() {
+    destroy(): void {
         while (this.buttons.length) {
-            const button = this.buttons.pop();
+            const button = this.buttons.pop() as Button;
             this.element.removeChild(button.element);
             button.destroy();
         }
         this.tracker.destroy();
-        this.element = null;
+        this.element = null as unknown as HTMLElement;
     }
-};
+}
 
-
-}( OpenSeadragon ));
+$.ButtonGroup = ButtonGroup;

@@ -510,7 +510,7 @@ Each row is one PR unless marked "group".
 | PR | Module | Notes |
 | --- | --- | --- |
 | T6.1 | `control`, `controldock` | `ControlAnchor` enum. `ControlDock` has no direct tests: add them. |
-| T6.2 | `button`, `buttongroup` | `ButtonState` enum, EventSource mixin. `ButtonGroup` has no direct tests: add them. |
+| T6.2 | `button`, `buttongroup` | `ButtonState` enum, EventSource mixin. `ButtonGroup` has no direct tests: add them. **Done 2026-12-03, branch `ts/button` (based on `ts/tilesource` for the `$`-qualified generated types):** `ButtonState` is a frozen `as const` object with a `0 \| 1 \| 2 \| 3` type, not a TS enum (runtime gain: it is now frozen). `Button` keeps its ES5 mixin shape — `callAsFunction(EventSource, this)` + merged `interface Button extends EventSource<ButtonEventMap>` + `$.extend(Button.prototype, EventSource.prototype)` — so plugins that copy its prototype still see the EventSource methods. `ButtonGroup` became a class (its `prototype.constructor` is now `ButtonGroup`, was `Object`); both `$.X` assignments stay. Added `test/modules/buttongroup.ts` (2 tests); `Button`'s 12 tests still pass. Needed the build-types namespace-import stripping from `ts/tilesource`, plus `requestAnimationFrame` in the private bridge and an `HTMLElement` fix in `test/helpers/dom.ts`. |
 | T6.3 | `referencestrip` | Uses MouseTracker (still JS): type it against `types/index.d.ts`. |
 
 ### Phase 7: core hubs (split as you go)
@@ -793,7 +793,7 @@ Dependencies are shown as "after". TS and Rust PRs can run in parallel where the
 | 26–29 | T5.1 drawerbase → T5.4 webgldrawer | 20 |
 | 30 | W2: `ImageOps` TS + tests | 26 |
 | 31 | W2: WASM image ops + benchmark + go/no-go | 30, 9 |
-| 32–34 | T6.1–T6.3 UI | 10 |
+| 32–34 | T6.1–T6.3 UI — **T6.2 button/buttongroup done, `ts/button`** | 10 |
 | 35 | T7.1 viewport | 5 |
 | 36 | T7.2 world | 10 |
 | 37 | T7.3a tiledimage extract (JS) | 36 |
