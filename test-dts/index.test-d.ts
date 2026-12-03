@@ -210,6 +210,13 @@ expectType<OpenSeadragon.IIIFTileSource>(new OpenSeadragon.IIIFTileSource({
 expectAssignable<OpenSeadragon.IIIFTileSourceOptions>({ "@id": "x", identifier: "x", tile_width: 256, scale_factors: [1, 2] });
 expectType<OpenSeadragon.ConfigureOptions>(iiifSource.configure({ "@context": "http://iiif.io/api/image/2/context.json" }, "/info.json"));
 const imgSource = new OpenSeadragon.ImageTileSource({ url: "image.jpg" });
+expectAssignable<OpenSeadragon.TileSource>(imgSource);
+expectType<string>(imgSource.getTileUrl(0, 0, 0));
+expectType<HTMLImageElement | null>(imgSource.image);
+expectType<{ level: number; x: number; y: number }>(imgSource.getTilePostData(1, 2, 3));
+expectAssignable<OpenSeadragon.ImageTileSourceOptions>({ url: "a.png", buildPyramid: false, crossOriginPolicy: "Anonymous" });
+expectError(new OpenSeadragon.ImageTileSource({ buildPyramid: false }));
+expectType<void>(OpenSeadragon.TileSourceCollection());
 const zoomifySource = new OpenSeadragon.ZoomifyTileSource({
     width: 1000,
     height: 800,

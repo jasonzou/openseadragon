@@ -31,7 +31,27 @@
  * NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
-(function ($) {
+import $ from "./openseadragon.js";
+import { TileSource, type ConfigureOptions, type TileSourceOptions } from "./tilesource";
+import { keepEs5PrototypeShape } from "./internal/inherit";
+
+/** Options of {@link OpenSeadragon.ImageTileSource}. */
+export interface ImageTileSourceOptions extends TileSourceOptions {
+    url: string;
+    buildPyramid?: boolean;
+    crossOriginPolicy?: string | boolean;
+    ajaxWithCredentials?: string | boolean;
+    /** @deprecated Ignored; use buildPyramid: false to skip the pyramid. */
+    useCanvas?: boolean;
+}
+
+/** What getTilePostData returns, and downloadTileStart reads back. */
+interface TilePosition {
+    level: number;
+    x: number;
+    y: number;
+}
+
 /**
  * @class ImageTileSource
  * @classdesc The ImageTileSource allows a simple image to be loaded
@@ -57,9 +77,28 @@
  * @param {String|Boolean} [options.ajaxWithCredentials=false] Whether to set
  * the withCredentials XHR flag for AJAX requests (when loading tile sources).
  */
-$.ImageTileSource = class extends $.TileSource {
+export class ImageTileSource extends TileSource {
+    /** Whether the smaller levels are built from the image (default true). */
+    declare buildPyramid: boolean;
+    /** The CORS mode of the image request. */
+    declare crossOriginPolicy: string | boolean;
+    declare ajaxWithCredentials: string | boolean;
+    /** @deprecated Ignored; use buildPyramid: false to skip the pyramid. */
+    declare useCanvas: boolean;
+    /** The loaded image (null after a load error). */
+    declare image: HTMLImageElement | null;
+    /** The levels, smallest first; only the full size has a url. */
+    declare levels: Array<{ url?: string; width: number; height: number }>;
+    /** Image width in pixels. */
+    declare width: number;
+    /** Image height in pixels. */
+    declare height: number;
+    /** @internal Read, then deleted, by the ready handler. */
+    declare tileWidth: number | undefined;
+    /** @internal Read, then deleted, by the ready handler. */
+    declare tileHeight: number | undefined;
 
-    constructor(props) {
+    constructor( props: ImageTileSourceOptions ) {
         super($.extend({
             buildPyramid: true,
             crossOriginPolicy: false,
@@ -74,8 +113,9 @@ $.ImageTileSource = class extends $.TileSource {
      * @param {Object|Array} data
      * @param {String} [url]
      */
-    supports(data, url) {
-        return data.type && data.type === "image";
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the base signature
+    override supports( data: any, url?: string ): boolean {
+        return !!(data.type && data.type === "image");
     }
     /**
      *
@@ -86,8 +126,13 @@ $.ImageTileSource = class extends $.TileSource {
      * @returns {Object} options - A dictionary of keyword arguments sufficient
      *      to configure this tile sources constructor.
      */
-    configure(options, dataUrl, postData) {
-        return options;
+    override configure(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the base signature
+        options: string | object | any[] | Document,
+        dataUrl?: string,
+        postData?: string
+    ): ConfigureOptions {
+        return options as ConfigureOptions;
     }
     /**
      * Responsible for retrieving, and caching the
@@ -96,33 +141,32 @@ $.ImageTileSource = class extends $.TileSource {
      * @param {String} url
      * @throws {Error}
      */
-    getImageInfo(url) {
-        const image = new Image(),
-            _this = this;
+    override getImageInfo( url: string ): void {
+        const image = new Image();
 
         if (this.crossOriginPolicy) {
-            image.crossOrigin = this.crossOriginPolicy;
+            image.crossOrigin = this.crossOriginPolicy as string;
         }
 
-        $.addEvent(image, 'load', function () {
-            _this.width = image.naturalWidth;
-            _this.height = image.naturalHeight;
-            _this.tileWidth = _this.width;
-            _this.tileHeight = _this.height;
-            _this.tileOverlap = 0;
-            _this.minLevel = 0;
-            _this.image = image;
-            _this.levels = _this._buildLevels(image);
-            _this.maxLevel = _this.levels.length - 1;
+        $.addEvent(image, 'load', () => {
+            this.width = image.naturalWidth;
+            this.height = image.naturalHeight;
+            this.tileWidth = this.width;
+            this.tileHeight = this.height;
+            this.tileOverlap = 0;
+            this.minLevel = 0;
+            this.image = image;
+            this.levels = this._buildLevels(image);
+            this.maxLevel = this.levels.length - 1;
 
             // Note: this event is documented elsewhere, in TileSource
-            _this.raiseEvent('ready', {tileSource: _this});
+            this.raiseEvent('ready', {tileSource: this});
         });
 
-        $.addEvent(image, 'error', function () {
-            _this.image = null;
+        $.addEvent(image, 'error', () => {
+            this.image = null;
             // Note: this event is documented elsewhere, in TileSource
-            _this.raiseEvent('open-failed', {
+            this.raiseEvent('open-failed', {
                 message: "Error loading image at " + url,
                 source: url
             });
@@ -134,7 +178,7 @@ $.ImageTileSource = class extends $.TileSource {
      * @function
      * @param {Number} level
      */
-    getLevelScale(level) {
+    override getLevelScale( level: number ): number {
         let levelScale = NaN;
         if (level >= this.minLevel && level <= this.maxLevel) {
             levelScale =
@@ -147,7 +191,7 @@ $.ImageTileSource = class extends $.TileSource {
      * @function
      * @param {Number} level
      */
-    getNumTiles(level) {
+    override getNumTiles( level: number ): $.Point {
         if (this.getLevelScale(level)) {
             return new $.Point(1, 1);
         }
@@ -160,9 +204,9 @@ $.ImageTileSource = class extends $.TileSource {
      * @param {Number} x x coordinate of the tile
      * @param {Number} y y coordinate of the tile
      */
-    getTileUrl(level, x, y) {
+    override getTileUrl( level: number, x: number, y: number ): string {
         if (level === this.maxLevel) {
-            return this.url; //for original image, preserve url
+            return this.url as string; //for original image, preserve url
         }
         //make up url by positional args
         return `${this.url}?l=${level}&x=${x}&y=${y}`;
@@ -171,11 +215,11 @@ $.ImageTileSource = class extends $.TileSource {
     /**
      * Equality comparator
      */
-    equals(otherSource) {
+    override equals( otherSource: TileSource ): boolean {
         return this.url === otherSource.url;
     }
 
-    getTilePostData(level, x, y) {
+    override getTilePostData( level: number, x: number, y: number ): { level: number; x: number; y: number } {
         return {level: level, x: x, y: y};
     }
 
@@ -183,14 +227,14 @@ $.ImageTileSource = class extends $.TileSource {
      * Retrieves a tile context 2D
      * @deprecated
      */
-    getContext2D(level, x, y) {
+    getContext2D( level: number, x: number, y: number ): CanvasRenderingContext2D {
         $.console.error('Using [TiledImage.getContext2D] (for plain images only) is deprecated. ' +
             'Use overridden downloadTileStart (https://openseadragon.github.io/examples/advanced-data-model/) instead.');
         return this._createContext2D();
     }
 
-    downloadTileStart(job) {
-        const tileData = job.postData;
+    override downloadTileStart( job: $.ImageJob ): void {
+        const tileData = job.postData as TilePosition;
         if (tileData.level === this.maxLevel) {
             job.finish(this.image, null, "image");
             return;
@@ -200,19 +244,21 @@ $.ImageTileSource = class extends $.TileSource {
             job.finish(this._createLevelContext2D(tileData.level), null, "context2d");
             return;
         }
-        job.fail(`Invalid level ${tileData.level} for plain image source. Did you forget to set buildPyramid=true?`);
+        // (The JS passed no request; every other caller passes null.)
+        job.fail(`Invalid level ${tileData.level} for plain image source. Did you forget to set buildPyramid=true?`, null);
     }
 
-    downloadTileAbort(job) {
+    override downloadTileAbort( job: $.ImageJob ): void {
         //no-op
     }
 
-    // private
-    //
-    // Builds the different levels of the pyramid if possible
-    // (i.e. if canvas API enabled and no canvas tainting issue).
-    _buildLevels(image) {
-        const levels = [{
+    /**
+     * @internal
+     * Builds the different levels of the pyramid if possible
+     * (i.e. if canvas API enabled and no canvas tainting issue).
+     */
+    _buildLevels( image: HTMLImageElement ): Array<{ url?: string; width: number; height: number }> {
+        const levels: Array<{ url?: string; width: number; height: number }> = [{
             url: image.src,
             width: image.naturalWidth,
             height:  image.naturalHeight
@@ -238,11 +284,14 @@ $.ImageTileSource = class extends $.TileSource {
         return levels.reverse();
     }
 
-    // Downscales the image one level at a time, so each level is drawn from
-    // the one above it. Drawing straight from the full image to a small level
-    // skips most source pixels and aliases.
-    _createLevelContext2D(level) {
-        let source = this.image;
+    /**
+     * @internal
+     * Downscales the image one level at a time, so each level is drawn from
+     * the one above it. Drawing straight from the full image to a small level
+     * skips most source pixels and aliases.
+     */
+    _createLevelContext2D( level: number ): CanvasRenderingContext2D | null {
+        let source: HTMLImageElement | HTMLCanvasElement = this.image as HTMLImageElement;
         let context = null;
         for (let i = this.maxLevel - 1; i >= level; i--) {
             const levelData = this.levels[i];
@@ -252,16 +301,19 @@ $.ImageTileSource = class extends $.TileSource {
         return context;
     }
 
-    _createContext2D(data, w, h) {
+    /** @internal */
+    _createContext2D( data?: HTMLImageElement | HTMLCanvasElement, w?: number, h?: number ): CanvasRenderingContext2D {
         const canvas = document.createElement("canvas"),
-            context = canvas.getContext("2d");
+            context = canvas.getContext("2d") as CanvasRenderingContext2D;
 
 
-        canvas.width = w;
-        canvas.height = h;
-        context.drawImage(data, 0, 0, w, h);
+        canvas.width = w as number;
+        canvas.height = h as number;
+        // (Throws without data, as getContext2D has always called it.)
+        context.drawImage(data as CanvasImageSource, 0, 0, w as number, h as number);
         return context;
     }
-};
+}
 
-}(OpenSeadragon));
+keepEs5PrototypeShape(ImageTileSource);
+$.ImageTileSource = ImageTileSource;

@@ -211,6 +211,31 @@ describe('ImageTileSourceLoading', function() {
         const source = new OpenSeadragon.ImageTileSource({ url: 'a.jpg' });
         expect(source.supports({ type: 'image' }), 'image').toBe(true);
         expect(source.supports({ type: 'dzi' }), 'other type').toBe(false);
-        expect(source.supports({}), 'no type').toBeFalsy();
+        expect(source.supports({}), 'no type').toBe(false);
+    });
+
+    test('is an ES5 constructor since the conversion: apply + $.extend subclasses work', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers<void>();
+        testLog.reset();
+        const Image = OpenSeadragon.ImageTileSource;
+        const own = Object.keys(Image.prototype);
+        for (const member of ['getTileUrl', 'configure', 'supports', 'getImageInfo', 'downloadTileStart',
+            'getTileBounds', 'addHandler', 'raiseEvent']) {
+            expect(own, member + ' is an own enumerable prototype member').toContain(member);
+        }
+        expect(own, 'constructor is not enumerable').not.toContain('constructor');
+        expect(new Image({ url: 'a.png' }) instanceof OpenSeadragon.TileSource, 'still a TileSource').toBe(true);
+
+        function Sub(this: any, options) {
+            (Image as unknown as (options: object) => void).apply(this, [options]);
+        }
+        OpenSeadragon.extend(Sub.prototype, Image.prototype);
+        const sub = new Sub({ url: '/test/data/A.png', buildPyramid: false });
+        sub.addHandler('ready', function() {
+            expect.soft([sub.levels.length, sub.getTileUrl(0, 0, 0)], 'loaded through apply').toStrictEqual([1, '/test/data/A.png']);
+            done();
+        });
+        await finished;
+        expect(testLog.warn.contains('Could not copy inherited property'), 'nothing inherited').toBe(false);
     });
 });

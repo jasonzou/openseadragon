@@ -94,9 +94,6 @@ declare module "../../types/index" {
         _getLevelOpacity(level: number): number;
     }
 
-    interface ImageTileSource {
-        _createContext2D(data?: HTMLImageElement | HTMLCanvasElement, w?: number, h?: number): CanvasRenderingContext2D;
-    }
 }
 
 // TileSource is a TypeScript class now: test-only members are merged into the

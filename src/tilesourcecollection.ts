@@ -32,11 +32,16 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-(function($) {
+import $ from "./openseadragon.js";
 
-// deprecated
-$.TileSourceCollection = function(tileSize, tileSources, rows, layout) {
+/**
+ * Removed: logs an error and does nothing.
+ * @deprecated Use {@link OpenSeadragon.World} instead.
+ * @function TileSourceCollection
+ * @memberof OpenSeadragon
+ */
+export function TileSourceCollection( tileSize?: number, tileSources?: unknown, rows?: number, layout?: string ): void {
     $.console.error('TileSourceCollection is deprecated; use World instead');
-};
+}
 
-}(OpenSeadragon));
+$.TileSourceCollection = TileSourceCollection;

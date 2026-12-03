@@ -11,6 +11,8 @@ import { Placement as TS$Placement, PlacementProperties as TS$PlacementPropertie
 import { getString as TS$getString, setString as TS$setString } from "../src/strings";
 import { EventSource as TS$EventSource, EventHandler as TS$EventHandler, AsyncEventHandler as TS$AsyncEventHandler } from "../src/eventsource";
 import { TileSource as TS$TileSource, TileSourceOptions as TS$TileSourceOptions, ConfigureOptions as TS$ConfigureOptions } from "../src/tilesource";
+import { ImageTileSource as TS$ImageTileSource, ImageTileSourceOptions as TS$ImageTileSourceOptions } from "../src/imagetilesource";
+import { TileSourceCollection as TS$TileSourceCollection } from "../src/tilesourcecollection";
 import { IIIFTileSource as TS$IIIFTileSource, IIIFTileSourceOptions as TS$IIIFTileSourceOptions } from "../src/iiiftilesource";
 import { IIPTileSource as TS$IIPTileSource, IIPTileSourceOptions as TS$IIPTileSourceOptions } from "../src/iiptilesource";
 import { IrisTileSource as TS$IrisTileSource, IrisTileSourceOptions as TS$IrisTileSourceOptions } from "../src/iristilesource";
@@ -922,33 +924,11 @@ declare namespace OpenSeadragon {
         clear(cancelRetries: boolean): void;
     }
 
-    interface ImageTileSourceOptions extends TileSourceOptions {
-        url: string;
-        buildPyramid?: boolean;
-        crossOriginPolicy?: string | boolean;
-        ajaxWithCredentials?: string | boolean;
-        /** @deprecated Ignored; use buildPyramid: false to skip the pyramid. */
-        useCanvas?: boolean;
-    }
+    var ImageTileSource: typeof TS$ImageTileSource;
+    type ImageTileSource = TS$ImageTileSource;
+    type ImageTileSourceOptions = TS$ImageTileSourceOptions;
 
-    class ImageTileSource extends TileSource {
-        buildPyramid: boolean;
-        crossOriginPolicy: string | boolean;
-        ajaxWithCredentials: string | boolean;
-        /** @deprecated Ignored; use buildPyramid: false to skip the pyramid. */
-        useCanvas: boolean;
-        image: HTMLImageElement | null;
-        levels: Array<{ url?: string; width: number; height: number }>;
-
-        constructor(options: ImageTileSourceOptions);
-        downloadTileStart(job: ImageJob): void;
-        /** @deprecated */
-        getContext2D(
-            level: number,
-            x: number,
-            y: number,
-        ): CanvasRenderingContext2D;
-    }
+    var TileSourceCollection: typeof TS$TileSourceCollection;
 
     var LegacyTileSource: typeof TS$LegacyTileSource;
     type LegacyTileSource = TS$LegacyTileSource;
