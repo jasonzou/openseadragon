@@ -111,6 +111,18 @@ test("a type-only alias for an interface exported next to a value", () => {
     assert.doesNotMatch(output, /TS\$/);
 });
 
+test("modifiers are dropped after several leading comments", () => {
+    emit("events", "/**\n * @typedef {Object} OpenSeadragon.Event\n */\n/**\n * @typedef {function} OpenSeadragon.EventHandler\n */\n" +
+        "/** A handler. */\nexport type EventHandler<T> = (event: T) => void;\n");
+    const output = inlineGeneratedDeclarations(handWritten(
+        ['import { EventHandler as TS$EventHandler } from "../src/events";'],
+        ["type EventHandler<T> = TS$EventHandler<T>;"]
+    ), emittedDir);
+    assert.match(output, /^ {4}\/\*\* A handler\. \*\/\n {4}type EventHandler<T> = \(event: T\) => void;$/m);
+    assert.match(output, /@typedef \{Object\} OpenSeadragon\.Event/, "the comments are kept");
+    assert.doesNotMatch(output, /export |TS\$/);
+});
+
 test("a missing alias is an error", () => {
     emit("foo", "export declare class Foo {}\n");
     assert.throws(() => inlineGeneratedDeclarations(handWritten(

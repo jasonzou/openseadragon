@@ -30,9 +30,15 @@ function readDeclarations(file) {
     const sourceFile = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
     return sourceFile.statements
         .filter(node => !ts.isImportDeclaration(node) && !ts.isEmptyStatement(node))
-        .map(node => node.getFullText(sourceFile)
-            .replace(/^\s*(\/\*\*[\s\S]*?\*\/\s*)?(export\s+)?(declare\s+)?/, "$1")
-            .trimEnd());
+        .map(node => {
+            // The leading comments (any number of them) are kept; the
+            // `export` and `declare` modifiers after them are dropped.
+            const full = node.getFullText(sourceFile);
+            const commentsLength = node.getStart(sourceFile) - node.getFullStart();
+            const comments = full.slice(0, commentsLength).replace(/^\s+/, "");
+            const code = full.slice(commentsLength).replace(/^(export\s+)?(declare\s+)?/, "");
+            return (comments + code).trimEnd();
+        });
 }
 
 // The alias block that stands for a TypeScript export in types/index.d.ts:
