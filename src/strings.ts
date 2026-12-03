@@ -32,12 +32,17 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-(function( $ ){
+import $ from "./openseadragon.js";
+
+/** A table of strings, nested by the dotted parts of their names. */
+interface StringTable {
+    [name: string]: string | StringTable;
+}
 
 //TODO: I guess this is where the i18n needs to be reimplemented.  I'll look
 //      into existing patterns for i18n in javascript but i think that mimicking
 //      pythons gettext might be a reasonable approach.
-const I18N = {
+const I18N: StringTable = {
     Errors: {
         Dzc:            "Sorry, we don't support Deep Zoom Collections!",
         Dzi:            "Hmm, this doesn't appear to be a valid Deep Zoom Image.",
@@ -67,60 +72,59 @@ const I18N = {
     }
 };
 
-$.extend( $, /** @lends OpenSeadragon */{
+/**
+ * Looks up a string by its dotted name (e.g. `"Errors.OpenFailed"`) and
+ * replaces each placeholder `{n}` with the n-th of the replacement arguments
+ * (an empty string if there is none). Logs an error and returns an empty
+ * string if the name is not a string.
+ * @function getString
+ * @memberof OpenSeadragon
+ * @param {String} prop The dotted name of the string.
+ * @param {...*} args The replacements for `{0}`, `{1}`, ...
+ * @returns {String}
+ */
+export function getString(prop: string, ...args: unknown[]): string {
+    const props = prop.split('.');
+    let container: unknown = I18N;
+    let i;
 
-    /**
-     * @function
-     * @param {String} property
-     */
-    getString: function( prop ) {
+    for (i = 0; i < props.length - 1; i++) {
+        // in case not a subproperty
+        container = (container as Record<string, unknown>)[props[i]] || {};
+    }
+    let string = (container as Record<string, unknown>)[props[i]];
 
-        const props   = prop.split('.');
-        let string;
-        const args    = arguments;
-        let container = I18N;
-        let i;
-
-        for (i = 0; i < props.length - 1; i++) {
-            // in case not a subproperty
-            container = container[ props[ i ] ] || {};
-        }
-        string = container[ props[ i ] ];
-
-        if ( typeof ( string ) !== "string" ) {
-            $.console.error( "Untranslated source string:", prop );
-            string = ""; // FIXME: this breaks gettext()-style convention, which would return source
-        }
-
-        return string.replace(/\{\d+\}/g, function(capture) {
-            const i = parseInt( capture.match( /\d+/ ), 10 ) + 1;
-            return i < args.length ?
-                args[ i ] :
-                "";
-        });
-    },
-
-    /**
-     * @function
-     * @param {String} property
-     * @param {*} value
-     */
-    setString: function( prop, value ) {
-
-        const props     = prop.split('.');
-        let container = I18N;
-        let i;
-
-        for ( i = 0; i < props.length - 1; i++ ) {
-            if ( !container[ props[ i ] ] ) {
-                container[ props[ i ] ] = {};
-            }
-            container = container[ props[ i ] ];
-        }
-
-        container[ props[ i ] ] = value;
+    if (typeof string !== "string") {
+        $.console.error("Untranslated source string:", prop);
+        string = ""; // FIXME: this breaks gettext()-style convention, which would return source
     }
 
-});
+    return (string as string).replace(/\{\d+\}/g, function(capture) {
+        const index = parseInt((capture.match(/\d+/) as RegExpMatchArray)[0], 10);
+        return index < args.length ? String(args[index]) : "";
+    });
+}
 
-}( OpenSeadragon ));
+/**
+ * Sets the string with the given dotted name, creating the tables on the way.
+ * @function setString
+ * @memberof OpenSeadragon
+ * @param {String} prop The dotted name of the string.
+ * @param {*} value
+ */
+export function setString(prop: string, value: string): void {
+    const props = prop.split('.');
+    let container = I18N;
+    let i;
+
+    for (i = 0; i < props.length - 1; i++) {
+        if (!container[props[i]]) {
+            container[props[i]] = {};
+        }
+        container = container[props[i]] as StringTable;
+    }
+
+    container[props[i]] = value;
+}
+
+$.extend($, { getString, setString });

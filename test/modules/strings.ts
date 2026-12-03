@@ -12,14 +12,11 @@ describe("strings", function() {
     });
 
     test("getStringWithPlaceholders", function() {
-        // @ts-expect-error -- types/index.d.ts: getString takes replacement arguments
         expect(OpenSeadragon.getString("Errors.OpenFailed", "foo", "bar"), "String placeholder replacement").toBe("Unable to open foo: bar");
     });
 
     test("getString placeholders without an argument are emptied", function() {
-        // @ts-expect-error -- types/index.d.ts: getString takes replacement arguments
         expect(OpenSeadragon.getString("Errors.Status", 404), "missing {1}").toBe("This space unintentionally left blank (404 ).");
-        // @ts-expect-error -- types/index.d.ts: getString takes replacement arguments
         expect(OpenSeadragon.getString("Errors.OpenFailed", { toString: () => "x" }, null), "arguments are converted to strings").toBe("Unable to open x: null");
     });
 

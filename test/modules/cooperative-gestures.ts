@@ -86,7 +86,6 @@ describe('Cooperative Gestures', function() {
 
             expect.soft(raised, 'the event was raised').toBeTruthy();
             expect.soft(raised.gesture, 'gesture is "scroll"').toBe('scroll');
-            // @ts-expect-error -- types/index.d.ts: getString takes replacement arguments
             expect.soft(raised.message, 'message is the default scroll hint').toBe(OpenSeadragon.getString( 'GestureHints.Scroll', /Mac/i.test( navigator.platform || navigator.userAgent || '' ) ? '⌘' : 'Ctrl' ));
             expect.soft(raised.preventDefaultAction, 'preventDefaultAction defaults to false').toBe(false);
             expect.soft(viewer.viewport.getZoom(), 'the viewport did not zoom').toBe(zoomBefore);

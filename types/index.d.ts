@@ -8,6 +8,7 @@ import { DisplayRect as TS$DisplayRect } from "../src/displayrectangle";
 import { Spring as TS$Spring } from "../src/spring";
 import { PriorityQueue as TS$PriorityQueue } from "../src/priorityqueue";
 import { Placement as TS$Placement, PlacementProperties as TS$PlacementProperties } from "../src/placement";
+import { getString as TS$getString, setString as TS$setString } from "../src/strings";
 
 declare namespace OpenSeadragon {
     class Browser {
@@ -152,7 +153,7 @@ declare namespace OpenSeadragon {
 
     function getPageScroll(): Point;
 
-    function getString(property: string): string;
+    var getString: typeof TS$getString;
 
     function getUrlParameter(key: string): string;
 
@@ -240,7 +241,7 @@ declare namespace OpenSeadragon {
 
     function setPageScroll(point: Point): void;
 
-    function setString(property: string, value: string): void;
+    var setString: typeof TS$setString;
 
     function stopEvent(event?: OSDEvent<any>): void;
 

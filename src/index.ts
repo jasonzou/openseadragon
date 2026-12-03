@@ -21,7 +21,7 @@ import "./controldock.js";
 import "./placement";
 import "./viewer.js";
 import "./navigator.js";
-import "./strings.js";
+import "./strings";
 import "./point";
 import "./tilesource.js";
 import "./dzitilesource.js";

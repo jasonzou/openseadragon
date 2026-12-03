@@ -303,6 +303,12 @@ expectType<any>(cacheRecord.getRenderedContext());
 expectType<any>(OpenSeadragon.extend({}, { a: 1 }));
 expectType<any>(OpenSeadragon.extend(true, {}, { a: { b: 1 } }, { c: 2 }));
 expectType<Readonly<{ a: number }>>(OpenSeadragon.freezeObject({ a: 1 }));
+
+// strings
+expectType<string>(OpenSeadragon.getString("Errors.Dzi"));
+expectType<string>(OpenSeadragon.getString("Errors.OpenFailed", "url", 404));
+expectType<void>(OpenSeadragon.setString("Tooltips.Home", "Start"));
+expectError(OpenSeadragon.getString());
 expectType<Element>(OpenSeadragon.getElement("id"));
 expectType<OpenSeadragon.Point>(OpenSeadragon.getElementOffset(document.createElement("div")));
 expectType<OpenSeadragon.Point>(OpenSeadragon.getWindowSize());
