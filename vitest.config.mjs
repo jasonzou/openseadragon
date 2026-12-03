@@ -47,9 +47,9 @@ export default defineConfig(async env => mergeConfig(
                 reporter: ["text", "text-summary", "lcov", "html"],
                 reportsDirectory: "coverage"
             },
-            // The IIIF fixtures under test/data reference http://localhost:8000, and
+            // The IIIF fixtures under test/data reference http://localhost:8001, and
             // the browser page is served from here.
-            api: { port: 8000, strictPort: true },
+            api: { port: 8001, strictPort: true },
             browser: {
                 enabled: true,
                 headless: true,

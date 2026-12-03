@@ -36,11 +36,6 @@ describe("navigator", function() {
     });
 
     afterEach(function () {
-        // jQuery UI creates its controls outside the normal DOM hierarchy which the test fixture reset does not remove:
-        if ($('#exampleNavigator').is(':ui-dialog')) {
-            $('#exampleNavigator').dialog('destroy');
-        }
-
         resetTestVariables();
 
         if (viewer){

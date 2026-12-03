@@ -1,3 +1,4 @@
+import { Dom } from "../helpers/dom";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 /* global testLog, Util */
 
@@ -32,7 +33,7 @@ describe('TileSourceDynamicUrl', function() {
 
     beforeEach(function () {
         testLog.reset();
-        $("#test-fixture").html("<div id='example'></div>");
+        Dom.setHtml(document.getElementById("test-fixture")!, "<div id='example'></div>");
 
         // Add test tile source to OSD
         // an ES5 subclass, the way legacy plugins write them
@@ -173,7 +174,7 @@ describe('TileSourceDynamicUrl', function() {
 
         const closeHandler = function(_event) {
             viewer.removeHandler('close', closeHandler);
-            $('#example').empty();
+            Dom.empty(document.getElementById("example")!);
             expect.soft(true, 'Close event was sent').toBeTruthy();
             timeWatcher.done();
         };

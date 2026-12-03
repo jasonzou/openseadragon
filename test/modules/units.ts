@@ -1,3 +1,4 @@
+import { Dom } from "../helpers/dom";
 import { afterEach, beforeEach, describe, test } from "vitest";
 /* eslint-disable camelcase */
 /* global $, Util, testLog */
@@ -7,7 +8,7 @@ describe('Units', function() {
     const precision = 0.00000001;
 
     beforeEach(function () {
-        $('<div id="unitsexample"></div>').appendTo("#test-fixture");
+        Dom.appendTo('<div id="unitsexample"></div>', "#test-fixture");
 
         testLog.reset();
 
@@ -85,7 +86,7 @@ describe('Units', function() {
             let imagePixel = tiledImage.viewerElementToImageCoordinates(point0_0);
             pointEqual(imagePixel, point0_0, 'When opening, viewer coordinate 0,0 is also image pixel 0,0');
 
-            const viewerWidth = $(viewer.element).width();
+            const viewerWidth = Dom.size(viewer.element).width;
             const imageWidth = viewer.source.dimensions.x;
             const point1_0 = new OpenSeadragon.Point(1, 0);
             const viewerTopRight = new OpenSeadragon.Point(viewerWidth, 0);
@@ -131,8 +132,8 @@ describe('Units', function() {
                     new OpenSeadragon.Point(-2 * imageWidth, -2 * imageHeight),
                     'When opening, viewer coordinates 0,0 is also image 2 pixel -2*imageWidth, -2*imageHeight');
 
-            const viewerWidth = $(viewer.element).width();
-            const viewerHeight = $(viewer.element).height();
+            const viewerWidth = Dom.size(viewer.element).width;
+            const viewerHeight = Dom.size(viewer.element).height;
             const viewerBottomRight = new OpenSeadragon.Point(viewerWidth, viewerHeight);
 
             point = viewport.viewerElementToViewportCoordinates(viewerBottomRight);
@@ -180,8 +181,8 @@ describe('Units', function() {
             const imageWidth = viewer.source.dimensions.x;
             const imageHeight = viewer.source.dimensions.y;
 
-            const viewerWidth = $(viewer.element).width();
-            const viewerHeight = $(viewer.element).height();
+            const viewerWidth = Dom.size(viewer.element).width;
+            const viewerHeight = Dom.size(viewer.element).height;
             const viewerMiddleTop = new OpenSeadragon.Point(viewerWidth / 2, 0);
             const viewerMiddleBottom = new OpenSeadragon.Point(viewerWidth / 2, viewerHeight);
 

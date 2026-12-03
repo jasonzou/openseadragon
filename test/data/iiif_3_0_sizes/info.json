@@ -1,6 +1,6 @@
 {
   "@context": "http://iiif.io/api/image/3/context.json",
-  "id": "http://localhost:8000/test/data/iiif_3_0_sizes",
+  "id": "http://localhost:8001/test/data/iiif_3_0_sizes",
   "protocol": "http://iiif.io/api/image",
   "width": 6976,
   "height": 5074,

@@ -1,3 +1,4 @@
+import { Dom } from "../helpers/dom";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 /* global $, testLog */
 
@@ -10,7 +11,7 @@ describe('ImageLoader', function() {
         };
 
     beforeEach(function () {
-        $('<div id="example"></div>').appendTo("#test-fixture");
+        Dom.appendTo('<div id="example"></div>', "#test-fixture");
 
         testLog.reset();
     });

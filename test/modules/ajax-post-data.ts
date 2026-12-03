@@ -1,3 +1,4 @@
+import { Dom } from "../helpers/dom";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 /* global testLog, Util */
 
@@ -36,7 +37,7 @@ describe('AjaxPostData', function() {
 
     beforeEach(function () {
         testLog.reset();
-        $("#test-fixture").html("<div id='example'></div>");
+        Dom.setHtml(document.getElementById("test-fixture")!, "<div id='example'></div>");
 
         //Substitute OSD parts so that it reports what it is doing
         // ES5 subclasses, the way legacy plugins write them
@@ -208,7 +209,7 @@ describe('AjaxPostData', function() {
             expect.soft(openHandlerCalled, 'Open event was sent.').toBeTruthy();
 
             viewer.removeHandler('close', closeHandler);
-            $('#example').empty();
+            Dom.empty(document.getElementById("example")!);
             expect.soft(true, 'Close event was sent').toBeTruthy();
             timeWatcher.done();
         };

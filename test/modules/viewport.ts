@@ -1,3 +1,4 @@
+import { Dom } from "../helpers/dom";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 /* eslint-disable new-cap */
 /* global $, Util, testLog */
@@ -10,7 +11,7 @@ describe("viewport", function() {
     const EPSILON = 0.0000000001;
 
      beforeEach(function () {
-            $('<div id="example"></div>').appendTo("#test-fixture");
+            Dom.appendTo('<div id="example"></div>', "#test-fixture");
 
             testLog.reset();
 

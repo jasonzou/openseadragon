@@ -1,3 +1,4 @@
+import { Dom } from "../helpers/dom";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 /* global Util, $, console, testLog */
 
@@ -7,10 +8,10 @@ describe("Overlays", function() {
     const epsilon = 1;
 
     beforeEach(function() {
-        const example = $('<div id="example-overlays"></div>').appendTo("#test-fixture");
-        const fixedOverlay = $('<div id="fixed-overlay"></div>').appendTo(example);
-        fixedOverlay.width(70);
-        fixedOverlay.height(60);
+        const example = Dom.appendTo('<div id="example-overlays"></div>', "#test-fixture");
+        const fixedOverlay = Dom.appendTo('<div id="fixed-overlay"></div>', example);
+        Dom.setSize(fixedOverlay, 70, Dom.size(fixedOverlay).height);
+        Dom.setSize(fixedOverlay, Dom.size(fixedOverlay).width, 60);
 
         testLog.reset();
     });
@@ -202,7 +203,8 @@ describe("Overlays", function() {
             expect.soft(viewer.currentOverlays.length, "No overlay should be open.").toBe(0);
 
             const rect = new OpenSeadragon.Rect(0.1, 0.1, 0.1, 0.1);
-            const overlay = $("<div/>").prop("id", "overlay").get(0);
+            const overlay = document.createElement("div");
+            overlay.id = "overlay";
             viewer.addOverlay(overlay, rect);
             expect.soft(viewer.overlays.length, "No manual overlay should be added as global overlay.").toBe(0);
             expect.soft(viewer.currentOverlays.length, "A manual overlay should be open.").toBe(1);
@@ -268,9 +270,9 @@ describe("Overlays", function() {
             const zoom = viewport.viewportToImageZoom(viewport.getZoom(true));
             const expectedWidth = 124 * zoom;
             const expectedHeight = 132 * zoom;
-            Util.assessNumericValue($("#overlay").width(), expectedWidth, epsilon,
+            Util.assessNumericValue(Dom.size(document.getElementById("overlay")!).width, expectedWidth, epsilon,
                 "Width mismatch " + contextMessage);
-            Util.assessNumericValue($("#overlay").height(), expectedHeight, epsilon,
+            Util.assessNumericValue(Dom.size(document.getElementById("overlay")!).height, expectedHeight, epsilon,
                 "Height mismatch " + contextMessage);
 
 
@@ -282,9 +284,9 @@ describe("Overlays", function() {
             Util.assessNumericValue(actPosition.y, expPosition.y, epsilon,
                 "Fixed overlay Y position mismatch " + contextMessage);
 
-            Util.assessNumericValue($("#fixed-overlay").width(), 70, epsilon,
+            Util.assessNumericValue(Dom.size(document.getElementById("fixed-overlay")!).width, 70, epsilon,
                 "Fixed overlay width mismatch " + contextMessage);
-            Util.assessNumericValue($("#fixed-overlay").height(), 60, epsilon,
+            Util.assessNumericValue(Dom.size(document.getElementById("fixed-overlay")!).height, 60, epsilon,
                 "Fixed overlay height mismatch " + contextMessage);
         }
 
@@ -340,9 +342,9 @@ describe("Overlays", function() {
 
             const expectedSize = viewport.deltaPixelsFromPoints(
                 new OpenSeadragon.Point(0.5, 0.1));
-            Util.assessNumericValue($("#overlay").width(), expectedSize.x, epsilon,
+            Util.assessNumericValue(Dom.size(document.getElementById("overlay")!).width, expectedSize.x, epsilon,
                 "Width mismatch " + contextMessage);
-            Util.assessNumericValue($("#overlay").height(), expectedSize.y, epsilon,
+            Util.assessNumericValue(Dom.size(document.getElementById("overlay")!).height, expectedSize.y, epsilon,
                 "Height mismatch " + contextMessage);
 
 
@@ -354,9 +356,9 @@ describe("Overlays", function() {
             Util.assessNumericValue(actPosition.y, expPosition.y, epsilon,
                 "Fixed overlay Y position mismatch " + contextMessage);
 
-            Util.assessNumericValue($("#fixed-overlay").width(), 70, epsilon,
+            Util.assessNumericValue(Dom.size(document.getElementById("fixed-overlay")!).width, 70, epsilon,
                 "Fixed overlay width mismatch " + contextMessage);
-            Util.assessNumericValue($("#fixed-overlay").height(), 60, epsilon,
+            Util.assessNumericValue(Dom.size(document.getElementById("fixed-overlay")!).height, 60, epsilon,
                 "Fixed overlay height mismatch " + contextMessage);
         }
 
@@ -501,8 +503,8 @@ describe("Overlays", function() {
             checkFixedOverlayPosition(new OpenSeadragon.Point(-35, -30),
                 "with overlay of size 70,60.");
 
-            $("#fixed-overlay").width(50);
-            $("#fixed-overlay").height(40);
+            Dom.setSize(document.getElementById("fixed-overlay")!, 50, Dom.size(document.getElementById("fixed-overlay")!).height);
+            Dom.setSize(document.getElementById("fixed-overlay")!, Dom.size(document.getElementById("fixed-overlay")!).width, 40);
 
             // The resizing of the overlays is not detected by the viewer's loop.
             viewer.forceRedraw();
@@ -512,8 +514,8 @@ describe("Overlays", function() {
                     "with overlay of size 50,40.");
 
                 // Restore original size
-                $("#fixed-overlay").width(70);
-                $("#fixed-overlay").height(60);
+                Dom.setSize(document.getElementById("fixed-overlay")!, 70, Dom.size(document.getElementById("fixed-overlay")!).height);
+                Dom.setSize(document.getElementById("fixed-overlay")!, Dom.size(document.getElementById("fixed-overlay")!).width, 60);
 
                 done();
             }, 100);
@@ -557,8 +559,8 @@ describe("Overlays", function() {
             checkFixedOverlayPosition(new OpenSeadragon.Point(-35, -30),
                 "with overlay of size 70,60.");
 
-            $("#fixed-overlay").width(50);
-            $("#fixed-overlay").height(40);
+            Dom.setSize(document.getElementById("fixed-overlay")!, 50, Dom.size(document.getElementById("fixed-overlay")!).height);
+            Dom.setSize(document.getElementById("fixed-overlay")!, Dom.size(document.getElementById("fixed-overlay")!).width, 40);
 
             // The resizing of the overlays is not detected by the viewer's loop.
             viewer.forceRedraw();
@@ -568,8 +570,8 @@ describe("Overlays", function() {
                     "with overlay of size 50,40.");
 
                 // Restore original size
-                $("#fixed-overlay").width(70);
-                $("#fixed-overlay").height(60);
+                Dom.setSize(document.getElementById("fixed-overlay")!, 70, Dom.size(document.getElementById("fixed-overlay")!).height);
+                Dom.setSize(document.getElementById("fixed-overlay")!, Dom.size(document.getElementById("fixed-overlay")!).width, 60);
 
                 done();
             }, 100);
@@ -581,8 +583,8 @@ describe("Overlays", function() {
     // ----------
     test('overlays appear immediately', async function() {
         const { promise: finished, resolve: done } = Promise.withResolvers<void>();
-        expect($('#immediate-overlay0').length, 'overlay 0 does not exist').toBe(0);
-        expect($('#immediate-overlay1').length, 'overlay 1 does not exist').toBe(0);
+        expect(Dom.count(document, "#immediate-overlay0"), 'overlay 0 does not exist').toBe(0);
+        expect(Dom.count(document, "#immediate-overlay1"), 'overlay 1 does not exist').toBe(0);
 
         viewer = OpenSeadragon({
             id: 'example-overlays',
@@ -597,7 +599,7 @@ describe("Overlays", function() {
         });
 
         viewer.addHandler('open', function() {
-            expect.soft($('#immediate-overlay0').length, 'overlay 0 exists').toBe(1);
+            expect.soft(Dom.count(document, "#immediate-overlay0"), 'overlay 0 exists').toBe(1);
 
             viewer.addOverlay({
                 x: 0,
@@ -605,7 +607,7 @@ describe("Overlays", function() {
                 id: "immediate-overlay1"
             });
 
-            expect.soft($('#immediate-overlay1').length, 'overlay 1 exists').toBe(1);
+            expect.soft(Dom.count(document, "#immediate-overlay1"), 'overlay 1 exists').toBe(1);
             done();
         });
         await finished;
@@ -629,16 +631,16 @@ describe("Overlays", function() {
                 width: 1
             });
 
-            const width = $("#horizontally-scaled-overlay").width();
+            const width = Dom.size(document.getElementById("horizontally-scaled-overlay")!).width;
             const height = 100;
             const zoom = 1.1;
-            $("#horizontally-scaled-overlay").get(0).style.height = height + "px";
+            document.getElementById("horizontally-scaled-overlay")!.style.height = height + "px";
 
             viewer.viewport.zoomBy(zoom);
 
             waitForViewer(function() {
-                const newWidth = $("#horizontally-scaled-overlay").width();
-                const newHeight = $("#horizontally-scaled-overlay").height();
+                const newWidth = Dom.size(document.getElementById("horizontally-scaled-overlay")!).width;
+                const newHeight = Dom.size(document.getElementById("horizontally-scaled-overlay")!).height;
                 expect.soft(newWidth, "Width should be scaled.").toBe(width * zoom);
                 expect.soft(newHeight, "Height should not be scaled.").toBe(height);
 
@@ -667,15 +669,15 @@ describe("Overlays", function() {
             });
 
             const width = 100;
-            const height = $("#vertically-scaled-overlay").height();
+            const height = Dom.size(document.getElementById("vertically-scaled-overlay")!).height;
             const zoom = 1.1;
-            $("#vertically-scaled-overlay").get(0).style.width = width + "px";
+            document.getElementById("vertically-scaled-overlay")!.style.width = width + "px";
 
             viewer.viewport.zoomBy(zoom);
 
             waitForViewer(function() {
-                const newWidth = $("#vertically-scaled-overlay").width();
-                const newHeight = $("#vertically-scaled-overlay").height();
+                const newWidth = Dom.size(document.getElementById("vertically-scaled-overlay")!).width;
+                const newHeight = Dom.size(document.getElementById("vertically-scaled-overlay")!).height;
                 expect.soft(newWidth, "Width should not be scaled.").toBe(width);
                 expect.soft(newHeight, "Height should be scaled.").toBe(height * zoom);
 
@@ -727,10 +729,10 @@ describe("Overlays", function() {
 
             const notScaledWidth = 100;
             const notScaledHeight = 100;
-            $("#horizontally-scaled-overlay").get(0).style.height = notScaledHeight + "px";
-            $("#vertically-scaled-overlay").get(0).style.width = notScaledWidth + "px";
-            $("#not-scaled-overlay").get(0).style.width = notScaledWidth + "px";
-            $("#not-scaled-overlay").get(0).style.height = notScaledHeight + "px";
+            document.getElementById("horizontally-scaled-overlay")!.style.height = notScaledHeight + "px";
+            document.getElementById("vertically-scaled-overlay")!.style.width = notScaledWidth + "px";
+            document.getElementById("not-scaled-overlay")!.style.width = notScaledWidth + "px";
+            document.getElementById("not-scaled-overlay")!.style.height = notScaledHeight + "px";
 
             const notScaledSize = viewer.viewport.deltaPointsFromPixelsNoRotate(
                 new OpenSeadragon.Point(notScaledWidth, notScaledHeight));
@@ -794,7 +796,7 @@ describe("Overlays", function() {
         viewer.addOnceHandler('open', function() {
             const viewport = viewer.viewport;
 
-            const $overlay = $("#fully-scaled-overlay");
+            const $overlay = document.getElementById("fully-scaled-overlay")!;
             const expectedSize = viewport.deltaPixelsFromPointsNoRotate(
                 new OpenSeadragon.Point(1, 1));
             const expectedPosition = viewport.viewportToViewerElementCoordinates(
@@ -806,8 +808,8 @@ describe("Overlays", function() {
             Util.assessNumericValue(actualPosition.y, expectedPosition.y, epsilon,
                 "Scaled overlay position.y should adjust to rotation.");
 
-            const actualWidth = $overlay.width();
-            const actualHeight = $overlay.height();
+            const actualWidth = Dom.size($overlay).width;
+            const actualHeight = Dom.size($overlay).height;
             Util.assessNumericValue(actualWidth, expectedSize.x, epsilon,
                 "Scaled overlay width should not adjust to rotation.");
             Util.assessNumericValue(actualHeight, expectedSize.y, epsilon,
@@ -845,10 +847,10 @@ describe("Overlays", function() {
         });
 
         viewer.addOnceHandler('open', function() {
-            const $overlay = $("#horizontally-scaled-overlay");
+            const $overlay = document.getElementById("horizontally-scaled-overlay")!;
             const notScaledWidth = 100;
             const notScaledHeight = 100;
-            $overlay.get(0).style.height = notScaledHeight + "px";
+            $overlay.style.height = notScaledHeight + "px";
 
             const viewport = viewer.viewport;
             const notScaledSize = viewport.deltaPointsFromPixelsNoRotate(
@@ -868,8 +870,8 @@ describe("Overlays", function() {
             Util.assessNumericValue(actualPosition.y, expectedPosition.y, epsilon,
                 "Horizontally scaled overlay position.y should adjust to rotation.");
 
-            const actualWidth = $overlay.width();
-            const actualHeight = $overlay.height();
+            const actualWidth = Dom.size($overlay).width;
+            const actualHeight = Dom.size($overlay).height;
             Util.assessNumericValue(actualWidth, expectedWidth, epsilon,
                 "Horizontally scaled overlay width should not adjust to rotation.");
             Util.assessNumericValue(actualHeight, notScaledHeight, epsilon,
@@ -908,10 +910,10 @@ describe("Overlays", function() {
         });
 
         viewer.addOnceHandler('open', function() {
-            const $overlay = $("#vertically-scaled-overlay");
+            const $overlay = document.getElementById("vertically-scaled-overlay")!;
             const notScaledWidth = 100;
             const notScaledHeight = 100;
-            $overlay.get(0).style.width = notScaledWidth + "px";
+            $overlay.style.width = notScaledWidth + "px";
 
             const viewport = viewer.viewport;
             const notScaledSize = viewport.deltaPointsFromPixelsNoRotate(
@@ -931,8 +933,8 @@ describe("Overlays", function() {
             Util.assessNumericValue(actualPosition.y, expectedPosition.y, epsilon,
                 "Vertically scaled overlay position.y should adjust to rotation.");
 
-            const actualWidth = $overlay.width();
-            const actualHeight = $overlay.height();
+            const actualWidth = Dom.size($overlay).width;
+            const actualHeight = Dom.size($overlay).height;
             Util.assessNumericValue(actualWidth, notScaledWidth, epsilon,
                 "Vertically scaled overlay width should not adjust to rotation.");
             Util.assessNumericValue(actualHeight, expectedHeight, epsilon,
@@ -970,11 +972,11 @@ describe("Overlays", function() {
         });
 
         viewer.addOnceHandler('open', function() {
-            const $overlay = $("#not-scaled-overlay");
+            const $overlay = document.getElementById("not-scaled-overlay")!;
             const notScaledWidth = 100;
             const notScaledHeight = 100;
-            $overlay.get(0).style.width = notScaledWidth + "px";
-            $overlay.get(0).style.height = notScaledHeight + "px";
+            $overlay.style.width = notScaledWidth + "px";
+            $overlay.style.height = notScaledHeight + "px";
 
             const viewport = viewer.viewport;
             const notScaledSize = viewport.deltaPointsFromPixelsNoRotate(
@@ -992,8 +994,8 @@ describe("Overlays", function() {
             Util.assessNumericValue(actualPosition.y, expectedPosition.y, epsilon,
                 "Not scaled overlay position.y should adjust to rotation.");
 
-            const actualWidth = $overlay.width();
-            const actualHeight = $overlay.height();
+            const actualWidth = Dom.size($overlay).width;
+            const actualHeight = Dom.size($overlay).height;
             Util.assessNumericValue(actualWidth, notScaledWidth, epsilon,
                 "Not scaled overlay width should not adjust to rotation.");
             Util.assessNumericValue(actualHeight, notScaledHeight, epsilon,
@@ -1035,17 +1037,17 @@ describe("Overlays", function() {
         viewer.addOnceHandler('open', function() {
             const viewport = viewer.viewport;
 
-            const $overlay = $("#fully-scaled-overlay");
+            const $overlay = document.getElementById("fully-scaled-overlay")!;
             const expectedRect = viewport.viewportToViewerElementRectangle(
                 new OpenSeadragon.Rect(0, 0, 1, 1)).getBoundingBox();
-            const actualPosition = $overlay.position();
+            const actualPosition = Dom.position($overlay);
             Util.assessNumericValue(actualPosition.left, expectedRect.x, epsilon,
                 "Scaled overlay position.x should adjust to rotation.");
             Util.assessNumericValue(actualPosition.top, expectedRect.y, epsilon,
                 "Scaled overlay position.y should adjust to rotation.");
 
-            const actualWidth = $overlay.width();
-            const actualHeight = $overlay.height();
+            const actualWidth = Dom.size($overlay).width;
+            const actualHeight = Dom.size($overlay).height;
             Util.assessNumericValue(actualWidth, expectedRect.width, epsilon,
                 "Scaled overlay width should not adjust to rotation.");
             Util.assessNumericValue(actualHeight, expectedRect.height, epsilon,
@@ -1117,7 +1119,7 @@ describe("Overlays", function() {
 
         viewer.addOnceHandler('open', function() {
             const viewport = viewer.viewport;
-            const $overlay = $("#fully-scaled-overlay");
+            const $overlay = document.getElementById("fully-scaled-overlay")!;
             const expectedSize = viewport.deltaPixelsFromPointsNoRotate(
                 new OpenSeadragon.Point(1, 1));
             const expectedPosition = viewport.pixelFromPoint(
@@ -1132,8 +1134,8 @@ describe("Overlays", function() {
             Util.assessNumericValue(top, expectedPosition.y, epsilon,
                 "Scaled overlay position.y should adjust to rotation.");
 
-            const actualWidth = $overlay.width();
-            const actualHeight = $overlay.height();
+            const actualWidth = Dom.size($overlay).width;
+            const actualHeight = Dom.size($overlay).height;
             Util.assessNumericValue(actualWidth, expectedSize.x, epsilon,
                 "Scaled overlay width should not adjust to rotation.");
             Util.assessNumericValue(actualHeight, expectedSize.y, epsilon,

@@ -1,3 +1,4 @@
+import { Dom } from "../helpers/dom";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 /* global $, testLog */
 
@@ -5,7 +6,7 @@ describe('ReferenceStrip', function() {
     let viewer;
 
     beforeEach(function () {
-        $('<div id="example"></div>').appendTo("#test-fixture");
+        Dom.appendTo('<div id="example"></div>', "#test-fixture");
 
         testLog.reset();
     });
@@ -64,7 +65,7 @@ describe('ReferenceStrip', function() {
                 ]
             });
 
-            $(shadowDiv).appendTo("#test-fixture");
+            document.getElementById("test-fixture")!.appendChild(shadowDiv);
 
             expect(viewer.referenceStrip, 'referenceStrip exists').toBeTruthy();
         } else {

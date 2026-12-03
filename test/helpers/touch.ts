@@ -58,7 +58,7 @@ export const TouchUtil = {
     },
 
     end: function ( changedTouches ) {
-        if ( !$.isArray( changedTouches ) ) {
+        if ( !Array.isArray( changedTouches ) ) {
             changedTouches = [ changedTouches ];
         }
 

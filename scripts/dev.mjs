@@ -7,11 +7,11 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const configFile = path.join(root, "vite.config.mjs");
 
 // Rebuilds the bundles whenever sources change and serves the repository at
-// http://localhost:8000, e.g. for the demo pages under /test/demo/. (The test
+// http://localhost:8001, e.g. for the demo pages under /test/demo/. (The test
 // suite runs through Vitest instead: `npm run test:watch`, which also needs
-// port 8000, so stop this server first.)
-const server = await startServer(root, 8000);
-console.log("Serving http://localhost:8000/test/demo/basic.html (and the other demos under /test/demo/)");
+// port 8001, so stop this server first.)
+const server = await startServer(root, 8001);
+console.log("Serving http://localhost:8001/test/demo/basic.html (and the other demos under /test/demo/)");
 
 const watcher = await build({ root, configFile, build: { watch: {} } });
 watcher.on("event", event => {

@@ -1,3 +1,4 @@
+import { Dom } from "../helpers/dom";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 /* global $, Util, testLog */
 
@@ -5,7 +6,7 @@ describe('Basic', function() {
     let viewer;
 
     beforeEach(function () {
-        $('<div id="example"></div>').appendTo("#test-fixture");
+        Dom.appendTo('<div id="example"></div>', "#test-fixture");
 
         testLog.reset();
 
@@ -59,7 +60,7 @@ describe('Basic', function() {
 
             expect.soft(event.status, "The open-failed event should expose the HTTP status").toBe(404);
 
-            expect.soft($(".openseadragon-message").length, "Open failures should display a message").toBe(1);
+            expect.soft(Dom.count(document, ".openseadragon-message"), "Open failures should display a message").toBe(1);
 
             expect.soft(testLog.error.contains('["HTTP 404 attempting to load TileSource: /test/data/not-a-real-file"]'), "'open-failed' fired after AJAX error handler prints error to the console.'").toBeTruthy();
 
@@ -187,7 +188,7 @@ describe('Basic', function() {
         const { promise: finished, resolve: done } = Promise.withResolvers<void>();
         viewer.addHandler("open", function () {
             expect.soft(!viewer.isFullPage(), 'Started out not fullpage').toBeTruthy();
-            expect.soft(!$(viewer.element).hasClass('fullpage'), 'No fullpage class on div').toBeTruthy();
+            expect.soft(!viewer.element.classList.contains('fullpage'), 'No fullpage class on div').toBeTruthy();
 
             const checkEnteringPreFullPage = function(event) {
                 viewer.removeHandler('pre-full-page', checkEnteringPreFullPage);
@@ -199,7 +200,7 @@ describe('Basic', function() {
                 viewer.removeHandler('full-page', checkEnteringFullPage);
                 expect.soft(event.fullPage, 'Switched to fullpage').toBeTruthy();
                 expect.soft(viewer.isFullPage(), 'Enabled fullpage').toBeTruthy();
-                expect.soft($(viewer.element).hasClass('fullpage'), 'Fullpage class added to div').toBeTruthy();
+                expect.soft(viewer.element.classList.contains('fullpage'), 'Fullpage class added to div').toBeTruthy();
 
                 const checkExitingPreFullPage = function(event) {
                     viewer.removeHandler('pre-full-page', checkExitingPreFullPage);
@@ -211,7 +212,7 @@ describe('Basic', function() {
                     viewer.removeHandler('full-page', checkExitingFullPage);
                     expect.soft(!event.fullPage, 'Exiting fullpage').toBeTruthy();
                     expect.soft(!viewer.isFullPage(), 'Disabled fullpage').toBeTruthy();
-                    expect.soft(!$(viewer.element).hasClass('fullpage'), 'Fullpage class removed from div').toBeTruthy();
+                    expect.soft(!viewer.element.classList.contains('fullpage'), 'Fullpage class removed from div').toBeTruthy();
                     done();
                 };
 
@@ -304,7 +305,7 @@ describe('Basic', function() {
         const { promise: finished, resolve: done } = Promise.withResolvers<void>();
         viewer.addHandler("open", function () {
             // Check that the DOM has been modified
-            expect.soft(0).not.toBe($('#example').children().length);
+            expect.soft(0).not.toBe(document.getElementById("example")!.children.length);
 
             let closeCalled = false;
             const closeHandler = function() {
@@ -316,7 +317,7 @@ describe('Basic', function() {
             viewer.destroy();
 
             // Check that the DOM has been cleaned up
-            expect.soft($('#example').children().length).toBe(0);
+            expect.soft(document.getElementById("example")!.children.length).toBe(0);
             expect.soft(viewer.canvas).toBeNull();
             // keyboardCommandArea is no longer created by the viewer
             expect.soft(viewer.keyboardCommandArea).toBeUndefined();

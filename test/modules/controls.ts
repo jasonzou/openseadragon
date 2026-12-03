@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { Dom } from "../helpers/dom";
 /* global $, testLog */
 
 (function () {
@@ -6,12 +7,9 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 
     describe('Controls', function() {
         beforeEach(function () {
-            $('<div id="controlsTests"></div>')
-                .css({
-                    width: 1000,
-                    height: 1000
-                })
-                .appendTo("#test-fixture");
+            const controlsDiv = Dom.appendTo('<div id="controlsTests"></div>', "#test-fixture");
+            controlsDiv.style.width = "1000px";
+            controlsDiv.style.height = "1000px";
 
             testLog.reset();
 

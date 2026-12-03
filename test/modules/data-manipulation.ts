@@ -1,3 +1,4 @@
+import { Dom } from "../helpers/dom";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 /* global testLog */
 
@@ -5,7 +6,7 @@ describe(`Data Manipulation Across Drawers`, function() {
 
     let viewer: OpenSeadragon.Viewer;
     beforeEach(function () {
-        $('<div id="example"></div>').appendTo("#test-fixture");
+        Dom.appendTo('<div id="example"></div>', "#test-fixture");
         testLog.reset();
     });
 

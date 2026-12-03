@@ -1,10 +1,19 @@
 import { expect } from "vitest";
+import { Dom } from "./dom";
+import { simulateMouse } from "./events";
 
 
 // ----------
 export const Util = {
     // ----------
-    simulateViewerClickWithDrag: function ( args ) {
+    simulateViewerClickWithDrag: function ( args: {
+        viewer: { element: HTMLElement };
+        widthFactor?: number;
+        heightFactor?: number;
+        dragCount?: number;
+        dragDx?: number;
+        dragDy?: number;
+    } ) {
         // args = { viewer, widthFactor, heightFactor, dragCount, dragDx, dragDy }
 
         if ( args.hasOwnProperty( 'dragCount' ) ) {
@@ -28,33 +37,33 @@ export const Util = {
         //TODO Fix this.  The max height should be 1/AR
         args.heightFactor = Math.min( 1, Math.max( 0, args.heightFactor ) );
 
-        const $canvas = $( args.viewer.element ).find( '.openseadragon-canvas' ).not( '.navigator .openseadragon-canvas' );
-        const offset = $canvas.offset();
+        const canvases = Array.from( args.viewer.element.querySelectorAll<HTMLElement>( '.openseadragon-canvas' ) );
+        const canvas = canvases.find( element => !element.closest( '.navigator' ) )!;
+        const canvasOffset = Dom.offset( canvas );
+        const canvasSize = Dom.size( canvas );
         const event = {
-            clientX: offset.left + Math.floor( $canvas.width() * args.widthFactor ),
-            clientY: offset.top + Math.floor( $canvas.height() * args.heightFactor )
+            clientX: canvasOffset.left + Math.floor( canvasSize.width * args.widthFactor ),
+            clientY: canvasOffset.top + Math.floor( canvasSize.height * args.heightFactor )
         };
 
-        $canvas
-            .simulate( 'mouseenter', event )
-            .simulate( 'mousedown', event );
+        simulateMouse( canvas, 'mouseenter', event );
+        simulateMouse( canvas, 'mousedown', event );
         for ( let i = 0; i < args.dragCount; i++ ) {
             event.clientX += args.dragDx;
             event.clientY += args.dragDy;
-            $canvas
-                .simulate( "mousemove", event );
+            simulateMouse( canvas, "mousemove", event );
         }
-        $canvas
-            .simulate( 'mouseup', event )
-            .simulate( 'mouseleave', event );
+        simulateMouse( canvas, 'mouseup', event );
+        simulateMouse( canvas, 'mouseleave', event );
     },
 
     // ----------
     initializeTestDOM: function () {
-        $( "#test-fixture" )
-            .append( '<div><div id="example"></div><div id="exampleNavigator"></div></div>' )
-            .append( '<div id="wideexample"></div>' )
-            .append( '<div id="tallexample"></div>' );
+        const fixture = document.getElementById( "test-fixture" )!;
+        fixture.insertAdjacentHTML( "beforeend",
+            '<div><div id="example"></div><div id="exampleNavigator"></div></div>' +
+            '<div id="wideexample"></div>' +
+            '<div id="tallexample"></div>' );
     },
 
     // ----------

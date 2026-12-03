@@ -1,3 +1,4 @@
+import { Dom } from "../helpers/dom";
 import { describe, expect, test } from "vitest";
 /* global $, testLog */
 
@@ -98,7 +99,7 @@ describe('ImageTileSource', function() {
 
     test('builds a pyramid when opened by the viewer', async function() {
         const { promise: finished, resolve: done } = Promise.withResolvers<void>();
-        $('<div id="imageTileSourceViewer"></div>').appendTo('#test-fixture');
+        Dom.appendTo('<div id="imageTileSourceViewer"></div>', "#test-fixture");
         var viewer = OpenSeadragon({
             id: 'imageTileSourceViewer',
             prefixUrl: '/build/openseadragon/images/'

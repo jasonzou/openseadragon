@@ -1,3 +1,4 @@
+import { Dom } from "../helpers/dom";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 
 // The specifier is reused with a different level url, index and replace flag.
@@ -15,7 +16,7 @@ type LegacyPyramidSpecifier = OpenSeadragon.TileSourceSpecifier & {
 
         describe('Multi-Image-'+drawerType, function() {
             beforeEach(function() {
-                $( '<div id="example"></div>' ).appendTo( "#test-fixture" );
+                Dom.appendTo('<div id="example"></div>', "#test-fixture");
 
                 testLog.reset();
 
@@ -33,7 +34,7 @@ type LegacyPyramidSpecifier = OpenSeadragon.TileSourceSpecifier & {
                 }
 
                 viewer = null;
-                $("#example").remove();
+                Dom.remove(document.getElementById("example")!);
             });
 
             // ----------

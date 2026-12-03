@@ -6,8 +6,8 @@ describe('ViewerRetrieval', function() {
     let viewer2;
 
     beforeEach(function () {
-        $('<div id="example1"></div><div id="example2"></div>')
-            .appendTo("#test-fixture");
+        document.getElementById("test-fixture")!.insertAdjacentHTML("beforeend",
+            '<div id="example1"></div><div id="example2"></div>');
 
         testLog.reset();
 

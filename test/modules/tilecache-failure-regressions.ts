@@ -1,3 +1,4 @@
+import { Dom } from "../helpers/dom";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 /*
  * TileCache failure-regression tests
@@ -167,7 +168,7 @@ describe('TileCache failure regressions', function() {
     };
 
     beforeEach(function () {
-        $('<div id="example-fail"></div>').appendTo("#test-fixture");
+        Dom.appendTo('<div id="example-fail"></div>', "#test-fixture");
         if (testLog && testLog.reset) testLog.reset();
     });
 
@@ -211,7 +212,7 @@ describe('TileCache failure regressions', function() {
 
         v.addHandler('open', async () => {
             withGlobalErrorCapture(async (cap) => {
-                await awaitWithTimeout(v.waitForFinishedJobsForTest(), 8000, 'waitForFinishedJobsForTest');
+                await awaitWithTimeout(v.waitForFinishedJobsForTest(), 8001, 'waitForFinishedJobsForTest');
 
                 // Encourage initial draw/load
                 await pumpDraw(v, 250);
@@ -230,7 +231,7 @@ describe('TileCache failure regressions', function() {
                 v.addHandler('tile-invalidated', badPlugin);
 
                 // The important part: regardless of promise resolution, viewer must remain drawable.
-                try { await awaitWithTimeout(v.world.requestInvalidate(true), 8000, 'world.requestInvalidate(true)'); } catch (e) {}
+                try { await awaitWithTimeout(v.world.requestInvalidate(true), 8001, 'world.requestInvalidate(true)'); } catch (e) {}
 
                 expect.soft(threw, "Plugin threw at least once").toBeTruthy();
 
@@ -259,7 +260,7 @@ describe('TileCache failure regressions', function() {
 
         v.addHandler('open', async () => {
             withGlobalErrorCapture(async (cap) => {
-                await awaitWithTimeout(v.waitForFinishedJobsForTest(), 8000, 'waitForFinishedJobsForTest');
+                await awaitWithTimeout(v.waitForFinishedJobsForTest(), 8001, 'waitForFinishedJobsForTest');
                 await pumpDraw(v, 250);
                 expect.soft(await waitForAnyTileDraw(v, drawer, 5000), "Baseline: tiles draw").toBeTruthy();
 
@@ -279,7 +280,7 @@ describe('TileCache failure regressions', function() {
                 };
                 v.addHandler('tile-invalidated', handler);
 
-                try { await awaitWithTimeout(v.world.requestInvalidate(true), 8000, 'world.requestInvalidate(true)'); } catch (e) {}
+                try { await awaitWithTimeout(v.world.requestInvalidate(true), 8001, 'world.requestInvalidate(true)'); } catch (e) {}
 
                 expect.soft(failOnce, "Converter failure triggered").toBe(false);
 

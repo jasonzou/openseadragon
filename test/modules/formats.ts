@@ -1,3 +1,4 @@
+import { Dom } from "../helpers/dom";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 /* global Util */
 
@@ -54,7 +55,7 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 
             const closeHandler = function(event) {
                 viewer.removeHandler('close', closeHandler);
-                $('#example').empty();
+                Dom.empty(document.getElementById("example")!);
                 expect.soft(true, 'Close event was sent').toBeTruthy();
                 done();
             };
@@ -137,7 +138,7 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
             return testOpen(
                 '{' +
                 '  "@context": "http://iiif.io/api/image/2/context.json",' +
-                '  "@id": "http://localhost:8000/test/data/iiif_2_0_tiled",' +
+                '  "@id": "http://localhost:8001/test/data/iiif_2_0_tiled",' +
                 '  "protocol": "http://iiif.io/api/image",' +
                 '  "height": 1024,' +
                 '  "width": 775,' +

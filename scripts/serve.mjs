@@ -27,7 +27,7 @@ const CONTENT_TYPES = {
 // Minimal static file server for the repository root, the way grunt-connect
 // used to serve it: the test and demo pages load the built bundle and their
 // fixtures through plain script tags, so no module transforming is needed.
-export function startServer(root, port = 8000) {
+export function startServer(root, port = 8001) {
     const rootDir = path.resolve(root);
     const server = http.createServer((request, response) => {
         let pathname;
@@ -72,7 +72,7 @@ export function startServer(root, port = 8000) {
     });
     return new Promise((resolve, reject) => {
         server.once("error", error => reject(error.code === "EADDRINUSE" ?
-            new Error("port " + port + " is already in use; the fixtures under test/data expect the server on port 8000") :
+            new Error("port " + port + " is already in use; the fixtures under test/data expect the server on port 8001") :
             error));
         server.listen(port, () => resolve(server));
     });
