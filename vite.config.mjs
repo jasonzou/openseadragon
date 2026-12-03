@@ -114,6 +114,11 @@ function typescriptEs5() {
     const compilerOptions = {
         ...parsed.options,
         target: ts.ScriptTarget.ES5,
+        // Without it, ES5 for...of and spread become index loops that return
+        // nothing for a Set or Map and throw on a string, with no diagnostic
+        // (test/modules/es5-lowering.ts). Needs Symbol.iterator at runtime,
+        // which every browser in .browserslistrc has.
+        downlevelIteration: true,
         module: ts.ModuleKind.ESNext,
         isolatedModules: true,
         useDefineForClassFields: false,

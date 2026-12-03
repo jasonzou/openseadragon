@@ -263,7 +263,12 @@ These tasks touch only build and lint configuration. Do each as its own PR, befo
 **Fix:**
 1. In `typescriptEs5()` → `compilerOptions`, add `downlevelIteration: true`. This uses `Symbol.iterator` at runtime, which every browser in `.browserslistrc` (`defaults`) has.
 2. Add `importHelpers: true` with `tslib`, so `__extends`, `__awaiter`, `__generator`, `__values`, `__read` and `__spreadArray` are emitted once instead of in every module. It should only need to be a devDependency, since Vite should inline it into the bundle: confirm that the UMD output contains no `require("tslib")`. Run `npm run bundlesize` before and after, and keep the change only if the bundle gets smaller (expected once ≥3 modules use helpers).
-3. Add a regression test (`test/modules/es5-lowering.js`, suite `ES5Lowering`) that runs a TS-only helper iterating a `Set`, spreading a `Map` and spreading a string. That needs a small TS module in the bundle; `src/internal/iter.ts`, used later by `tilecache`, is a natural place.
+3. Add a regression test (`test/modules/es5-lowering.ts`, suite `ES5Lowering`) that runs a TS-only helper iterating a `Set`, spreading a `Map` and spreading a string. That needs a small TS module in the bundle; `src/internal/iter.ts`, used later by `tilecache`, is a natural place.
+
+**Done on 2026-12-03 (branch `ts/p0-downlevel-iteration`, PR #1 in §10):**
+- Step 1 is in. Step 3: `src/internal/iter.ts` (`toArray` = spread, `firstOf` = `for…of`) and `test/modules/es5-lowering.ts` (5 tests: `Set`, `Map` entries/keys/values, strings incl. an astral character, generators, `for…of`). Without the flag all 5 fail (empty arrays; `Cannot use 'in' operator … in ab`); with it they pass. Vitest runs the same `osd:typescript-es5` plugin, so the test exercises the real lowering. `iter.ts` reaches the bundle only once a bundled module imports it: `src/internal/` modules are not listed in `src/index.ts` (see AGENTS.md).
+- The flag alone leaves today's bundle byte-identical (apart from the banner): no bundled TS module iterates yet, so the fix had no runtime exposure to change.
+- Step 2 **deferred**. Measured with `iter.ts` bundled as the only helper user: `tslib` 2.9.1 is inlined (no `require("tslib")`), but because the build runs with `treeshake: false` the *whole* helper library is included, so `importHelpers` made `openseadragon.min.js` larger, 366,039 vs 365,974 B (90,837 vs 90,817 B gzipped). Re-measure when ≥3 bundled modules emit helpers, or once tree-shaking can be enabled for `tslib` alone.
 
 ### 2.2 Lint rules for TS-only traps
 
@@ -728,7 +733,7 @@ Dependencies are shown as "after". TS and Rust PRs can run in parallel where the
 
 | # | PR | After |
 | --- | --- | --- |
-| 1 | P0: `downlevelIteration` + `tslib`/`importHelpers` + `ES5Lowering` test (§2.1) | – |
+| 1 | P0: `downlevelIteration` + `ES5Lowering` test (§2.1; `importHelpers` measured and deferred) **— done, `ts/p0-downlevel-iteration`** | – |
 | 2 | P0: ESLint TS rules (§2.2) | – |
 | 3 | P0: `inherit.ts` helper (§2.6), baselines recorded (§2.5) | 1 |
 | 4 | T1.1 displayrectangle | 1 |
