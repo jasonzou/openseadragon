@@ -1,10 +1,13 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
 // The other test modules import src/ directly (test/vitest/globals.ts). This one
 // checks the file that is actually published: the minified UMD bundle written
 // by `npm run build`, loaded with a plain <script> tag in its own document, the
 // way a page without a module system uses it.
 type BundleWindow = Window & { OpenSeadragon: typeof OpenSeadragon };
+
+// osd_core.wasm is only built where Rust is installed (scripts/build-wasm.mjs).
+const coreBuilt = await fetch('/build/openseadragon/wasm/osd_core.wasm', { method: 'HEAD' }).then(response => response.ok, () => false);
 
 describe('Bundle', function() {
     let frame: HTMLIFrameElement | null = null;
@@ -59,6 +62,20 @@ describe('Bundle', function() {
 
         expect(await opened, 'the viewer opened the DZI').toBe('open');
         expect(viewer.world.getItemCount(), 'one tiled image').toBe(1);
+        viewer.destroy();
+    });
+
+    test.skipIf(!coreBuilt)('the bundle finds its wasm/ folder' + (coreBuilt ? '' :
+        ' (skipped: build/openseadragon/wasm/osd_core.wasm was not built; no Rust toolchain?)'), async function() {
+        // No wasmUrl: the bundle read the folder from document.currentScript
+        // while it was executing.
+        const win = await loadBundle();
+        const viewer = win.OpenSeadragon({
+            element: win.document.getElementById('viewer'),
+            prefixUrl: '/build/openseadragon/images/',
+            wasm: true
+        });
+        await vi.waitFor(() => expect(win.OpenSeadragon.wasmStatus().core).toBe('ready'));
         viewer.destroy();
     });
 });

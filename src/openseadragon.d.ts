@@ -21,6 +21,10 @@ declare module "../types/index" {
         error(...args: unknown[]): void;
         assert(condition: unknown, message: string): void;
     };
+    /** window.Promise (replaceable, e.g. by tests). */
+    var Promise: PromiseConstructor;
+    /** Loads the WebAssembly core module for a viewer's options (src/wasm/loader.ts). */
+    var prepareWasm: (mode: WasmMode, wasmUrl?: string | null) => void;
 }
 
 export default OpenSeadragon;

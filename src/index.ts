@@ -14,6 +14,7 @@
 import $ from "./openseadragon.js";
 import "./matrix3";
 import "./fullscreen";
+import "./wasm/loader";
 import "./eventsource.js";
 import "./mousetracker.js";
 import "./control.js";

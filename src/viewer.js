@@ -523,6 +523,9 @@ $.Viewer = function( options ) {
 
     this.viewport._setContentBounds(this.world.getHomeBounds(), this.world.getContentFactor());
 
+    // Load the WebAssembly modules now if asked to (wasm: true)
+    $.prepareWasm(this.wasm, this.wasmUrl);
+
     // Create the image loader
     this.imageLoader = new $.ImageLoader({
         jobLimit: this.imageLoaderLimit,

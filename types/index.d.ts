@@ -9,6 +9,7 @@ import { Spring as TS$Spring } from "../src/spring";
 import { PriorityQueue as TS$PriorityQueue } from "../src/priorityqueue";
 import { Placement as TS$Placement, PlacementProperties as TS$PlacementProperties } from "../src/placement";
 import { getString as TS$getString, setString as TS$setString } from "../src/strings";
+import { wasmStatus as TS$wasmStatus, WasmStatus as TS$WasmStatus, WasmModuleStatus as TS$WasmModuleStatus, WasmMode as TS$WasmMode } from "../src/wasm/loader";
 import { fullScreenApi as TS$fullScreenApi, FullScreenApi as TS$FullScreenApi, supportsFullScreen as TS$supportsFullScreen, isFullScreen as TS$isFullScreen, getFullScreenElement as TS$getFullScreenElement, requestFullScreen as TS$requestFullScreen, exitFullScreen as TS$exitFullScreen, cancelFullScreen as TS$cancelFullScreen, fullScreenEventName as TS$fullScreenEventName, fullScreenErrorEventName as TS$fullScreenErrorEventName } from "../src/fullscreen";
 
 declare namespace OpenSeadragon {
@@ -46,6 +47,11 @@ declare namespace OpenSeadragon {
     }
 
     const DEFAULT_SETTINGS: Options;
+
+    var wasmStatus: typeof TS$wasmStatus;
+    type WasmStatus = TS$WasmStatus;
+    type WasmModuleStatus = TS$WasmModuleStatus;
+    type WasmMode = TS$WasmMode;
 
     var fullScreenApi: typeof TS$fullScreenApi;
     type FullScreenApi = TS$FullScreenApi;
@@ -439,6 +445,8 @@ declare namespace OpenSeadragon {
         controlsFadeDelay?: number;
         controlsFadeLength?: number;
         maxImageCacheCount?: number;
+        wasm?: WasmMode;
+        wasmUrl?: string | null;
         timeout?: number;
         tileRetryMax?: number;
         tileRetryDelay?: number;

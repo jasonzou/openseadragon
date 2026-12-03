@@ -556,6 +556,19 @@
   * @property {Number} [maxImageCacheCount=200]
   *     The max number of images we should keep in memory (per drawer).
   *
+  * @property {Boolean|String} [wasm="auto"]
+  *     Whether OpenSeadragon may use its optional WebAssembly modules (the
+  *     wasm/ folder next to the bundle). "auto" loads them when a feature
+  *     first needs one and silently uses the JavaScript fallback if that
+  *     fails; true loads them when the viewer is created and warns if that
+  *     fails; false never loads them. A Content Security Policy must allow
+  *     'wasm-unsafe-eval' for them to load. See {@link OpenSeadragon.wasmStatus}.
+  *
+  * @property {String} [wasmUrl=null]
+  *     The URL of the folder holding the WebAssembly modules. By default, the
+  *     wasm/ folder next to the OpenSeadragon script; set it when OpenSeadragon
+  *     is bundled into another script, or the modules are served elsewhere.
+  *
   * @property {Number} [timeout=30000]
   *     The max number of milliseconds that an image job may take to complete.
   *
@@ -1521,6 +1534,8 @@ function OpenSeadragon( options ){
             //PERFORMANCE SETTINGS
             imageLoaderLimit:       0,
             maxImageCacheCount:     200,
+            wasm:                   "auto",
+            wasmUrl:                null,
             timeout:                30000,
             tileRetryMax:           0,
             tileRetryDelay:         2500,

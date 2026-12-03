@@ -310,6 +310,15 @@ expectType<string>(OpenSeadragon.getString("Errors.OpenFailed", "url", 404));
 expectType<void>(OpenSeadragon.setString("Tooltips.Home", "Start"));
 expectError(OpenSeadragon.getString());
 
+// WebAssembly
+expectType<OpenSeadragon.WasmStatus>(OpenSeadragon.wasmStatus());
+expectType<OpenSeadragon.WasmModuleStatus>(OpenSeadragon.wasmStatus().core);
+expectType<OpenSeadragon.WasmModuleStatus>(OpenSeadragon.wasmStatus().codecs.jxl);
+expectAssignable<OpenSeadragon.Options>({ wasm: "auto", wasmUrl: "/static/osd/wasm/" });
+expectAssignable<OpenSeadragon.Options>({ wasm: false, wasmUrl: null });
+expectError(OpenSeadragon({ id: "viewer", wasm: "always" }));
+expectAssignable<OpenSeadragon.WasmMode>(true);
+
 // full screen
 expectType<boolean>(OpenSeadragon.supportsFullScreen);
 expectType<boolean>(OpenSeadragon.isFullScreen());
