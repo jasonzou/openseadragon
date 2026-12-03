@@ -48,4 +48,18 @@ describe('Placement', function() {
         expect(Placement.properties[9], 'id after LEFT is absent').toBe(undefined);
         expect(Placement.properties[Placement.TOP_LEFT], 'different placements have distinct descriptors').not.toBe(Placement.properties[Placement.BOTTOM_LEFT]);
     });
+
+    test('keys are the nine positions in order, then properties', function () {
+        expect(Object.keys(Placement), 'own enumerable keys (no enum reverse mapping)').toStrictEqual([
+            'CENTER', 'TOP_LEFT', 'TOP', 'TOP_RIGHT', 'RIGHT', 'BOTTOM_RIGHT', 'BOTTOM', 'BOTTOM_LEFT', 'LEFT', 'properties'
+        ]);
+    });
+
+    test('is frozen', function () {
+        expect(Object.isFrozen(Placement), 'frozen').toBe(true);
+        expect(() => {
+            (Placement as unknown as Record<string, number>).CENTER = 5;
+        }, 'assignment throws in strict mode').toThrow(TypeError);
+        expect(Placement.CENTER, 'unchanged').toBe(0);
+    });
 });
