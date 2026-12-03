@@ -40,6 +40,7 @@
         "@types/jqueryui": "1.12",
         "@vitest/browser-playwright": "^5.1.2",
         "@vitest/coverage-istanbul": "^5.1.2",
+        "binaryen": "^132.0.0",
         "eslint": "^10.12.0",
         "eslint-plugin-compat": "^7.0.2",
         "globals": "^17.13.0",
@@ -60,9 +61,11 @@
         "test": "node scripts/test.mjs",
         "test:watch": "vitest",
         "test:scripts": "node --test scripts/build-types.test.mjs",
+        "test:rust": "node scripts/build-wasm.mjs --check",
         "coverage": "node scripts/coverage.mjs",
         "prepare": "npm run build",
-        "build": "vite build && node scripts/build-types.mjs",
+        "build": "node scripts/build-wasm.mjs && vite build && node scripts/build-types.mjs",
+        "build:wasm": "node scripts/build-wasm.mjs",
         "dev": "node scripts/dev.mjs",
         "lint": "eslint src scripts test/vitest vite.config.mjs vitest.config.mjs",
         "typecheck": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.test.json",
@@ -84,6 +87,12 @@
             "path": "build/openseadragon/openseadragon.min.js",
             "maxSize": "375 kB",
             "compression": "none"
+        },
+        {
+            "path": "build/openseadragon/wasm/osd_core.wasm",
+            "maxSize": "60 kB",
+            "compression": "gzip",
+            "optional": true
         }
     ],
     "tsd": {

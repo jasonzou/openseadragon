@@ -1,0 +1,19 @@
+# The Rust sources of OpenSeadragon's optional WebAssembly modules. Each
+# cdylib member becomes build/openseadragon/wasm/<name>.wasm
+# (scripts/build-wasm.mjs); the bundle works without them.
+[workspace]
+resolver = "3"
+members = ["osd-abi", "osd-core"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "BSD-3-Clause"
+publish = false
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

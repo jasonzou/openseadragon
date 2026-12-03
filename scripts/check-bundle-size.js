@@ -58,6 +58,12 @@ for (const check of checks) {
     const compression = check.compression || 'gzip';
 
     if (!fs.existsSync(filePath)) {
+        // Optional files are the WebAssembly modules, which are only built
+        // where Rust is installed (scripts/build-wasm.mjs).
+        if (check.optional) {
+            console.log(`SKIP ${check.path}: not built`);
+            continue;
+        }
         console.error(`FAIL ${check.path}: file does not exist`);
         failed = true;
         continue;

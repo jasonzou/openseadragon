@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import MagicString from "magic-string";
 import { defineConfig } from "vite";
 import ts from "typescript";
+import { copyWasm } from "./scripts/build-wasm.mjs";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
@@ -194,8 +195,20 @@ function copyImages() {
     };
 }
 
+// Copies the WebAssembly modules that scripts/build-wasm.mjs built into
+// build/wasm/ to build/openseadragon/wasm/ (none without Rust).
+function copyWasmModules() {
+    return {
+        name: "osd:copy-wasm",
+        apply: "build",
+        closeBundle() {
+            copyWasm(path.join(root, outputDir));
+        }
+    };
+}
+
 export default defineConfig(() => ({
-    plugins: [typescriptEs5(), templateVariables(), legacyNamespace(), minify(), copyImages()],
+    plugins: [typescriptEs5(), templateVariables(), legacyNamespace(), minify(), copyImages(), copyWasmModules()],
     build: {
         outDir: outputDir,
         emptyOutDir: true,

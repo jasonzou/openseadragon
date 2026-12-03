@@ -1,0 +1,13 @@
+[package]
+name = "osd-core"
+description = "OpenSeadragon's core WebAssembly module (osd_core.wasm)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+osd-abi = { path = "../osd-abi" }

@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint";
 import { build } from "vite";
 import { buildTypes } from "./build-types.mjs";
+import { buildWasm, checkRust } from "./build-wasm.mjs";
 import { moduleArgument, runVitest } from "./vitest.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -41,6 +42,11 @@ async function main() {
     run("script tests", "--test", [path.join(root, "scripts", "build-types.test.mjs")]);
     run("typecheck", tsc, ["--noEmit", "-p", "tsconfig.json"]);
     run("typecheck tests", tsc, ["-p", "tsconfig.test.json"]);
+    console.log("\n=== Rust ===");
+    checkRust();
+    // Before the Vite build, whose osd:copy-wasm plugin copies the modules
+    // next to the bundle (npm test does not run `npm run build`).
+    buildWasm();
     await build({ root, configFile });
     await buildTypes();
 
