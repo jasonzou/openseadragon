@@ -1,0 +1,28 @@
+{
+    // Type checks the Vitest suite (test/modules, test/helpers, test/vitest)
+    // against the published declarations (types/index.d.ts + the TypeScript
+    // classes in src/). `npm run typecheck` and `npm test` run it; Vitest itself
+    // only strips the types.
+    "extends": "./tsconfig.base.json",
+    "compilerOptions": {
+        "noEmit": true,
+        // Tests use OpenSeadragon as a global, as pages that load the UMD bundle do.
+        "allowUmdGlobalAccess": true,
+        // Strict otherwise. Untyped locals and callback parameters stay allowed,
+        // since tests build ad-hoc mocks and event payloads everywhere, and null
+        // is not tracked: tests pass null on purpose and look up fixtures that
+        // are known to exist.
+        "noImplicitAny": false,
+        "strictNullChecks": false,
+        "lib": ["ES2024", "DOM", "DOM.Iterable"],
+        "types": ["jquery", "jqueryui"]
+    },
+    "include": [
+        "test/modules/**/*.ts",
+        "test/helpers/**/*.ts",
+        "test/vitest/**/*.ts",
+        "test/types/**/*.d.ts",
+        "types/index.d.ts",
+        "src/**/*.d.ts"
+    ]
+}

@@ -39,6 +39,7 @@ async function lint() {
 async function main() {
     await lint();
     run("typecheck", tsc, ["--noEmit", "-p", "tsconfig.json"]);
+    run("typecheck tests", tsc, ["-p", "tsconfig.test.json"]);
     await build({ root, configFile });
     await buildTypes();
 

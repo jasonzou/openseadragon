@@ -33,8 +33,8 @@ export default defineConfig(async env => mergeConfig(
     defineConfig({
         plugins: [ignoreVendoredSourceMaps()],
         test: {
-            include: ["test/modules/*.js"],
-            setupFiles: ["test/vitest/setup.js"],
+            include: ["test/modules/*.ts"],
+            setupFiles: ["test/vitest/setup.ts"],
             // Same per-test limit the QUnit runner used for headless runs.
             testTimeout: 10000,
             silent: "passed-only",

@@ -304,7 +304,7 @@ This is a TS-only import with no side effects, so it doesn't need a line in `src
 ## 3. Checklist for converting one module (every PR)
 
 1. **Branch:** `ts/<module>`.
-2. **Coverage first.** Measure line coverage for the file (the coverage runner is being reworked, see Part 1). If it is under ~70% **(target)**, add tests to the existing `test/modules/*.js` file (or a new one) **in a separate earlier PR**, against the JS version.
+2. **Coverage first.** Run `npm run coverage -- --module=<suite name>` and open `coverage/index.html` for the file. If it is under ~70% **(target)**, add tests to the existing `test/modules/*.js` file (or a new one) **in a separate earlier PR**, against the JS version.
 3. **Convert:** `git mv src/<m>.js src/<m>.ts`, then rewrite in the same commit series (keep the rename as its own commit so `git log --follow` works). Keep the license header and every JSDoc block: JSDoc is the docs site.
 4. `src/index.ts`: change `import "./<m>.js";` to `import "./<m>";` **on the same line** (order matters).
 5. `types/index.d.ts`: replace the hand-written declaration with the alias pair(s) + `import { X as TS$X } from "../src/<m>";`. Mark internals `/** @internal */`.
@@ -612,7 +612,7 @@ New pieces:
    - JPEG XL: `jxl-oxide` (pure Rust).
    - TIFF: `tiff` crate (pure Rust; 8/16-bit, LZW/Deflate/PackBits).
    - JPEG 2000: compare available pure-Rust decoders against an OpenJPEG build (C, which needs a C→wasm toolchain such as clang with wasi-sdk, adding complexity). Pick by correctness on `test/data/codecs`, `.wasm` size and decode time.
-5. **Fixtures and tests** (`test/modules/wasm-codecs.js`, module `WasmCodecs`): decode each fixture → compare a SHA-256 of the RGBA output with a value checked in from the reference decoder; corrupted input → tile `fail`s with the codec error text and the viewer stays usable; codec missing → clear error, other tiles unaffected. Plus `cargo test` in each crate on the same fixtures.
+5. **Fixtures and tests** (`test/modules/wasm-codecs.ts`, suite `WasmCodecs`): decode each fixture → compare a SHA-256 of the RGBA output with a value checked in from the reference decoder; corrupted input → tile `fail`s with the codec error text and the viewer stays usable; codec missing → clear error, other tiles unaffected. Plus `cargo test` in each crate on the same fixtures.
 6. **Demo:** `test/demo/wasm-codecs.html` with one viewer per format.
 
 **Done when:** a JXL, a 16-bit TIFF and a JP2 pyramid render in Chrome and Firefox, the main-thread time per decoded tile is ~0 (decode happens in the worker), and the `.wasm` sizes are within §9.2.

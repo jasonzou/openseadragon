@@ -5,8 +5,8 @@ const globals = require("globals");
 const tseslint = require("typescript-eslint");
 
 const typescriptSources = ["src/**/*.ts"];
-// Vitest harness for the QUnit suite: ES modules that run in the browser test page.
-const browserTestModules = ["test/vitest/**/*.js"];
+// Vitest harness (setup files): TypeScript modules that run in the browser test page.
+const browserTestModules = ["test/vitest/**/*.ts"];
 // Node scripts: plain CommonJS in scripts/*.js, ES modules in .mjs files.
 const nodeModules = ["vite.config.mjs", "vitest.config.mjs", "scripts/**/*.mjs"];
 const nodeCommonJs = ["scripts/**/*.js"];
@@ -115,9 +115,9 @@ module.exports = [
             sourceType: "module"
         }
     },
-    ...tseslint.configs.recommended.map(config => Object.assign({ files: typescriptSources }, config)),
+    ...tseslint.configs.recommended.map(config => Object.assign({ files: [...typescriptSources, ...browserTestModules] }, config)),
     {
-        files: typescriptSources,
+        files: [...typescriptSources, ...browserTestModules],
         rules: {
             "@typescript-eslint/no-unused-vars": ["error", {"args": "none", "caughtErrors": "none"}]
         }
