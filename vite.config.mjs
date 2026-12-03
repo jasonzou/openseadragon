@@ -11,6 +11,7 @@ const root = fileURLToPath(new URL(".", import.meta.url));
 const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 const srcDir = path.join(root, "src") + path.sep;
 const namespaceModule = path.join(root, "src", "openseadragon.js");
+const helpersModule = path.join(root, "src", "internal", "tslib.ts");
 const outputDir = "build/openseadragon";
 
 function pad(number) {
@@ -104,7 +105,15 @@ function legacyNamespace() {
 // `$.Base.apply(this, args)` and `$.extend(Sub.prototype, Base.prototype)`,
 // which only works for plain constructor functions whose prototype methods are
 // enumerable, so converted classes must keep that runtime shape.
+//
+// The emit helpers (`__extends`, `__values`, ...) are imported from "tslib"
+// (`importHelpers`) instead of being repeated in every module, and "tslib"
+// resolves to src/internal/tslib.ts, which has only the helpers in use (the
+// real tslib would be bundled whole: `treeshake: false`). A helper missing
+// from it is a build error.
 function typescriptEs5() {
+    const helpers = new Set(Array.from(
+        fs.readFileSync(helpersModule, "utf8").matchAll(/^export function (\w+)/gm), match => match[1]));
     const configPath = path.join(root, "tsconfig.json");
     const parsed = ts.getParsedCommandLineOfConfigFile(configPath, {}, {
         ...ts.sys,
@@ -120,6 +129,7 @@ function typescriptEs5() {
         // (test/modules/es5-lowering.ts). Needs Symbol.iterator at runtime,
         // which every browser in .browserslistrc has.
         downlevelIteration: true,
+        importHelpers: true,
         module: ts.ModuleKind.ESNext,
         isolatedModules: true,
         useDefineForClassFields: false,
@@ -129,6 +139,9 @@ function typescriptEs5() {
     return {
         name: "osd:typescript-es5",
         enforce: "pre",
+        resolveId(source) {
+            return source === "tslib" ? helpersModule : null;
+        },
         transform(code, id) {
             const file = id.split("?")[0];
             if (!file.startsWith(srcDir) || !file.endsWith(".ts")) {
@@ -138,6 +151,17 @@ function typescriptEs5() {
             const diagnostic = result.diagnostics[0];
             if (diagnostic) {
                 this.error(file + ": " + ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"));
+            }
+            const needed = result.outputText.match(/^import \{([^}]*)\} from "tslib";$/m);
+            if (needed) {
+                if (file === helpersModule) {
+                    this.error(file + ": the helpers module must not need helpers itself");
+                }
+                for (const name of needed[1].split(",").map(name => name.trim())) {
+                    if (!helpers.has(name)) {
+                        this.error(file + ": needs the TypeScript helper " + name + ", which src/internal/tslib.ts does not have yet (copy it from tslib)");
+                    }
+                }
             }
             return { code: result.outputText, map: result.sourceMapText };
         }
