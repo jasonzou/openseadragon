@@ -100,20 +100,8 @@ function legacyNamespace() {
     };
 }
 
-// Lowers TypeScript sources to ES5 with TypeScript itself (Rolldown cannot
-// target ES5). The remaining ES5 sources inherit from converted classes with
-// `$.Base.apply(this, args)` and `$.extend(Sub.prototype, Base.prototype)`,
-// which only works for plain constructor functions whose prototype methods are
-// enumerable, so converted classes must keep that runtime shape.
-//
-// The emit helpers (`__extends`, `__values`, ...) are imported from "tslib"
-// (`importHelpers`) instead of being repeated in every module, and "tslib"
-// resolves to src/internal/tslib.ts, which has only the helpers in use (the
-// real tslib would be bundled whole: `treeshake: false`). A helper missing
-// from it is a build error.
-function typescriptEs5() {
-    const helpers = new Set(Array.from(
-        fs.readFileSync(helpersModule, "utf8").matchAll(/^export function (\w+)/gm), match => match[1]));
+// The options the TypeScript sources are lowered with.
+function compilerOptions() {
     const configPath = path.join(root, "tsconfig.json");
     const parsed = ts.getParsedCommandLineOfConfigFile(configPath, {}, {
         ...ts.sys,
@@ -121,7 +109,7 @@ function typescriptEs5() {
             throw new Error(ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"));
         }
     });
-    const compilerOptions = {
+    return {
         ...parsed.options,
         target: ts.ScriptTarget.ES5,
         // Without it, ES5 for...of and spread become index loops that return
@@ -136,6 +124,23 @@ function typescriptEs5() {
         noEmit: false,
         sourceMap: true
     };
+}
+
+// Lowers TypeScript sources to ES5 with TypeScript itself (Rolldown cannot
+// target ES5). The remaining ES5 sources inherit from converted classes with
+// `$.Base.apply(this, args)` and `$.extend(Sub.prototype, Base.prototype)`,
+// which only works for plain constructor functions whose prototype methods are
+// enumerable, so converted classes must keep that runtime shape.
+//
+// The emit helpers (`__extends`, `__values`, ...) are imported from "tslib"
+// (`importHelpers`) instead of being repeated in every module, and "tslib"
+// resolves to src/internal/tslib.ts, which has only the helpers in use (the
+// real tslib would be bundled whole: `treeshake: false`). A helper missing
+// from it is a build error.
+function typescriptEs5() {
+    const helpers = new Set(Array.from(
+        fs.readFileSync(helpersModule, "utf8").matchAll(/^export function (\w+)/gm), match => match[1]));
+    const options = compilerOptions();
     return {
         name: "osd:typescript-es5",
         enforce: "pre",
@@ -147,7 +152,7 @@ function typescriptEs5() {
             if (!file.startsWith(srcDir) || !file.endsWith(".ts")) {
                 return null;
             }
-            const result = ts.transpileModule(code, { fileName: file, compilerOptions });
+            const result = ts.transpileModule(code, { fileName: file, compilerOptions: options });
             const diagnostic = result.diagnostics[0];
             if (diagnostic) {
                 this.error(file + ": " + ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"));
@@ -166,6 +171,77 @@ function typescriptEs5() {
             return { code: result.outputText, map: result.sourceMapText };
         }
     };
+}
+
+// Inlines the source of the decode worker as a string, so that the worker can
+// be written in TypeScript - linted and type-checked like the rest of the
+// sources - while the bundle stays a single file: the worker is created from
+// a Blob URL (src/datatypeconverter.js).
+//
+// Vite's own `?worker&inline` would bundle the worker separately and inline it
+// as a base64 data URL, which the UMD output cannot use and which costs a
+// third more bytes than the source it carries.
+function inlineWorker() {
+    const workerFile = path.join(root, "src", "workers", "image-worker.ts");
+    const virtualId = "virtual:osd/image-worker";
+    const resolvedId = "\0" + virtualId;
+    return {
+        name: "osd:inline-worker",
+        enforce: "pre",
+        resolveId(id) {
+            return id === virtualId ? resolvedId : null;
+        },
+        load(id) {
+            if (id !== resolvedId) {
+                return null;
+            }
+            const source = transpileWorker(fs.readFileSync(workerFile, "utf8"), workerFile);
+            return "export default " + JSON.stringify(source) + ";";
+        }
+    };
+}
+
+// The worker runs in its own thread, in the browsers that have Worker, fetch
+// and createImageBitmap - none of which exist in the browsers the bundle
+// supports without them - so it is not lowered to ES5: its async functions
+// stay async functions instead of becoming generator state machines, which
+// would cost a kilobyte of helpers.
+//
+// The module kind is "none": the worker is a classic script. A file with an
+// import is a module for TypeScript, and a module gets a CommonJS marker
+// ("exports") that would be a syntax error in the worker, so the type-only
+// import is taken out before the transpile - TypeScript erases it anyway.
+// The comments are dropped, like the minifier drops them from the rest of the
+// bundle: inside a string they would survive it.
+function transpileWorker(code, file) {
+    const result = ts.transpileModule(stripTypeOnlyImports(code), {
+        fileName: file,
+        compilerOptions: {
+            ...compilerOptions(),
+            target: ts.ScriptTarget.ES2019,
+            module: ts.ModuleKind.None,
+            removeComments: true,
+            sourceMap: false
+        }
+    });
+    const diagnostic = result.diagnostics[0];
+    if (diagnostic) {
+        throw new Error(file + ": " + ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"));
+    }
+    // The worker is a classic script: it can neither import nor export, and
+    // it has no modules to require. A leftover module marker would be a
+    // runtime error in the worker, so the build stops here.
+    if (/^\s*(?:import|export)\b/m.test(result.outputText) || /\b(?:exports|require)\b/.test(result.outputText)) {
+        throw new Error(file + ": the worker must be a script without imports or exports.");
+    }
+    return result.outputText;
+}
+
+// Takes the type-only imports out of a source, so that TypeScript treats it
+// as a script: they are erased at runtime anyway, but a file with an import
+// is a module, and a module is emitted with a CommonJS marker.
+function stripTypeOnlyImports(code) {
+    return code.replace(/^[ \t]*import\s+type\s[^;]*;[ \t]*\r?\n?/gm, "");
 }
 
 // Writes a terser-minified copy of the entry chunk next to it, with its own
@@ -232,7 +308,7 @@ function copyWasmModules() {
 }
 
 export default defineConfig(() => ({
-    plugins: [typescriptEs5(), templateVariables(), legacyNamespace(), minify(), copyImages(), copyWasmModules()],
+    plugins: [typescriptEs5(), templateVariables(), legacyNamespace(), inlineWorker(), minify(), copyImages(), copyWasmModules()],
     build: {
         outDir: outputDir,
         emptyOutDir: true,

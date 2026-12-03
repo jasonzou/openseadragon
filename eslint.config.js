@@ -115,6 +115,14 @@ module.exports = [
             sourceType: "module"
         }
     },
+    {
+        // datatypeconverter.js imports the decode worker's source, so it is an
+        // ES module too and brings its own namespace import.
+        files: ["src/datatypeconverter.js"],
+        languageOptions: {
+            sourceType: "module"
+        }
+    },
     ...tseslint.configs.recommended.map(config => Object.assign({ files: [...typescriptSources, ...browserTestModules] }, config)),
     {
         files: [...typescriptSources, ...browserTestModules],

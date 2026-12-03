@@ -32,6 +32,11 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+// This module is an ES module: it imports the decode worker's source, which
+// the build inlines into the bundle (see src/workers/image-worker.ts).
+import OpenSeadragon from './openseadragon.js';
+import { imageWorkerSource } from './internal/worker-source';
+
 (function($){
 
 const OpenSeadragon = $; // alias for JSDoc
@@ -262,40 +267,11 @@ function getIBWorker() {
         return _imageConversionWorker;
     }
 
-    const code = `
-self.onmessage = async (e) => {
-  const { id, op, } = e.data;
-  let error;
-  try {
-    if (op === 'decodeFromBlob') {
-      const bmp = await createImageBitmap(e.data.blob, { colorSpaceConversion: 'none' });
-      postMessage({ id, ok: true, bmp }, [bmp]);
-      return;
-    }
-    if (op === 'decodeFromBytes') {
-      const u8 = new Uint8Array(e.data.bytes);
-      const b  = new Blob([u8], { type: e.data.mime || '' });
-      const bmp = await createImageBitmap(b, { colorSpaceConversion: 'none' });
-      postMessage({ id, ok: true, bmp }, [bmp]);
-      return;
-    }
-    if (op === 'fetchDecode') {
-      const res = await fetch(e.data.url, e.data.setup);
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const b = await res.blob();
-      const bmp = await createImageBitmap(b, { colorSpaceConversion: 'none' });
-      postMessage({ id, ok: true, bmp }, [bmp]);
-      return;
-    }
-    error = 'Unknown op: ' + op;
-  } catch (err) {
-    error = String(err && err.message || err);
-  }
-  postMessage({ id, ok: false, err: error });
-};
-`;
+    // The worker's source is inlined into the bundle by the build, so it is
+    // written in TypeScript and linted and type-checked like the rest of the
+    // sources (see src/workers/image-worker.ts).
     // eslint-disable-next-line compat/compat
-    const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+    const url = URL.createObjectURL(new Blob([imageWorkerSource], { type: 'text/javascript' }));
     _imageConversionWorker = new Worker(url);
     // eslint-disable-next-line compat/compat
     URL.revokeObjectURL(url);
