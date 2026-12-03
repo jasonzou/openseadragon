@@ -475,7 +475,7 @@ Each row is one PR unless marked "group".
 ### Phase 2: event base
 | PR | Module | Notes |
 | --- | --- | --- |
-| T2.1 | `eventsource` | Mixed into Button, Navigator, Viewer, World, TiledImage, TileSource, IIP, Iris. Keep the plain-method style (no accessors). Optional follow-up PR: a generic `EventSource<Events>` with an event-name → payload map built from the JSDoc `@event` blocks (gives typed `addHandler('open', e => …)`). That's a public-type improvement, so it needs `test-dts` coverage. |
+| T2.1 | `eventsource` | Mixed into Button, Navigator, Viewer, World, TiledImage, TileSource, IIP, Iris. Keep the plain-method style (no accessors). Optional follow-up PR: a generic `EventSource<Events>` with an event-name → payload map built from the JSDoc `@event` blocks (gives typed `addHandler('open', e => …)`). That's a public-type improvement, so it needs `test-dts` coverage. **Done 2026-12-03, branch `ts/eventsource`:** the hand-written declaration was already the generic `EventSource<EventMap>` (with `ButtonEventMap`, `ViewerEventMap`, …), so the follow-up is moot; the TS class reproduces those signatures exactly, and `EventHandler`/`AsyncEventHandler` are generated too (type-only aliases). Public type changes: `getHandler`/`getAwaitingHandler` return `… \| null` (they do), `removeAllHandlers(eventName?)`, `bindTarget: unknown`. Runtime: `prototype.constructor` is `EventSource` (was `Object`, the prototype was a literal); the handler list is copied with `slice()` instead of `Array.apply` (same result). Mixin shape test added (enumerable methods, `call(this)`, `$.extend` copies everything). Found and fixed a build-types bug: `export` survived after several leading comments (§2.4). `$.type`/`$.isFunction`/`$.isArray` declared in the private bridge. Coverage was 93.5%, no tests-first PR. `openseadragon.min.js` 92.33 kB gzipped (+0.01). |
 
 ### Phase 3: tile sources (group order matters)
 | PR | Module | Notes |
@@ -779,7 +779,7 @@ Dependencies are shown as "after". TS and Rust PRs can run in parallel where the
 | 7 | T1.4 placement + `build-types.mjs` enum/value aliases (§2.4) **— done, `ts/placement`** | 1 |
 | 8 | T1.5 strings, T1.6 fullscreen (+tests) **— done, `ts/strings-fullscreen`** | 7 |
 | 9 | W0: Rust workspace, build script, loader, options, MIME, CI, size limits **— done, `wasm/w0-infrastructure` (no CI: workflows removed)** | 1 |
-| 10 | T2.1 eventsource | 3 |
+| 10 | T2.1 eventsource **— done, `ts/eventsource`** | 3 |
 | 11–16 | T3.1 → T3.6 tile sources | 10 |
 | 17 | tests: tile → T4.1 tile | 11 |
 | 18 | T4.2 imageloader | 17 |
