@@ -444,6 +444,8 @@ $.extend($, { getString, setString });
 ```
 `types/index.d.ts` then gets `var getString: typeof TS$getString;` (value-only alias, §2.4).
 
+**As done in T1.5/T1.6:** one import line per source lists all its aliases (`import { getString as TS$getString, setString as TS$setString } from "../src/strings";`). A module whose members are computed at load time (fullscreen) exports each member as a typed `const` read from the computed object, plus the object itself; the computation is an `@internal` exported function taking its environment (`detectFullScreenApi(doc)`), so tests can drive every branch with a stub. Internal-only interfaces used by that function are `@internal` too, or `stripInternal` leaves them behind and they get inlined into the namespace.
+
 ### 4.6 Modules with several classes (imageloader, tilecache, overlay, button, control)
 
 Export each class and alias each one separately in `types/index.d.ts` (this needs the multi-export handling in §2.4). Convert the whole file in one PR. Splitting a file into several modules is a separate, later refactor PR, because it changes the `src/index.ts` order.
@@ -465,8 +467,8 @@ Each row is one PR unless marked "group".
 | T1.2 | `spring` | Used by `Viewport` (`centerSpringX/Y`, `zoomSpring`). Pure math; add tests for `update()` with fixed timestamps if coverage is thin. **Done 2026-12-03, branch `ts/spring`:** typed constructor unchanged, legacy `(initialValue, config)` form kept at runtime via the implementation signature; `TSpringObj` now generated (`_logValue` internal); `prototype.constructor` is `Spring` instead of `Object`. Needed `extend(...objects)` in `types/index.d.ts` (was declared with no parameters) and the private `$.console` in the `src/openseadragon.d.ts` bridge — **the bridge is where private namespace members used by converted modules go.** Tests 2 → 8. `openseadragon.min.js` 366,212 B (91.51 kB gzipped). |
 | T1.3 | `priorityqueue` | Native classes → TS. No dedicated test file: **add `test/modules/priorityqueue.ts`** first (used by the converter's shortest-path search). **Done 2026-12-03:** tests first on branch `tests/priorityqueue` (14 tests, 100% lines / 87.9% branches of the JS), which found and fixed `containsKey` comparing the key against node *values* (changelog); conversion on `ts/priorityqueue`. `PriorityQueue.Node<K, V>` keeps its public type through a `declare namespace` merged with the class (the runtime `Node` class is checked against it); heap internals are `@internal`; the generic defaults stay `any` (eslint-disabled with a reason). Was a native class, is now an ES5 constructor (shape test added). Needed the `build-types.mjs` extension for generic alias pairs plus a nested alias namespace (§2.4). `openseadragon.min.js` 366.67 kB (91.59 kB gzipped). |
 | T1.4 | `placement` | First enum (§4.3) and the `build-types.mjs` extension (§2.4). **Done 2026-12-03, branch `ts/placement`:** build-types extension + unit tests first (bf188ee6), then two Placement shape tests on the JS (keys in order, frozen; the existing test file already covered values and flags), rename, conversion. Public type changes in the changelog: `Placement.properties` and `PlacementProperties` declared, `freezeObject` declared, enum member types gone. `openseadragon.min.js` 366,661 B (91.58 kB gzipped). |
-| T1.5 | `strings` | First namespace-function module (§4.5). |
-| T1.6 | `fullscreen` | Browser-prefixed API detection. Type the vendor-prefixed members with a local interface, not `any`. Add direct tests (stub `document.fullscreenEnabled`). |
+| T1.5 | `strings` | First namespace-function module (§4.5). **Done 2026-12-03, branch `ts/strings-fullscreen`:** `getString(prop, ...args)` now declares its replacement arguments (three `@ts-expect-error` markers in tests removed); two placeholder tests added first. Found, not fixed: `Errors.IIIF` (iiiftilesource.js) is not in the string table, so that error has an empty message. |
+| T1.6 | `fullscreen` | Browser-prefixed API detection. Type the vendor-prefixed members with a local interface, not `any`. Add direct tests (stub `document.fullscreenEnabled`). **Done 2026-12-03, branch `ts/strings-fullscreen`:** tests first (standard API with stubbed `document.exitFullscreen`/`fullscreenElement`; 32% of the JS, the prefixed branches are unreachable in Chromium), then `detectFullScreenApi(doc)` made them testable: 98.6% lines, 100% branches. Public changes (changelog): the eight namespace members are declared (only a `fullScreenApi` object was, and it did not exist at runtime — it is now set); new `FullScreenApi`; `requestFullScreen(element)` (was declared without parameters); `getFullScreenElement(): Element \| null` (was `HTMLElement`). `openseadragon.min.js` 366,815 B (91.65 kB gzipped). |
 
 ### Phase 2: event base
 | PR | Module | Notes |
@@ -761,7 +763,7 @@ Dependencies are shown as "after". TS and Rust PRs can run in parallel where the
 | 5 | T1.2 spring **— done, `ts/spring`** | 1 |
 | 6 | tests: priorityqueue → T1.3 priorityqueue **— done, `tests/priorityqueue` → `ts/priorityqueue`** | 1 |
 | 7 | T1.4 placement + `build-types.mjs` enum/value aliases (§2.4) **— done, `ts/placement`** | 1 |
-| 8 | T1.5 strings, T1.6 fullscreen (+tests) | 7 |
+| 8 | T1.5 strings, T1.6 fullscreen (+tests) **— done, `ts/strings-fullscreen`** | 7 |
 | 9 | W0: Rust workspace, build script, loader, options, MIME, CI, size limits | 1 |
 | 10 | T2.1 eventsource | 3 |
 | 11–16 | T3.1 → T3.6 tile sources | 10 |
