@@ -126,6 +126,22 @@ viewer.addHandler("canvas-cooperative-gesture", (ev) => {
 });
 expectError(viewer.addHandler("invalid", () => {}));
 
+// EventSource
+interface PingEvents { ping: { count: number } }
+const pinger = new OpenSeadragon.EventSource<PingEvents>();
+expectType<boolean>(pinger.addHandler("ping", (ev) => { expectType<number>(ev.count); }));
+expectType<boolean>(pinger.addOnceHandler("ping", async () => {}, { some: "data" }, 2, 1));
+expectError(pinger.addHandler("pong", () => {}));
+expectType<boolean>(pinger.raiseEvent("ping", { count: 1 }));
+expectType<Promise<any>>(pinger.raiseEventAwaiting("ping", { count: 1 }));
+expectType<((source: OpenSeadragon.EventSource<PingEvents>, eventArgs: object) => void) | null>(pinger.getHandler("ping"));
+expectType<void>(pinger.removeAllHandlers());
+expectType<number>(viewer.numberOfHandlers("open"));
+const untyped = new OpenSeadragon.EventSource();
+expectType<boolean>(untyped.addHandler("anything", (ev) => { expectType<any>(ev); }));
+const plainHandler: OpenSeadragon.EventHandler<{ count: number }> = (ev) => { expectType<number>(ev.count); };
+expectType<boolean>(pinger.addHandler("ping", plainHandler));
+
 // Point
 const pt = new OpenSeadragon.Point(5, 6);
 expectType<number>(pt.x);

@@ -9,6 +9,7 @@ import { Spring as TS$Spring } from "../src/spring";
 import { PriorityQueue as TS$PriorityQueue } from "../src/priorityqueue";
 import { Placement as TS$Placement, PlacementProperties as TS$PlacementProperties } from "../src/placement";
 import { getString as TS$getString, setString as TS$setString } from "../src/strings";
+import { EventSource as TS$EventSource, EventHandler as TS$EventHandler, AsyncEventHandler as TS$AsyncEventHandler } from "../src/eventsource";
 import { wasmStatus as TS$wasmStatus, WasmStatus as TS$WasmStatus, WasmModuleStatus as TS$WasmModuleStatus, WasmMode as TS$WasmMode } from "../src/wasm/loader";
 import { fullScreenApi as TS$fullScreenApi, FullScreenApi as TS$FullScreenApi, supportsFullScreen as TS$supportsFullScreen, isFullScreen as TS$isFullScreen, getFullScreenElement as TS$getFullScreenElement, requestFullScreen as TS$requestFullScreen, exitFullScreen as TS$exitFullScreen, cancelFullScreen as TS$cancelFullScreen, fullScreenEventName as TS$fullScreenEventName, fullScreenErrorEventName as TS$fullScreenErrorEventName } from "../src/fullscreen";
 
@@ -831,43 +832,8 @@ declare namespace OpenSeadragon {
         );
     }
 
-    class EventSource<EventMap extends Record<string, any> = any> {
-        addHandler<K extends keyof EventMap>(
-            eventName: K,
-            handler: EventHandler<EventMap[K]> | AsyncEventHandler<EventMap[K]>,
-            userData?: object,
-            priority?: number,
-        ): boolean;
-        addOnceHandler<K extends keyof EventMap>(
-            eventName: K,
-            handler: EventHandler<EventMap[K]> | AsyncEventHandler<EventMap[K]>,
-            userData?: object,
-            times?: number,
-            priority?: number,
-        ): boolean;
-        getAwaitingHandler<K extends keyof EventMap>(
-            eventName: K,
-            bindTarget: any,
-        ): (source: EventSource<EventMap>, eventArgs: object) => Promise<any>;
-        getHandler<K extends keyof EventMap>(
-            eventName: K,
-        ): (source: EventSource<EventMap>, eventArgs: object) => void;
-        numberOfHandlers<K extends keyof EventMap>(eventName: K): number;
-        raiseEvent<K extends keyof EventMap>(
-            eventName: K,
-            eventArgs?: object,
-        ): boolean;
-        raiseEventAwaiting<K extends keyof EventMap>(
-            eventName: K,
-            eventArgs?: object,
-            bindTarget?: any,
-        ): Promise<any>;
-        removeAllHandlers<K extends keyof EventMap>(eventName: K): void;
-        removeHandler<K extends keyof EventMap>(
-            eventName: K,
-            handler: EventHandler<EventMap[K]> | AsyncEventHandler<EventMap[K]>,
-        ): void;
-    }
+    var EventSource: typeof TS$EventSource;
+    type EventSource<EventMap extends Record<string, any> = any> = TS$EventSource<EventMap>;
 
     class HTMLDrawer extends DrawerBase {
         container: HTMLElement;
@@ -2004,8 +1970,8 @@ declare namespace OpenSeadragon {
         constructor(options: ZoomifyTileSourceOptions);
     }
 
-    type EventHandler<T> = (event: T) => void;
-    type AsyncEventHandler<T> = (event: T) => Promise<void>;
+    type EventHandler<T> = TS$EventHandler<T>;
+    type AsyncEventHandler<T> = TS$AsyncEventHandler<T>;
 
     interface ButtonEventMap {
         blur: ButtonEvent<FocusEvent>;

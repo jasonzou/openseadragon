@@ -146,4 +146,26 @@ describe('EventSource', function() {
         });
         await promise;
     });
+
+    test('keeps the ES5 shape the mixins rely on', function() {
+        const EventSource = OpenSeadragon.EventSource;
+        expect(Object.keys(EventSource.prototype).sort(), 'methods are own enumerable prototype members').toStrictEqual([
+            'addHandler', 'addOnceHandler', 'allowEventHandler', 'getAwaitingHandler', 'getHandler', 'numberOfHandlers',
+            'raiseEvent', 'raiseEventAwaiting', 'rejectEventHandler', 'removeAllHandlers', 'removeHandler'
+        ]);
+
+        // The mixin pattern of Button, World, TileSource...: call the
+        // constructor on the instance, copy the prototype with $.extend.
+        function Mixed(this: Record<string, unknown>) {
+            (EventSource as unknown as () => void).call(this);
+        }
+        OpenSeadragon.extend(Mixed.prototype, EventSource.prototype);
+        const mixed = new Mixed();
+        expect([mixed.events, mixed._rejectedEventList], 'fields set through call').toStrictEqual([{}, {}]);
+        const seen = [];
+        mixed.addHandler('ping', event => seen.push(event.eventSource === mixed));
+        mixed.raiseEvent('ping', {});
+        expect(seen, 'handled, with the mixed object as source').toStrictEqual([true]);
+        expect(testLog.warn.contains('Could not copy inherited property'), 'nothing inherited').toBe(false);
+    });
 });

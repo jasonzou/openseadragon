@@ -21,6 +21,12 @@ declare module "../types/index" {
         error(...args: unknown[]): void;
         assert(condition: unknown, message: string): void;
     };
+    /** The type of a value: "array", "function", "promise", ... (jQuery-style). */
+    var type: (obj: unknown) => string;
+    /** True for a function. */
+    var isFunction: (obj: unknown) => obj is (...args: any[]) => any;
+    /** True for an array. */
+    var isArray: (obj: unknown) => obj is unknown[];
     /** window.Promise (replaceable, e.g. by tests). */
     var Promise: PromiseConstructor;
     /** Loads the WebAssembly core module for a viewer's options (src/wasm/loader.ts). */
