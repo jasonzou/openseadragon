@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { callAsFunction, keepEs5PrototypeShape } from "../../src/internal/inherit";
+import { callAsFunction, keepEs5PrototypeShape, mixInMissing } from "../../src/internal/inherit";
 
 // callAsFunction runs a base constructor on an object that does not inherit
 // from it, the way ES5 mixins use `$.EventSource.call(this)`.
@@ -73,5 +73,20 @@ describe('Inherit', function() {
         expect(new Leaf().shared(), 'own override is kept').toBe('leaf');
         expect(Object.getOwnPropertyDescriptor(Leaf.prototype, 'constructor').enumerable, 'constructor not enumerable').toBe(false);
         expect(new Leaf() instanceof Base, 'prototype chain unchanged').toBe(true);
+    });
+
+    test('mixInMissing copies the members the target lacks and keeps its own', function() {
+        function Base() { /* not run */ }
+        Base.prototype.shared = function() { return 'base'; };
+        Base.prototype.only = function() { return 'only'; };
+        class Mixed {
+            shared() { return 'mixed'; }
+        }
+        mixInMissing(Mixed, Base);
+        const instance = new Mixed() as Mixed & { only(): string };
+        expect([instance.shared(), instance.only()], 'own wins, missing copied').toStrictEqual(['mixed', 'only']);
+        // (Mixed is a native class here: test files are not lowered to ES5, so its own method is not enumerable.)
+        expect(Object.keys(Mixed.prototype), 'copied as enumerable, like $.extend').toStrictEqual(['only']);
+        expect(instance instanceof (Base as unknown as typeof Mixed), 'no prototype chain').toBe(false);
     });
 });

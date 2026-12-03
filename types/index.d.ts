@@ -11,6 +11,8 @@ import { Placement as TS$Placement, PlacementProperties as TS$PlacementPropertie
 import { getString as TS$getString, setString as TS$setString } from "../src/strings";
 import { EventSource as TS$EventSource, EventHandler as TS$EventHandler, AsyncEventHandler as TS$AsyncEventHandler } from "../src/eventsource";
 import { TileSource as TS$TileSource, TileSourceOptions as TS$TileSourceOptions, ConfigureOptions as TS$ConfigureOptions } from "../src/tilesource";
+import { IIPTileSource as TS$IIPTileSource, IIPTileSourceOptions as TS$IIPTileSourceOptions } from "../src/iiptilesource";
+import { IrisTileSource as TS$IrisTileSource, IrisTileSourceOptions as TS$IrisTileSourceOptions } from "../src/iristilesource";
 import { TmsTileSource as TS$TmsTileSource, TmsTileSourceOptions as TS$TmsTileSourceOptions } from "../src/tmstilesource";
 import { OsmTileSource as TS$OsmTileSource, OsmTileSourceOptions as TS$OsmTileSourceOptions } from "../src/osmtilesource";
 import { ZoomifyTileSource as TS$ZoomifyTileSource, ZoomifyTileSourceOptions as TS$ZoomifyTileSourceOptions } from "../src/zoomifytilesource";
@@ -863,68 +865,13 @@ declare namespace OpenSeadragon {
         );
     }
 
-    interface IrisTileSourceOptions extends TileSourceOptions {
-        type: "iris";
-        serverUrl: string;
-        slideId: string;
-        metadata?: {
-            extent: {
-                width: number;
-                height: number;
-                layers: Array<{
-                    scale: number;
-                    x_tiles: number;
-                    y_tiles: number;
-                }>;
-            };
-        };
-    }
+    var IIPTileSource: typeof TS$IIPTileSource;
+    type IIPTileSource = TS$IIPTileSource;
+    type IIPTileSourceOptions = TS$IIPTileSourceOptions;
 
-    interface IIPTileSourceOptions extends TileSourceOptions {
-        iipsrv: string;
-        image: string;
-        format?: string;
-        transform?: {
-            stack?: string;
-            quality?: number;
-            contrast?: number;
-            color?: string;
-            invert?: boolean;
-            colormap?: string;
-            gamma?: number;
-            minmax?: string;
-            twist?: string;
-            hillshade?: string;
-        };
-    }
-
-    class IIPTileSource extends TileSource {
-        format?: string;
-        iipsrv: string;
-        image: string;
-        levelSizes: Array<{ width: number; height: number }>;
-        transform?: IIPTileSourceOptions["transform"];
-
-        constructor(options: IIPTileSourceOptions);
-        getMetadataUrl(): string;
-        parseIIP(data: string): void;
-    }
-
-    class IrisTileSource extends TileSource {
-        levelScales: number[];
-        levelSizes: Array<{
-            height: number;
-            width: number;
-            xTiles: number;
-            yTiles: number;
-        }>;
-        serverUrl: string;
-        slideId: string;
-
-        constructor(options: IrisTileSourceOptions);
-        getMetadataUrl(): string;
-        parseMetadata(data: IrisTileSourceOptions["metadata"]): void;
-    }
+    var IrisTileSource: typeof TS$IrisTileSource;
+    type IrisTileSource = TS$IrisTileSource;
+    type IrisTileSourceOptions = TS$IrisTileSourceOptions;
 
     interface TImageJobOptions {
         src?: string;

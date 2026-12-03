@@ -80,3 +80,25 @@ export function keepEs5PrototypeShape(Derived: { prototype: object }): void {
     }
     Object.defineProperty(target, "constructor", { value: Derived, enumerable: false, writable: true, configurable: true });
 }
+
+/**
+ * @private
+ * Mixes `Source.prototype` into `Target.prototype` the way
+ * `$.extend(Target.prototype, Source.prototype, {own methods})` did in an ES5
+ * source: copies every own enumerable member of the source prototype that
+ * the target does not have itself, so the class's own methods win. (A plain
+ * `$.extend` after the class body would overwrite them.)
+ *
+ * For a class that takes a base's methods without running its constructor
+ * (IIPTileSource and TileSource); a class that runs the base constructor uses
+ * `extends` and {@link keepEs5PrototypeShape}.
+ */
+export function mixInMissing(Target: { prototype: object }, Source: { prototype: object }): void {
+    const target = Target.prototype;
+    const source = Source.prototype;
+    for (const name of Object.keys(source)) {
+        if (!Object.prototype.hasOwnProperty.call(target, name)) {
+            Object.defineProperty(target, name, Object.getOwnPropertyDescriptor(source, name) as PropertyDescriptor);
+        }
+    }
+}

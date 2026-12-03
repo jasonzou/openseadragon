@@ -221,6 +221,25 @@ expectType<boolean>(tmsSource.supports({ type: "tiledmapservice" }));
 expectAssignable<OpenSeadragon.TileSource>(tmsSource);
 expectError(new OpenSeadragon.TmsTileSource({ width: 1000, height: 800 }));
 
+// IIPTileSource (TileSource methods mixed in, not inherited)
+const iipSource = new OpenSeadragon.IIPTileSource({ iipsrv: "/fcgi-bin/iipsrv.fcgi", image: "a.tif", transform: { convolution: "sobel", gamma: 1.5 } });
+expectAssignable<OpenSeadragon.TileSource>(iipSource);
+expectType<string>(iipSource.getMetadataUrl());
+expectType<string>(iipSource.getTileUrl(0, 0, 0));
+expectType<OpenSeadragon.Point>(iipSource.getNumTiles(0));
+expectType<OpenSeadragon.Rect>(iipSource.getTileBounds(0, 0, 0));
+expectType<boolean>(iipSource.addHandler("open-failed", (ev) => { expectType<string>(ev.message); }));
+expectType<Array<{ width: number; height: number }>>(iipSource.levelSizes);
+expectError(new OpenSeadragon.IIPTileSource({ iipsrv: "/fcgi-bin/iipsrv.fcgi" }));
+
+// IrisTileSource
+const irisSource = new OpenSeadragon.IrisTileSource({ type: "iris", serverUrl: "http://localhost:3000", slideId: "1" });
+expectAssignable<OpenSeadragon.TileSource>(irisSource);
+expectType<string>(irisSource.getMetadataUrl());
+expectType<number[]>(irisSource.levelScales);
+expectType<number>(irisSource.getLevelScale(0));
+expectType<string>(irisSource.getTileUrl(0, 0, 0));
+
 // OsmTileSource
 const osmSource = new OpenSeadragon.OsmTileSource({ tilesUrl: "/osm/" });
 expectType<string>(osmSource.tilesUrl);

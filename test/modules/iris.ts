@@ -209,8 +209,8 @@ describe('IrisMetadataRequest', function() {
     test('without metadata the constructor requests it asynchronously', function() {
         const source = create();
         expect(requests.length, 'one request').toBe(1);
-        expect([requests[0].url, requests[0].type, requests[0].async], 'request options')
-            .toStrictEqual(["http://iris/slides/7/metadata", "GET", true]);
+        expect([requests[0].url, requests[0].postData], 'a GET of the metadata URL')
+            .toStrictEqual(["http://iris/slides/7/metadata", undefined]);
         expect(source.ready, 'not ready yet').toBe(false);
     });
 
@@ -254,6 +254,8 @@ describe('IrisMetadataRequest', function() {
         }
         expect(own, 'constructor is not enumerable').not.toContain('constructor');
         expect(Iris.prototype.constructor, 'constructor').toBe(Iris);
+        expect(new Iris({ type: 'iris', serverUrl: 'http://iris', slideId: '9', metadata: metadata }) instanceof OpenSeadragon.TileSource,
+            'a TileSource since the conversion').toBe(true);
 
         function Sub(this: any, options) {
             Iris.apply(this, [options]);

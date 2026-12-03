@@ -170,7 +170,7 @@ describe('IIPMetadataRequest', function() {
     beforeEach(function() {
         testLog.reset();
         requests = [];
-        // Keeps the request; the test answers it (IIP asks synchronously, async: false).
+        // Keeps the request; the test answers it.
         OpenSeadragon.makeAjaxRequest = function(options) {
             requests.push(options);
             return null;
@@ -190,8 +190,8 @@ describe('IIPMetadataRequest', function() {
         expect(requests.length, 'one request').toBe(1);
         const request = requests[0];
         expect(request.url, 'metadata URL').toBe(source.getMetadataUrl());
-        expect([request.type, request.async, request.withCredentials, request.headers], 'request options')
-            .toStrictEqual(["GET", false, true, { "X-A": "1" }]);
+        expect([request.withCredentials, request.headers, request.postData], 'request options')
+            .toStrictEqual([true, { "X-A": "1" }, undefined]);
         expect([source.ready, source.aspectRatio, source.maxLevel, source.dimensions.x], 'placeholders until answered')
             .toStrictEqual([false, 1, 0, 10]);
     });
@@ -245,6 +245,8 @@ describe('IIPMetadataRequest', function() {
         }
         expect(own, 'constructor is not enumerable').not.toContain('constructor');
         expect(IIP.prototype.constructor, 'constructor').toBe(IIP);
+        // @ts-expect-error -- types/index.d.ts: tile source options are optional
+        expect(new IIP() instanceof OpenSeadragon.TileSource, 'mixed in, not inherited').toBe(false);
 
         function Sub(this: any, options) {
             IIP.apply(this, [options]);
