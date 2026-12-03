@@ -37,8 +37,25 @@ function readDeclarations(file) {
             /(^|\/)openseadragon(\.js)?$/.test(node.moduleSpecifier.text) &&
             node.importClause && node.importClause.name)
         .map(node => node.importClause.name.text));
-    return sourceFile.statements
-        .filter(node => !ts.isImportDeclaration(node) && !ts.isEmptyStatement(node))
+    const statements = sourceFile.statements
+        .filter(node => !ts.isImportDeclaration(node) && !ts.isEmptyStatement(node));
+    // tsc emits a declaration the source does not export when an exported one
+    // uses it (and then marks the file a module with `export {};`). Inlined
+    // into the namespace it would become public under its local name, so
+    // refuse: export it on purpose, or keep it out of the public members.
+    for (const node of statements) {
+        if (ts.isExportDeclaration(node) && !node.moduleSpecifier &&
+            node.exportClause && ts.isNamedExports(node.exportClause) && node.exportClause.elements.length === 0) {
+            continue;
+        }
+        if (!(ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Export)) {
+            const name = node.name && ts.isIdentifier(node.name) ? node.name.text : ts.SyntaxKind[node.kind];
+            throw new Error(file + ": " + name + " is not exported, but an exported declaration uses it; " +
+                "export it (it becomes public) or keep it out of the public members");
+        }
+    }
+    return statements
+        .filter(node => !ts.isExportDeclaration(node))
         .map(node => {
             const fullStart = node.getFullStart();
             const removals = [];

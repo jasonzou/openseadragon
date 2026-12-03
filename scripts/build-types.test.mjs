@@ -140,6 +140,14 @@ test("the namespace import qualifier is dropped from types, not from comments", 
     assert.match(output, /Extends \$\.Base with \$\.extend\./, "comments are left alone");
 });
 
+test("a declaration the source does not export is an error", () => {
+    emit("sized", "interface Size {\n    width: number;\n}\nexport declare class Sized {\n    size: Size;\n}\nexport {};\n");
+    assert.throws(() => inlineGeneratedDeclarations(handWritten(
+        ['import { Sized as TS$Sized } from "../src/sized";'],
+        ["var Sized: typeof TS$Sized;", "type Sized = TS$Sized;"]
+    ), emittedDir), /Size is not exported, but an exported declaration uses it/);
+});
+
 test("a missing alias is an error", () => {
     emit("foo", "export declare class Foo {}\n");
     assert.throws(() => inlineGeneratedDeclarations(handWritten(
