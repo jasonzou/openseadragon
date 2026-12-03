@@ -43,7 +43,7 @@ async function main() {
     await build({ root, configFile });
     await buildTypes();
 
-    // Vitest browser mode (vitest.config.mjs) runs test/modules/*.js in headless
+    // Vitest browser mode (vitest.config.mjs) runs test/modules/*.ts in headless
     // Chromium. It serves the repository on port 8000, which the IIIF fixtures
     // under test/data reference, and uses the images from the build above.
     console.log("\n=== Vitest" + (moduleName ? ' (module "' + moduleName + '")' : "") + " ===");

@@ -58,7 +58,7 @@ Serves the repository at `http://localhost:8000` and rebuilds `build/openseadrag
 
 ## Test with Vitest
 
-Vitest (`vitest.config.mjs`, browser mode, Playwright Chromium) runs every file in `test/modules/*.js`, found
+Vitest (`vitest.config.mjs`, browser mode, Playwright Chromium) runs every file in `test/modules/*.ts`, found
 automatically; there is no list to maintain.
 
 ```bash
@@ -71,7 +71,7 @@ npx vitest run --browser.headless=false     # watch the browser window (needs a 
 
 - The tests import `src/` directly, through the same Vite plugins as the build, so source changes need no rebuild.
   They do need a build once: the navigation images come from `build/openseadragon/images/`, and
-  `test/modules/bundle.js` tests the published `build/openseadragon/openseadragon.min.js` (loaded in an iframe).
+  `test/modules/bundle.ts` tests the published `build/openseadragon/openseadragon.min.js` (loaded in an iframe).
 - `vitest.config.mjs` sets a 10 s limit per test (`testTimeout`), a 1024x768 viewport and port 8000.
 - Measured on 2026-12-03 after the conversion: 44 files, 514 tests, about 40 s.
 
@@ -116,8 +116,8 @@ Builds, then runs Vitest with Istanbul coverage (`@vitest/coverage-istanbul`, `t
 
 | Command | What it does |
 | --- | --- |
-| `npm run lint` | ESLint on `src`, `scripts`, `test/vitest`, `vite.config.mjs`, `vitest.config.mjs`. `test/modules` and `test/helpers` are not linted. |
-| `npm run typecheck` | `tsc --noEmit -p tsconfig.json` |
+| `npm run lint` | ESLint on `src`, `scripts`, `test/vitest`, `vite.config.mjs`, `vitest.config.mjs`. `test/modules` and `test/helpers` are not linted (the test type check covers them). |
+| `npm run typecheck` | `tsc --noEmit -p tsconfig.json` (src), then `tsc -p tsconfig.test.json` (the tests, see "Test types" below) |
 | `npm run dts` | `dts:check` + `dts:smoke` (type declaration tests; needs a prior build, takes minutes) |
 | `npm run bundlesize` | Enforce the limits in `package.json` `bundlesize` (needs a prior build; 95 kB gzipped / 375 kB raw) |
 | `npm run bundlesize:visualize` | Explore what makes up the minified bundle |
@@ -128,22 +128,43 @@ Do not run `grunt publish` without a sibling `../site-build` checkout; it delete
 
 ## Writing tests
 
-- A test file is `test/modules/<name>.js`: import `describe`, `test`, `expect` and the hooks from `vitest`, and wrap the
+- A test file is `test/modules/<name>.ts`: import `describe`, `test`, `expect` and the hooks from `vitest`, and wrap the
   tests in a `describe('<Module name>', …)` block (the name `--module` selects). Vitest picks the file up by itself.
-- `test/vitest/setup.js` runs first in every file: it sets `window.OpenSeadragon` from `src/index.ts`, loads jQuery,
+- `test/vitest/setup.ts` runs first in every file: it sets `window.OpenSeadragon` from `src/index.ts`, loads jQuery,
   jQuery UI and jquery.simulate from `test/lib/`, and the helpers in `test/helpers/` (`Util`, `testLog`, `MockSeadragon`,
   `TouchUtil`).
 - Tests render into `#test-fixture`, which the setup file replaces with an empty copy before every test.
 - Assertions inside event handlers, timers or promise callbacks use `expect.soft(...)`, which records the failure on the
   running test. A throwing `expect` there can be swallowed by OSD's event code. Use plain `expect` in the test body.
 - An async test is `async` and awaits its completion, typically
-  `const { promise: finished, resolve: done } = Promise.withResolvers();` … `await finished;`.
+  `const { promise: finished, resolve: done } = Promise.withResolvers<void>();` … `await finished;`.
   `Util.timeWatcher(ms)` returns `{ done, finished }` and fails the test if `done()` is not called within `ms`.
 - Use absolute fixture URLs (`/test/data/...`). OSD's decode worker is a Blob URL and resolves page-relative URLs against
   the document, not against the test file.
 - Each file runs in its own page and is an ES module (strict mode): no state is shared between files, and assigning to an
   undeclared variable throws.
 - `build/` and `coverage/` are generated and gitignored.
+
+## Test types
+
+The tests are TypeScript. Vitest only strips the types; `tsc -p tsconfig.test.json` (part of `npm run typecheck` and
+`npm test`) checks them against the published declarations: `types/index.d.ts`, plus the converted classes from
+`src/*.ts`.
+
+- `OpenSeadragon` is the UMD global (`allowUmdGlobalAccess`), as on a page that loads the bundle. `$` comes from
+  `@types/jquery` and `@types/jqueryui`, `simulate()` from `test/types/jquery-plugins.d.ts`, and the helper globals
+  (`Util`, `testLog`, …) from `test/types/globals.d.ts`.
+- The config is `strict` except `noImplicitAny` and `strictNullChecks`: tests build ad-hoc mocks and event payloads,
+  pass `null` on purpose and look up fixtures that are known to exist.
+- `test/types/openseadragon.d.ts` augments the namespace with what tests reach but `types/index.d.ts` does not declare:
+  internals (`Tile._caches`, `TileCache._cachesLoaded`, …), statics (`MouseTracker.subscribeEvents`, `Placement.properties`),
+  namespace utilities (`$.console`, `$.type`, …) and classes the tests register (`TestCacheDrawer`, …). It is never
+  published. Public members listed there should eventually move to `types/index.d.ts`.
+- Where a call is valid JavaScript but `types/index.d.ts` rejects it (optional arguments declared as required, legacy
+  signatures), the line carries `// @ts-expect-error -- types/index.d.ts: <what is missing>`. Fixing the declaration
+  makes that directive "unused", which fails the check, so the comment gets removed at the same time. Inputs that are
+  invalid on purpose are marked the same way, with the reason.
+- Stand-in objects are cast once where they are made (`asTile({...})`, `{} as OpenSeadragon.ImageJob`), not at each use.
 
 ## Troubleshooting
 
@@ -304,7 +325,7 @@ This is a TS-only import with no side effects, so it doesn't need a line in `src
 ## 3. Checklist for converting one module (every PR)
 
 1. **Branch:** `ts/<module>`.
-2. **Coverage first.** Run `npm run coverage -- --module=<suite name>` and open `coverage/index.html` for the file. If it is under ~70% **(target)**, add tests to the existing `test/modules/*.js` file (or a new one) **in a separate earlier PR**, against the JS version.
+2. **Coverage first.** Run `npm run coverage -- --module=<suite name>` and open `coverage/index.html` for the file. If it is under ~70% **(target)**, add tests to the existing `test/modules/*.ts` file (or a new one) **in a separate earlier PR**, against the JS version.
 3. **Convert:** `git mv src/<m>.js src/<m>.ts`, then rewrite in the same commit series (keep the rename as its own commit so `git log --follow` works). Keep the license header and every JSDoc block: JSDoc is the docs site.
 4. `src/index.ts`: change `import "./<m>.js";` to `import "./<m>";` **on the same line** (order matters).
 5. `types/index.d.ts`: replace the hand-written declaration with the alias pair(s) + `import { X as TS$X } from "../src/<m>";`. Mark internals `/** @internal */`.
@@ -416,7 +437,7 @@ Each row is one PR unless marked "group".
 | --- | --- | --- |
 | T1.1 | `displayrectangle` | `class DisplayRect extends Rect`. Rect is already TS/ES5, so this is the first TS→TS subclass. |
 | T1.2 | `spring` | Used by `Viewport` (`centerSpringX/Y`, `zoomSpring`). Pure math; add tests for `update()` with fixed timestamps if coverage is thin. |
-| T1.3 | `priorityqueue` | Native classes → TS. No dedicated test file: **add `test/modules/priorityqueue.js`** first (used by the converter's shortest-path search). |
+| T1.3 | `priorityqueue` | Native classes → TS. No dedicated test file: **add `test/modules/priorityqueue.ts`** first (used by the converter's shortest-path search). |
 | T1.4 | `placement` | First enum (§4.3) and the `build-types.mjs` extension (§2.4). |
 | T1.5 | `strings` | First namespace-function module (§4.5). |
 | T1.6 | `fullscreen` | Browser-prefixed API detection. Type the vendor-prefixed members with a local interface, not `any`. Add direct tests (stub `document.fullscreenEnabled`). |
@@ -429,7 +450,7 @@ Each row is one PR unless marked "group".
 ### Phase 3: tile sources (group order matters)
 | PR | Module | Notes |
 | --- | --- | --- |
-| T3.1 | `tilesource` | §4.1. Keep `$.TileSource.determineType` static. **Keep `test/modules/ajax-post-data.js` green: it subclasses the way user plugins do.** Type `downloadTileStart(context: ImageJob)` with a local interface until `imageloader` is converted. |
+| T3.1 | `tilesource` | §4.1. Keep `$.TileSource.determineType` static. **Keep `test/modules/ajax-post-data.ts` green: it subclasses the way user plugins do.** Type `downloadTileStart(context: ImageJob)` with a local interface until `imageloader` is converted. |
 | T3.2 | `tmstilesource`, `osmtilesource`, `zoomifytilesource`, `legacytilesource` (group) | Small, same shape. One PR is fine if the diff stays reviewable. |
 | T3.3 | `iristilesource`, `iiptilesource` | Each mixes in `EventSource` too: §4.4. |
 | T3.4 | `dzitilesource` | XML/JSON descriptor parsing; type the parsed shapes. |
@@ -467,7 +488,7 @@ Each row is one PR unless marked "group".
 | T7.2 | `world` | EventSource, 5 iteration sites, multi-image/sequence logic. |
 | T7.3a | `tiledimage`: extract | **Refactor first, still JS:** pull the visible-tile computation in `_updateLevelsForViewport` into a pure function (`computeVisibleTiles(params) → tile list`). That function is the W3 boundary. |
 | T7.3b | `tiledimage`: convert | Getters/setters → class accessors (§2.3). 7 iteration sites. |
-| T7.4 | `mousetracker` | 3,822 lines. Split by concern first (pointer state tracking, gesture recognition, event dispatch) into `src/mousetracker/*.ts` imported by a `mousetracker.ts` facade **at the same `src/index.ts` position**. `Events` + `Cooperative Gestures` modules plus `test/helpers/touch.js`. |
+| T7.4 | `mousetracker` | 3,822 lines. Split by concern first (pointer state tracking, gesture recognition, event dispatch) into `src/mousetracker/*.ts` imported by a `mousetracker.ts` facade **at the same `src/index.ts` position**. `Events` + `Cooperative Gestures` modules plus `test/helpers/touch.ts`. |
 | T7.5 | `viewer` + `navigator` (pair) | `Navigator` does `$.Viewer.apply` + `$.extend(Navigator.prototype, EventSource.prototype, Viewer.prototype, …)`. Convert both together and make `Navigator` `extends Viewer`, or keep `Viewer` free of accessors until `Navigator` is converted. Split `viewer.js` helpers (`scheduleUpdate`, `updateMulti`, drawer selection `$.determineDrawer`, control setup) into `src/viewer/*.ts`. |
 
 ### Phase 8: the namespace
@@ -588,7 +609,7 @@ Tasks:
 4. `vite.config.mjs`: none needed if `build-wasm.mjs` writes straight into `build/openseadragon/wasm/`. Otherwise add an `osd:copy-wasm` plugin modelled on `copyImages()`. The coverage build (`build/coverage/`) needs the same copy.
 5. `scripts/serve.mjs`: add `".wasm": "application/wasm"` to `CONTENT_TYPES` (today it would fall through to `application/octet-stream`, and `compileStreaming` rejects that).
 6. `src/wasm/loader.ts` + `status.ts`, the `wasm`/`wasmUrl` options in `DEFAULT_SETTINGS` and `types/index.d.ts` (`Options`), and `test-dts` cases.
-7. Tests (`test/modules/wasm-core.js`, suite `WasmCore`): loads `osd_core.wasm` and checks `version()`; forced failure (bad `wasmUrl`) → status `failed`, viewer still opens `testpattern.dzi`; `wasm: false` → no request for `.wasm` (check through a `fetch` spy).
+7. Tests (`test/modules/wasm-core.ts`, suite `WasmCore`): loads `osd_core.wasm` and checks `version()`; forced failure (bad `wasmUrl`) → status `failed`, viewer still opens `testpattern.dzi`; `wasm: false` → no request for `.wasm` (check through a `fetch` spy).
 8. CI (§9) and size limits (§9.2).
 
 **Done when:** `npm test` passes with and without Rust installed (the latter skipping `WasmCore` with a clear message), and CI builds the `.wasm` and runs the suite.
@@ -634,7 +655,7 @@ Plan:
 
 **Go/no-go:** keep the WASM path for an operation only if it is ≥2× faster than the TS version for 512×512 tiles **(target)**, including copying in and out. Otherwise ship only the TS version for that operation.
 
-**Tests:** `test/modules/imageops.js` (TS correctness) and `wasm-imageops.js` (byte-for-byte parity TS vs WASM on random images with fixed seeds; tolerance 0 for integer ops, ±1 for gamma/LUT rounding).
+**Tests:** `test/modules/imageops.ts` (TS correctness) and `wasm-imageops.ts` (byte-for-byte parity TS vs WASM on random images with fixed seeds; tolerance 0 for integer ops, ±1 for gamma/LUT rounding).
 
 ### W3. Experiment: tile selection (after TS phase 7, T7.3a)
 

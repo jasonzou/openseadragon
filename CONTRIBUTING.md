@@ -94,7 +94,7 @@ To test a specific module only (`navigator` here):
 
 > [!TIP]
 > The argument is the name of a top-level `describe()` block, e.g. `describe('navigator', ...`
-> in `test/modules/navigator.js`. Drawer-specific modules are named after their drawer, e.g. `Drawer-webgl`.
+> in `test/modules/navigator.ts`. Drawer-specific modules are named after their drawer, e.g. `Drawer-webgl`.
 
 If you wish to work interactively with the tests or test your changes, build once (`npm run build`) and start Vitest in watch mode:
 
