@@ -32,7 +32,21 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-(function( $ ){
+import $ from "./openseadragon.js";
+import { TileSource, type ConfigureOptions, type TileSourceOptions } from "./tilesource";
+import { keepEs5PrototypeShape } from "./internal/inherit";
+
+/** One image of a {@link OpenSeadragon.LegacyTileSource} pyramid. */
+export interface LegacyTileSourceLevel {
+    url: string;
+    width: number;
+    height: number;
+}
+
+interface LegacyConfig extends TileSourceOptions {
+    type: string;
+    levels: LegacyTileSourceLevel[];
+}
 
 /**
  * @class LegacyTileSource
@@ -58,47 +72,51 @@
  * @property {Number} maxLevel
  * @property {Array}  levels
  */
-$.LegacyTileSource = function( levels ) {
+export class LegacyTileSource extends TileSource {
+    /** The images, smallest first. */
+    declare levels: LegacyTileSourceLevel[];
 
-    let options;
-    let width;
-    let height;
+    constructor( levels: LegacyTileSourceLevel[] ) {
 
-    if( $.isArray( levels ) ){
-        options = {
-            type: 'legacy-image-pyramid',
-            levels: levels
-        };
+        // (Only an array is supported: anything else fails below, as it always has.)
+        let options!: LegacyConfig;
+        let width;
+        let height;
+
+        if( $.isArray( levels ) ){
+            options = {
+                type: 'legacy-image-pyramid',
+                levels: levels
+            };
+        }
+
+        //clean up the levels to make sure we support all formats
+        options.levels = filterFiles( options.levels );
+
+        if ( options.levels.length > 0 ) {
+            width = options.levels[ options.levels.length - 1 ].width;
+            height = options.levels[ options.levels.length - 1 ].height;
+        }
+        else {
+            width = 0;
+            height = 0;
+            $.console.error( "No supported image formats found" );
+        }
+
+        $.extend( true, options, {
+            width: width,
+            height: height,
+            tileSize: Math.max( height, width ),
+            tileOverlap: 0,
+            minLevel: 0,
+            maxLevel: options.levels.length > 0 ? options.levels.length - 1 : 0
+        } );
+
+        super( options );
+
+        this.levels = options.levels;
     }
 
-    //clean up the levels to make sure we support all formats
-    options.levels = filterFiles( options.levels );
-
-    if ( options.levels.length > 0 ) {
-        width = options.levels[ options.levels.length - 1 ].width;
-        height = options.levels[ options.levels.length - 1 ].height;
-    }
-    else {
-        width = 0;
-        height = 0;
-        $.console.error( "No supported image formats found" );
-    }
-
-    $.extend( true, options, {
-        width: width,
-        height: height,
-        tileSize: Math.max( height, width ),
-        tileOverlap: 0,
-        minLevel: 0,
-        maxLevel: options.levels.length > 0 ? options.levels.length - 1 : 0
-    } );
-
-    $.TileSource.apply( this, [ options ] );
-
-    this.levels = options.levels;
-};
-
-$.extend( $.LegacyTileSource.prototype, $.TileSource.prototype, /** @lends OpenSeadragon.LegacyTileSource.prototype */{
     /**
      * Determine if the data and/or url imply the image service is supported by
      * this tile source.
@@ -106,15 +124,16 @@ $.extend( $.LegacyTileSource.prototype, $.TileSource.prototype, /** @lends OpenS
      * @param {Object|Array} data
      * @param {String} [url]
      */
-    supports: function( data, url ){
-        return (
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the base signature
+    override supports( data: any, url?: string ): boolean {
+        return !!((
             data.type &&
             "legacy-image-pyramid" === data.type
         ) || (
             data.documentElement &&
             "legacy-image-pyramid" === data.documentElement.getAttribute('type')
-        );
-    },
+        ));
+    }
 
 
     /**
@@ -126,28 +145,33 @@ $.extend( $.LegacyTileSource.prototype, $.TileSource.prototype, /** @lends OpenS
      * @returns {Object} options - A dictionary of keyword arguments sufficient
      *      to configure this tile sources constructor.
      */
-    configure: function( configuration, dataUrl, postData ){
+    override configure(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the base signature
+        configuration: string | object | any[] | Document,
+        dataUrl?: string,
+        postData?: string
+    ): ConfigureOptions {
 
         let options;
 
         if( !$.isPlainObject(configuration) ){
 
-            options = configureFromXML( this, configuration );
+            options = configureFromXML( this, configuration as Document );
 
         }else{
 
-            options = configureFromObject( this, configuration );
+            options = configureFromObject( this, configuration as { levels: LegacyTileSourceLevel[] } );
         }
 
         return options;
 
-    },
+    }
 
     /**
      * @function
      * @param {Number} level
      */
-    getLevelScale: function ( level ) {
+    override getLevelScale( level: number ): number {
         let levelScale = NaN;
         if ( this.levels.length > 0 && level >= this.minLevel && level <= this.maxLevel ) {
             levelScale =
@@ -155,20 +179,20 @@ $.extend( $.LegacyTileSource.prototype, $.TileSource.prototype, /** @lends OpenS
                 this.levels[ this.maxLevel ].width;
         }
         return levelScale;
-    },
+    }
 
     /**
      * @function
      * @param {Number} level
      */
-    getNumTiles: function( level ) {
+    override getNumTiles( level: number ): $.Point {
         const scale = this.getLevelScale( level );
         if ( scale ){
             return new $.Point( 1, 1 );
         } else {
             return new $.Point( 0, 0 );
         }
-    },
+    }
 
     /**
      * This method is not implemented by this class other than to throw an Error
@@ -181,29 +205,31 @@ $.extend( $.LegacyTileSource.prototype, $.TileSource.prototype, /** @lends OpenS
      * @param {Number} y
      * @throws {Error}
      */
-    getTileUrl: function ( level, x, y ) {
+    override getTileUrl( level: number, x: number, y: number ): string {
         let url = null;
         if ( this.levels.length > 0 && level >= this.minLevel && level <= this.maxLevel ) {
             url = this.levels[ level ].url;
         }
-        return url;
-    },
+        // null for a level outside the pyramid, which the declared type has never included.
+        return url as string;
+    }
 
     /**
      * Equality comparator
      */
-    equals: function (otherSource) {
-        if (!otherSource || !otherSource.levels || otherSource.levels.length !== this.levels.length) {
+    override equals( otherSource: TileSource ): boolean {
+        const other = otherSource as LegacyTileSource;
+        if (!other || !other.levels || other.levels.length !== this.levels.length) {
             return false;
         }
         for (let i = this.minLevel; i <= this.maxLevel; i++) {
-            if (this.levels[i].url !== otherSource.levels[i].url) {
+            if (this.levels[i].url !== other.levels[i].url) {
                 return false;
             }
         }
         return true;
     }
-} );
+}
 
 /**
  * This method removes any files from the Array which don't conform to our
@@ -212,8 +238,8 @@ $.extend( $.LegacyTileSource.prototype, $.TileSource.prototype, /** @lends OpenS
  * @inner
  * @function
  */
-function filterFiles( files ){
-    const filtered = [];
+function filterFiles( files: LegacyTileSourceLevel[] ): LegacyTileSourceLevel[] {
+    const filtered: LegacyTileSourceLevel[] = [];
     let file;
 
     for( let i = 0; i < files.length; i++ ){
@@ -244,7 +270,7 @@ function filterFiles( files ){
  * @inner
  * @function
  */
-function configureFromXML( tileSource, xmlDoc ){
+function configureFromXML( tileSource: LegacyTileSource, xmlDoc: Document ): LegacyTileSourceLevel[] {
 
     if ( !xmlDoc || !xmlDoc.documentElement ) {
         throw new Error( $.getString( "Errors.Xml" ) );
@@ -252,7 +278,7 @@ function configureFromXML( tileSource, xmlDoc ){
 
     const root         = xmlDoc.documentElement;
     const rootName     = root.tagName;
-    let conf;
+    let conf: { type: string | null; levels: LegacyTileSourceLevel[] };
     let levels;
     let level;
 
@@ -269,9 +295,9 @@ function configureFromXML( tileSource, xmlDoc ){
                 level = levels[ i ];
 
                 conf.levels.push({
-                    url:    level.getAttribute( "url" ),
-                    width:  parseInt( level.getAttribute( "width" ), 10 ),
-                    height: parseInt( level.getAttribute( "height" ), 10 )
+                    url:    level.getAttribute( "url" ) as string,
+                    width:  parseInt( level.getAttribute( "width" ) as string, 10 ),
+                    height: parseInt( level.getAttribute( "height" ) as string, 10 )
                 });
             }
 
@@ -296,10 +322,14 @@ function configureFromXML( tileSource, xmlDoc ){
  * @inner
  * @function
  */
-function configureFromObject( tileSource, configuration ){
+function configureFromObject(
+    tileSource: LegacyTileSource,
+    configuration: { levels: LegacyTileSourceLevel[] }
+): LegacyTileSourceLevel[] {
 
     return configuration.levels;
 
 }
 
-}( OpenSeadragon ));
+keepEs5PrototypeShape(LegacyTileSource);
+$.LegacyTileSource = LegacyTileSource;

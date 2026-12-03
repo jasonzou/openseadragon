@@ -27,6 +27,8 @@ declare module "../types/index" {
     var isFunction: (obj: unknown) => obj is (...args: any[]) => any;
     /** True for an array. */
     var isArray: (obj: unknown) => obj is unknown[];
+    /** True for an object created by {} or new Object (jQuery-style). */
+    var isPlainObject: (obj: unknown) => boolean;
     /** window.Promise (replaceable, e.g. by tests). */
     var Promise: PromiseConstructor;
     /** Loads the WebAssembly core module for a viewer's options (src/wasm/loader.ts). */

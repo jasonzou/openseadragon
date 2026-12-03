@@ -215,6 +215,31 @@ expectType<void>(OpenSeadragon.jsonp({ url: "/info.js", callback: (data) => data
 // TmsTileSource
 const tmsSource = new OpenSeadragon.TmsTileSource({ width: 1000, height: 800, tileSize: 256, tilesUrl: "/tiles/" });
 expectType<string>(tmsSource.tilesUrl);
+expectType<OpenSeadragon.TmsTileSource>(new OpenSeadragon.TmsTileSource(1000, 800, 256, 0, "/tiles/"));
+expectType<string>(tmsSource.getTileUrl(0, 0, 0));
+expectType<boolean>(tmsSource.supports({ type: "tiledmapservice" }));
+expectAssignable<OpenSeadragon.TileSource>(tmsSource);
+expectError(new OpenSeadragon.TmsTileSource({ width: 1000, height: 800 }));
+
+// OsmTileSource
+const osmSource = new OpenSeadragon.OsmTileSource({ tilesUrl: "/osm/" });
+expectType<string>(osmSource.tilesUrl);
+expectType<OpenSeadragon.OsmTileSource>(new OpenSeadragon.OsmTileSource(1000, 800));
+expectAssignable<OpenSeadragon.OsmTileSourceOptions>({});
+
+// ZoomifyTileSource
+expectType<string>(zoomifySource.fileFormat);
+expectType<string>(zoomifySource.tilesUrl);
+expectType<string>(zoomifySource.getTileUrl(0, 0, 0));
+expectAssignable<OpenSeadragon.ZoomifyTileSourceOptions>({ tilesUrl: "/z/", fileFormat: "png" });
+
+// LegacyTileSource
+const legacySource = new OpenSeadragon.LegacyTileSource([{ url: "a.jpg", width: 10, height: 10 }]);
+expectType<OpenSeadragon.LegacyTileSourceLevel[]>(legacySource.levels);
+expectType<number>(legacySource.getLevelScale(0));
+expectType<OpenSeadragon.Point>(legacySource.getNumTiles(0));
+expectType<boolean>(legacySource.equals(legacySource));
+expectError(new OpenSeadragon.LegacyTileSource([{ url: "a.jpg", width: 10 }]));
 
 // Overlay
 const div = document.createElement("div");

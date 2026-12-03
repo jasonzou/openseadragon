@@ -122,6 +122,8 @@ describe('TileSourceSubclasses', function() {
         expect(source.mine(), 'own member').toBe('mine');
         expect(testLog.warn.contains('Could not copy inherited property'), 'nothing inherited').toBe(false);
 
-        expect(new Base(...args()).supports({ type: 'nothing' }), 'not supported').toBeFalsy();
+        const instance = new Base(...args());
+        expect(instance.supports({ type: 'nothing' }), 'supports returns a boolean').toBe(false);
+        expect(instance instanceof OpenSeadragon.TileSource, 'a TileSource since the conversion').toBe(true);
     });
 });

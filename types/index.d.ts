@@ -11,6 +11,10 @@ import { Placement as TS$Placement, PlacementProperties as TS$PlacementPropertie
 import { getString as TS$getString, setString as TS$setString } from "../src/strings";
 import { EventSource as TS$EventSource, EventHandler as TS$EventHandler, AsyncEventHandler as TS$AsyncEventHandler } from "../src/eventsource";
 import { TileSource as TS$TileSource, TileSourceOptions as TS$TileSourceOptions, ConfigureOptions as TS$ConfigureOptions } from "../src/tilesource";
+import { TmsTileSource as TS$TmsTileSource, TmsTileSourceOptions as TS$TmsTileSourceOptions } from "../src/tmstilesource";
+import { OsmTileSource as TS$OsmTileSource, OsmTileSourceOptions as TS$OsmTileSourceOptions } from "../src/osmtilesource";
+import { ZoomifyTileSource as TS$ZoomifyTileSource, ZoomifyTileSourceOptions as TS$ZoomifyTileSourceOptions } from "../src/zoomifytilesource";
+import { LegacyTileSource as TS$LegacyTileSource, LegacyTileSourceLevel as TS$LegacyTileSourceLevel } from "../src/legacytilesource";
 import { wasmStatus as TS$wasmStatus, WasmStatus as TS$WasmStatus, WasmModuleStatus as TS$WasmModuleStatus, WasmMode as TS$WasmMode } from "../src/wasm/loader";
 import { fullScreenApi as TS$fullScreenApi, FullScreenApi as TS$FullScreenApi, supportsFullScreen as TS$supportsFullScreen, isFullScreen as TS$isFullScreen, getFullScreenElement as TS$getFullScreenElement, requestFullScreen as TS$requestFullScreen, exitFullScreen as TS$exitFullScreen, cancelFullScreen as TS$cancelFullScreen, fullScreenEventName as TS$fullScreenEventName, fullScreenErrorEventName as TS$fullScreenErrorEventName } from "../src/fullscreen";
 
@@ -1041,21 +1045,9 @@ declare namespace OpenSeadragon {
         ): CanvasRenderingContext2D;
     }
 
-    class LegacyTileSource extends TileSource {
-        levels: Array<{
-            url: string;
-            width: number;
-            height: number;
-        }>;
-
-        constructor(
-            levels: Array<{
-                url: string;
-                width: number;
-                height: number;
-            }>,
-        );
-    }
+    var LegacyTileSource: typeof TS$LegacyTileSource;
+    type LegacyTileSource = TS$LegacyTileSource;
+    type LegacyTileSourceLevel = TS$LegacyTileSourceLevel;
 
     var Mat3: typeof TS$Mat3;
     type Mat3 = TS$Mat3;
@@ -1192,23 +1184,9 @@ declare namespace OpenSeadragon {
         updateSize(): void;
     }
 
-    interface OsmTileSourceOptions extends TileSourceOptions {
-        width?: number;
-        height?: number;
-        tileSize?: number;
-        tileOverlap?: number;
-        tilesUrl?: string;
-    }
-
-    class OsmTileSource extends TileSource {
-        constructor(
-            width: number | OsmTileSourceOptions,
-            height?: number,
-            tileSize?: number,
-            tileOverlap?: number,
-            tilesUrl?: string,
-        );
-    }
+    var OsmTileSource: typeof TS$OsmTileSource;
+    type OsmTileSource = TS$OsmTileSource;
+    type OsmTileSourceOptions = TS$OsmTileSourceOptions;
 
     type OnDrawCallback = (
         position: Point,
@@ -1514,22 +1492,9 @@ declare namespace OpenSeadragon {
     var TileSource: typeof TS$TileSource;
     type TileSource = TS$TileSource;
 
-    interface TmsTileSourceOptions extends TileSourceOptions {
-        tilesUrl: string;
-    }
-
-    class TmsTileSource extends TileSource {
-        constructor(
-            width: number,
-            height: number,
-            tileSize: number,
-            tileOverlap: number,
-            tilesUrl: string,
-        );
-        constructor(options: TmsTileSourceOptions);
-
-        tilesUrl: string;
-    }
+    var TmsTileSource: typeof TS$TmsTileSource;
+    type TmsTileSource = TS$TmsTileSource;
+    type TmsTileSourceOptions = TS$TmsTileSourceOptions;
 
     interface ImageOptions {
         index?: number;
@@ -1872,20 +1837,9 @@ declare namespace OpenSeadragon {
         update(viewportChanged: boolean): boolean;
     }
 
-    interface ZoomifyTileSourceOptions extends TileSourceOptions {
-        width?: number;
-        height?: number;
-        tileSize?: number;
-        tilesUrl: string;
-        fileFormat?: string;
-    }
-
-    class ZoomifyTileSource extends TileSource {
-        fileFormat: string;
-        tilesUrl: string;
-
-        constructor(options: ZoomifyTileSourceOptions);
-    }
+    var ZoomifyTileSource: typeof TS$ZoomifyTileSource;
+    type ZoomifyTileSource = TS$ZoomifyTileSource;
+    type ZoomifyTileSourceOptions = TS$ZoomifyTileSourceOptions;
 
     type EventHandler<T> = TS$EventHandler<T>;
     type AsyncEventHandler<T> = TS$AsyncEventHandler<T>;

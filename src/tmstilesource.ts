@@ -40,7 +40,14 @@
  */
 
 
-(function( $ ){
+import $ from "./openseadragon.js";
+import { TileSource, type ConfigureOptions, type TileSourceOptions } from "./tilesource";
+import { keepEs5PrototypeShape } from "./internal/inherit";
+
+/** Options of {@link OpenSeadragon.TmsTileSource}. */
+export interface TmsTileSourceOptions extends TileSourceOptions {
+    tilesUrl: string;
+}
 
 /**
  * @class TmsTileSource
@@ -57,43 +64,51 @@
  * @param {Number} tileOverlap
  * @param {String} tilesUrl
  */
-$.TmsTileSource = function( width, height, tileSize, tileOverlap, tilesUrl ) {
-    let options;
+export class TmsTileSource extends TileSource {
+    /** The prefix of the tile URLs. */
+    declare tilesUrl: string;
 
-    if( $.isPlainObject( width ) ){
-        options = width;
-    }else{
-        options = {
-            width: arguments[0],
-            height: arguments[1],
-            tileSize: arguments[2],
-            tileOverlap: arguments[3],
-            tilesUrl: arguments[4]
-        };
+    constructor( width: number, height: number, tileSize: number, tileOverlap: number, tilesUrl: string );
+    constructor( options: TmsTileSourceOptions );
+    constructor(
+        width: number | TmsTileSourceOptions,
+        height?: number,
+        tileSize?: number,
+        tileOverlap?: number,
+        tilesUrl?: string
+    ) {
+        let options: TmsTileSourceOptions;
+
+        if( $.isPlainObject( width ) ){
+            options = width as TmsTileSourceOptions;
+        }else{
+            options = {
+                width: width as number,
+                height: height,
+                tileSize: tileSize,
+                tileOverlap: tileOverlap,
+                tilesUrl: tilesUrl as string
+            };
+        }
+        // TMS has integer multiples of 256 for width/height and adds buffer
+        // if necessary -> account for this!
+        const bufferedWidth = Math.ceil(( options.width as number ) / 256) * 256;
+        const bufferedHeight = Math.ceil(( options.height as number ) / 256) * 256;
+        let max;
+
+        // Compute number of zoomlevels in this tileset
+        if (bufferedWidth > bufferedHeight) {
+            max = bufferedWidth / 256;
+        } else {
+            max = bufferedHeight / 256;
+        }
+        options.maxLevel = Math.ceil(Math.log(max) / Math.log(2)) - 1;
+        options.tileSize = 256;
+        options.width = bufferedWidth;
+        options.height = bufferedHeight;
+
+        super( options );
     }
-    // TMS has integer multiples of 256 for width/height and adds buffer
-    // if necessary -> account for this!
-    const bufferedWidth = Math.ceil(options.width / 256) * 256;
-    const bufferedHeight = Math.ceil(options.height / 256) * 256;
-    let max;
-
-    // Compute number of zoomlevels in this tileset
-    if (bufferedWidth > bufferedHeight) {
-        max = bufferedWidth / 256;
-    } else {
-        max = bufferedHeight / 256;
-    }
-    options.maxLevel = Math.ceil(Math.log(max) / Math.log(2)) - 1;
-    options.tileSize = 256;
-    options.width = bufferedWidth;
-    options.height = bufferedHeight;
-
-    $.TileSource.apply( this, [ options ] );
-
-};
-
-$.extend( $.TmsTileSource.prototype, $.TileSource.prototype, /** @lends OpenSeadragon.TmsTileSource.prototype */{
-
 
     /**
      * Determine if the data and/or url imply the image service is supported by
@@ -102,9 +117,10 @@ $.extend( $.TmsTileSource.prototype, $.TileSource.prototype, /** @lends OpenSead
      * @param {Object|Array} data
      * @param {String} [url]
      */
-    supports: function( data, url ){
-        return ( data.type && "tiledmapservice" === data.type );
-    },
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the base signature
+    override supports( data: any, url?: string ): boolean {
+        return !!( data.type && "tiledmapservice" === data.type );
+    }
 
     /**
      *
@@ -115,9 +131,14 @@ $.extend( $.TmsTileSource.prototype, $.TileSource.prototype, /** @lends OpenSead
      * @returns {Object} options - A dictionary of keyword arguments sufficient
      *      to configure this tile sources constructor.
      */
-    configure: function( data, url, postData ){
-        return data;
-    },
+    override configure(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the base signature
+        data: string | object | any[] | Document,
+        url?: string,
+        postData?: string
+    ): ConfigureOptions {
+        return data as ConfigureOptions;
+    }
 
 
     /**
@@ -126,20 +147,20 @@ $.extend( $.TmsTileSource.prototype, $.TileSource.prototype, /** @lends OpenSead
      * @param {Number} x
      * @param {Number} y
      */
-    getTileUrl: function( level, x, y ) {
+    override getTileUrl( level: number, x: number, y: number ): string {
         // Convert from Deep Zoom definition to TMS zoom definition
         const yTiles = this.getNumTiles( level ).y - 1;
 
         return this.tilesUrl + level + "/" + x + "/" + (yTiles - y) + ".png";
-    },
+    }
 
     /**
      * Equality comparator
      */
-    equals: function (otherSource) {
-        return otherSource && this.tilesUrl === otherSource.tilesUrl;
+    override equals( otherSource: TileSource ): boolean {
+        return !!otherSource && this.tilesUrl === ( otherSource as TmsTileSource ).tilesUrl;
     }
-});
+}
 
-
-}( OpenSeadragon ));
+keepEs5PrototypeShape(TmsTileSource);
+$.TmsTileSource = TmsTileSource;

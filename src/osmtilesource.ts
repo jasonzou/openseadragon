@@ -40,7 +40,18 @@
  */
 
 
-(function( $ ){
+import $ from "./openseadragon.js";
+import { TileSource, type ConfigureOptions, type TileSourceOptions } from "./tilesource";
+import { keepEs5PrototypeShape } from "./internal/inherit";
+
+/** Options of {@link OpenSeadragon.OsmTileSource}; each has a default for the public OpenStreetMap service. */
+export interface OsmTileSourceOptions extends TileSourceOptions {
+    width?: number;
+    height?: number;
+    tileSize?: number;
+    tileOverlap?: number;
+    tilesUrl?: string;
+}
 
 /**
  * @class OsmTileSource
@@ -68,42 +79,48 @@
  * @param {Number} tileOverlap
  * @param {String} tilesUrl
  */
-$.OsmTileSource = function( width, height, tileSize, tileOverlap, tilesUrl ) {
-    let options;
+export class OsmTileSource extends TileSource {
+    /** The prefix of the tile URLs. */
+    declare tilesUrl: string;
 
-    if( $.isPlainObject( width ) ){
-        options = width;
-    }else{
-        options = {
-            width: arguments[0],
-            height: arguments[1],
-            tileSize: arguments[2],
-            tileOverlap: arguments[3],
-            tilesUrl: arguments[4]
-        };
+    constructor(
+        width: number | OsmTileSourceOptions,
+        height?: number,
+        tileSize?: number,
+        tileOverlap?: number,
+        tilesUrl?: string
+    ) {
+        let options: OsmTileSourceOptions;
+
+        if( $.isPlainObject( width ) ){
+            options = width as OsmTileSourceOptions;
+        }else{
+            options = {
+                width: width as number,
+                height: height,
+                tileSize: tileSize,
+                tileOverlap: tileOverlap,
+                tilesUrl: tilesUrl
+            };
+        }
+        //apply default setting for standard public OpenStreatMaps service
+        //but allow them to be specified so fliks can host there own instance
+        //or apply against other services supportting the same standard
+        if( !options.width || !options.height ){
+            options.width = 67108864;
+            options.height = 67108864;
+        }
+        if( !options.tileSize ){
+            options.tileSize = 256;
+            options.tileOverlap = 0;
+        }
+        if( !options.tilesUrl ){
+            options.tilesUrl = "http://tile.openstreetmap.org/";
+        }
+        options.minLevel = 8;
+
+        super( options );
     }
-    //apply default setting for standard public OpenStreatMaps service
-    //but allow them to be specified so fliks can host there own instance
-    //or apply against other services supportting the same standard
-    if( !options.width || !options.height ){
-        options.width = 67108864;
-        options.height = 67108864;
-    }
-    if( !options.tileSize ){
-        options.tileSize = 256;
-        options.tileOverlap = 0;
-    }
-    if( !options.tilesUrl ){
-        options.tilesUrl = "http://tile.openstreetmap.org/";
-    }
-    options.minLevel = 8;
-
-    $.TileSource.apply( this, [ options ] );
-
-};
-
-$.extend( $.OsmTileSource.prototype, $.TileSource.prototype, /** @lends OpenSeadragon.OsmTileSource.prototype */{
-
 
     /**
      * Determine if the data and/or url imply the image service is supported by
@@ -112,12 +129,13 @@ $.extend( $.OsmTileSource.prototype, $.TileSource.prototype, /** @lends OpenSead
      * @param {Object|Array} data
      * @param {String} [url]
      */
-    supports: function( data, url ){
-        return (
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the base signature
+    override supports( data: any, url?: string ): boolean {
+        return !!(
             data.type &&
             "openstreetmaps" === data.type
         );
-    },
+    }
 
     /**
      *
@@ -128,9 +146,14 @@ $.extend( $.OsmTileSource.prototype, $.TileSource.prototype, /** @lends OpenSead
      * @returns {Object} options - A dictionary of keyword arguments sufficient
      *      to configure this tile sources constructor.
      */
-    configure: function( data, url, postData ){
-        return data;
-    },
+    override configure(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the base signature
+        data: string | object | any[] | Document,
+        url?: string,
+        postData?: string
+    ): ConfigureOptions {
+        return data as ConfigureOptions;
+    }
 
 
     /**
@@ -139,17 +162,17 @@ $.extend( $.OsmTileSource.prototype, $.TileSource.prototype, /** @lends OpenSead
      * @param {Number} x
      * @param {Number} y
      */
-    getTileUrl: function( level, x, y ) {
+    override getTileUrl( level: number, x: number, y: number ): string {
         return this.tilesUrl + (level - 8) + "/" + x + "/" + y + ".png";
-    },
+    }
 
     /**
      * Equality comparator
      */
-    equals: function(otherSource) {
-        return otherSource && this.tilesUrl === otherSource.tilesUrl;
+    override equals( otherSource: TileSource ): boolean {
+        return !!otherSource && this.tilesUrl === ( otherSource as OsmTileSource ).tilesUrl;
     }
-});
+}
 
-
-}( OpenSeadragon ));
+keepEs5PrototypeShape(OsmTileSource);
+$.OsmTileSource = OsmTileSource;
