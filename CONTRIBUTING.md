@@ -26,6 +26,10 @@ The build and test tooling is based on [Node.js](https://nodejs.org/) and [Vite]
 You're set, all development dependencies should have been installed and the project built...
 continue reading for build and test instructions.
 
+#### Rust (optional)
+
+OpenSeadragon has optional WebAssembly modules, written in Rust in `rust/`. You don't need Rust to work on anything else: without it, the build prints a warning and skips them, the viewer uses its JavaScript fallbacks, and the tests that need the modules are skipped. To build them, [install rustup](https://rustup.rs/); the toolchain and the `wasm32-unknown-unknown` target that `rust/rust-toolchain.toml` pins are installed on first use. `npm run build:wasm` builds the modules into `build/openseadragon/wasm/`, and `npm run test:rust` runs `cargo fmt --check`, `cargo clippy` and `cargo test` (both are part of `npm test` too).
+
 ### Building from Source
 
 The library is bundled by Vite from the sources in `src/` (ES5 JavaScript modules that attach to the global `OpenSeadragon` namespace, plus TypeScript modules that are migrated over one by one; see `src/index.ts` for the full, ordered list). To build, just run (on the command line, in the openseadragon folder):

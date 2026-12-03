@@ -38,10 +38,10 @@ npx playwright install chromium       # once: Vitest runs the tests in this brow
 ## Build
 
 ```bash
-npm run build          # vite build (bundles, minified copy, images) + node scripts/build-types.mjs (declarations)
+npm run build          # build-wasm (rust/ -> wasm/, skipped without cargo) + vite build (bundles, minified copy, images) + node scripts/build-types.mjs (declarations)
 ```
 
-Output lands in `build/openseadragon/` (`openseadragon.js`, `openseadragon.min.js`, `openseadragon.d.ts`, `images/`).
+Output lands in `build/openseadragon/` (`openseadragon.js`, `openseadragon.min.js`, `openseadragon.d.ts`, `images/`, and `wasm/` where Rust is installed).
 `build` does not lint, type check or test. `npm test`, `npm run dev` and `npm run coverage` call Vite's `build()`
 directly; they never run `npm run build`.
 
@@ -119,7 +119,9 @@ Builds, then runs Vitest with Istanbul coverage (`@vitest/coverage-istanbul`, `t
 | `npm run lint` | ESLint on `src`, `scripts`, `test/vitest`, `vite.config.mjs`, `vitest.config.mjs`. `test/modules` and `test/helpers` are not linted (the test type check covers them). |
 | `npm run typecheck` | `tsc --noEmit -p tsconfig.json` (src), then `tsc -p tsconfig.test.json` (the tests, see "Test types" below) |
 | `npm run dts` | `dts:check` + `dts:smoke` (type declaration tests; needs a prior build, takes minutes) |
-| `npm run bundlesize` | Enforce the limits in `package.json` `bundlesize` (needs a prior build; 95 kB gzipped / 375 kB raw) |
+| `npm run bundlesize` | Enforce the limits in `package.json` `bundlesize` (needs a prior build; 95 kB gzipped / 375 kB raw; `osd_core.wasm` 60 kB gzipped, skipped when not built) |
+| `npm run build:wasm` | Build the WebAssembly modules from `rust/` (one warning and nothing else without `cargo`) |
+| `npm run test:rust` | `cargo fmt --check`, `clippy -D warnings`, `cargo test` in `rust/` (also run by `npm test`) |
 | `npm run bundlesize:visualize` | Explore what makes up the minified bundle |
 | `npm run audit-dts` | Heuristic JS-vs-`.d.ts` diff (not part of `test` or CI) |
 | `npm run package` | Grunt: zip/tar.gz into `build/releases/` |
@@ -642,6 +644,16 @@ Tasks:
 
 **Done when:** `npm test` passes with and without Rust installed (the latter skipping `WasmCore` with a clear message), and CI builds the `.wasm` and runs the suite.
 
+**Done 2026-12-03, branch `wasm/w0-infrastructure`** (tasks 1–7; task 8's CI part dropped, see §9.1):
+- Toolchain pinned to 1.98.1; edition 2024, so the exports are `#[unsafe(no_mangle)]`. `osd-abi`'s `#[no_mangle]` items are exported from the cdylib through `use osd_abi as _;`. `osd_core.wasm` has no imports, 13,767 B after `wasm-opt` (6.2 kB gzipped).
+- **`wasm-opt` from the `binaryen` npm package (v132) works**, but rejects rustc's output unless given rustc's default features (`--enable-bulk-memory`, `-opt`, `sign-ext`, `mutable-globals`, `nontrapping-float-to-int`, `multivalue`, `reference-types`; all in the `defaults` browsers).
+- `vite build` empties `build/openseadragon/`, so the modules are staged in `build/wasm/` and copied by an `osd:copy-wasm` plugin (task 4's "otherwise").
+- Rust checks run inside `npm test` (no CI to run them); the cargo test suite covers `osd-abi` (alloc/free, last error, ABI version) and `osd-core` (version).
+- The ABI check needs an instance (`osd_abi_version()`), so `loadModule` instantiates as well as compiles. W1 codecs will instantiate in the worker: revisit then (a custom section, or check in the worker).
+- `wasm: "auto"` loads nothing yet (no feature needs a module); only `wasm: true` loads the core at viewer creation.
+- Tests: `test/modules/wasm-core.ts` (11; 4 need the binary) and one in `bundle.ts` that checks the `document.currentScript` default. `silent: "passed-only"` hides console output, so the skip reason is in the skipped tests' names. Verified with Rust (all pass) and with `cargo` off `PATH` (build, size check and Rust checks skip; 5 tests skipped).
+- `openseadragon.min.js` 92.32 kB gzipped (+0.67 kB, +0.7%: the loader).
+
 ### W1. Codecs in the decode worker (after TS phase 4)
 
 How it plugs in (all existing hooks):
@@ -712,6 +724,8 @@ Plan:
 ## 9. CI, size limits and docs
 
 ### 9.1 `.github/workflows/prs.yml`
+
+**Not applicable since c14e18e1**, which removed the CI workflows (`prs.yml`, `bundle-size.yml`). `npm test` runs the Rust checks instead when `cargo` is available. If CI comes back, the notes below still apply.
 - Add `rust/**` and `rust-toolchain.toml` to `paths`.
 - Before `npm ci`:
   ```yaml
@@ -764,7 +778,7 @@ Dependencies are shown as "after". TS and Rust PRs can run in parallel where the
 | 6 | tests: priorityqueue → T1.3 priorityqueue **— done, `tests/priorityqueue` → `ts/priorityqueue`** | 1 |
 | 7 | T1.4 placement + `build-types.mjs` enum/value aliases (§2.4) **— done, `ts/placement`** | 1 |
 | 8 | T1.5 strings, T1.6 fullscreen (+tests) **— done, `ts/strings-fullscreen`** | 7 |
-| 9 | W0: Rust workspace, build script, loader, options, MIME, CI, size limits | 1 |
+| 9 | W0: Rust workspace, build script, loader, options, MIME, CI, size limits **— done, `wasm/w0-infrastructure` (no CI: workflows removed)** | 1 |
 | 10 | T2.1 eventsource | 3 |
 | 11–16 | T3.1 → T3.6 tile sources | 10 |
 | 17 | tests: tile → T4.1 tile | 11 |
