@@ -59,8 +59,14 @@ declare module "../../types/index" {
         exists: boolean;
         _caches: Record<string, CacheRecord>;
         _cacheSize: number;
+        _cKey: string;
+        _ocKey: string;
+        _unload(): void;
+        _updateMainCacheKey(value: string): void;
         addCache(key: string, data: unknown, type?: string, setAsMain?: boolean, _safely?: boolean): CacheRecord | null;
-        removeCache(key: string, freeIfUnused?: boolean): boolean | undefined;
+        setCache(key: string, cache: CacheRecord, setAsMain?: boolean, _safely?: boolean): CacheRecord | null;
+        removeCache(key: string, freeIfUnused?: boolean): CacheRecord | undefined;
+        reflectCacheRenamed(oldKey: string, newKey: string): void;
         buildDistinctMainCacheKey(): string;
     }
 

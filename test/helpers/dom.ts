@@ -45,7 +45,7 @@ export function findOne(root: ParentNode, selector: string): HTMLElement {
 // jQuery's .width()/.height() are content-box numbers, even when the element
 // has padding or a border. getBoundingClientRect() includes both, so subtract
 // them (getComputedStyle returns used values in px in Chromium).
-export function size(element: Element): { width: number; height: number } {
+export function size(element: HTMLElement): { width: number; height: number } {
     if (element === document.documentElement || element === document.body) {
         return {
             width: document.documentElement.clientWidth,
