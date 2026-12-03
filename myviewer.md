@@ -465,6 +465,16 @@ Export each class and alias each one separately in `types/index.d.ts` (this need
 
 `getIBWorker()` builds the worker from a template string, so that code is neither linted nor type-checked. In the `datatypeconverter` PR, move it to `src/workers/image-worker.ts` and inline it at build time (Vite `?worker&inline`, which emits a Blob-URL worker; **verify** it works with the UMD lib output, otherwise a 20-line `osd:inline-worker` plugin that transpiles with `ts.transpileModule` and inlines the string). This is also where the WASM decode operation goes in W1.
 
+**Done 2026-12-03 (branch `ts/decode-worker`), ahead of T4.3:**
+- `src/workers/image-worker.ts` holds the worker, `src/workers/protocol.ts` the message types (types only, erased at runtime, so both sides share them), `src/internal/worker-source.ts` the TS-only accessor for the inlined source, and `src/internal/virtual-modules.d.ts` the ambient declaration of the virtual module.
+- The `osd:inline-worker` plugin in `vite.config.mjs` transpiles the worker with `ts.transpileModule` and serves it as `virtual:osd/image-worker`, whose default export is the source as a string; `src/datatypeconverter.js` creates the worker from a Blob URL as before. A missing plugin is a build error, not a silently broken worker, and the plugin refuses a worker that imports or exports anything (the worker is a classic script).
+- **`?worker&inline` was not used:** it bundles the worker separately and inlines it as a base64 data URL, which the UMD output cannot use and which costs a third more bytes than the source it carries.
+- **The worker is not lowered to ES5** (ES2019 instead): it only runs where `Worker`, `fetch` and `createImageBitmap` exist, and lowering its `async` functions would buy nothing but generator helpers. Measured: 1.6 kB of source at ES2019, 5.3 kB at ES5.
+- **The comments are dropped** from the inlined source, like the minifier drops them from the rest of the bundle: inside a string they would survive it, and the license header alone would cost 1.2 kB.
+- `src/datatypeconverter.js` is now an ES module (it imports the source and brings its own namespace import); `eslint.config.js` parses it as such. The bridge plugin leaves a legacy file that has `import`/`export` alone.
+- Tests: `test/modules/image-worker.ts` (7 tests) runs the inlined source in a worker of its own: blob, bytes and fetch decoding, a failed fetch, an unknown op, undecodable data.
+- Size: `openseadragon.min.js` 366,218 → 366,740 B, gzip -9 90,905 → 91,018 B (+0.12%); `npm run bundlesize` 91.64 kB gzip / 366.74 kB raw.
+
 ---
 
 ## 5. TypeScript phases, per module
@@ -792,7 +802,7 @@ Dependencies are shown as "after". TS and Rust PRs can run in parallel where the
 | 11–16 | T3.1 → T3.6 tile sources **— T3.1 done, `ts/tilesource`; T3.2 done, `ts/tile-sources-simple`; T3.3 done, `ts/iip-iris`; T3.4 done, `ts/dzitilesource`; T3.5 done, `ts/iiiftilesource`; T3.6 done, `ts/imagetilesource` — all done** | 10 |
 | 17 | tests: tile → T4.1 tile **— tests done, `tests/tile` (on `ts/imagetilesource`)** | 11 |
 | 18 | T4.2 imageloader **— done, `ts/imageloader` (T4.1's conversion still open)** | 17 |
-| 19 | T4.3 datatypeconverter + TS worker (§4.7) | 18 |
+| 19 | T4.3 datatypeconverter + TS worker (§4.7) — **the worker part is done, `ts/decode-worker`**; the module itself is not | 18 |
 | 20 | T4.4 tilecache | 19 |
 | 21 | T4.5 overlay | 7 |
 | 22 | W1 spike: codec evaluation (report only) | 9 |
