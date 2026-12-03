@@ -24,17 +24,41 @@ function indent(text) {
 }
 
 // The top level declarations of an emitted module, minus its imports: once
-// inlined into the namespace they resolve against the namespace members.
+// inlined into the namespace they resolve against the namespace members. A
+// TypeScript source names the types of not yet converted modules through its
+// namespace import (`import $ from "./openseadragon.js"`, then `$.Viewer`);
+// inside the namespace that is plain `Viewer`, so the qualifier is dropped
+// from the declarations (not from their comments).
 function readDeclarations(file) {
     const text = fs.readFileSync(file, "utf8");
     const sourceFile = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+    const namespaceImports = new Set(sourceFile.statements
+        .filter(node => ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) &&
+            /(^|\/)openseadragon(\.js)?$/.test(node.moduleSpecifier.text) &&
+            node.importClause && node.importClause.name)
+        .map(node => node.importClause.name.text));
     return sourceFile.statements
         .filter(node => !ts.isImportDeclaration(node) && !ts.isEmptyStatement(node))
         .map(node => {
+            const fullStart = node.getFullStart();
+            const removals = [];
+            const visit = child => {
+                if (ts.isQualifiedName(child) && ts.isIdentifier(child.left) && namespaceImports.has(child.left.text)) {
+                    removals.push([child.left.getStart(sourceFile), child.right.getStart(sourceFile)]);
+                } else if (ts.isPropertyAccessExpression(child) && ts.isIdentifier(child.expression) &&
+                    namespaceImports.has(child.expression.text)) {
+                    removals.push([child.expression.getStart(sourceFile), child.name.getStart(sourceFile)]);
+                }
+                ts.forEachChild(child, visit);
+            };
+            visit(node);
+            let full = node.getFullText(sourceFile);
+            for (const [from, to] of removals.sort((a, b) => b[0] - a[0])) {
+                full = full.slice(0, from - fullStart) + full.slice(to - fullStart);
+            }
             // The leading comments (any number of them) are kept; the
             // `export` and `declare` modifiers after them are dropped.
-            const full = node.getFullText(sourceFile);
-            const commentsLength = node.getStart(sourceFile) - node.getFullStart();
+            const commentsLength = node.getStart(sourceFile) - fullStart;
             const comments = full.slice(0, commentsLength).replace(/^\s+/, "");
             const code = full.slice(commentsLength).replace(/^(export\s+)?(declare\s+)?/, "");
             return (comments + code).trimEnd();
@@ -120,7 +144,7 @@ export async function buildTypes() {
     if (diagnostics.length) {
         throw new Error(path.relative(root, outputFile) + " is not valid:\n" +
             ts.formatDiagnosticsWithColorAndContext(diagnostics, {
-                getCanonicalName: name => name,
+                getCanonicalFileName: name => name,
                 getCurrentDirectory: () => root,
                 getNewLine: () => "\n"
             }));

@@ -123,6 +123,23 @@ test("modifiers are dropped after several leading comments", () => {
     assert.doesNotMatch(output, /export |TS\$/);
 });
 
+test("the namespace import qualifier is dropped from types, not from comments", () => {
+    emit("source", "import $ from \"./openseadragon.js\";\n" +
+        "/** Extends $.Base with $.extend. */\n" +
+        "export declare class Source extends Base<$.SourceEvents> {\n" +
+        "    dimensions: $.Point;\n" +
+        "    open(viewer: $.Viewer, map: Record<string, $.Point>): typeof $.Rect;\n" +
+        "}\n");
+    const output = inlineGeneratedDeclarations(handWritten(
+        ['import { Source as TS$Source } from "../src/source";'],
+        ["var Source: typeof TS$Source;", "type Source = TS$Source;"]
+    ), emittedDir);
+    assert.match(output, /^ {4}class Source extends Base<SourceEvents> \{$/m);
+    assert.match(output, /^ {8}dimensions: Point;$/m);
+    assert.match(output, /^ {8}open\(viewer: Viewer, map: Record<string, Point>\): typeof Rect;$/m);
+    assert.match(output, /Extends \$\.Base with \$\.extend\./, "comments are left alone");
+});
+
 test("a missing alias is an error", () => {
     emit("foo", "export declare class Foo {}\n");
     assert.throws(() => inlineGeneratedDeclarations(handWritten(
