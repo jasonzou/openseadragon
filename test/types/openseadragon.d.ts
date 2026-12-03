@@ -94,14 +94,6 @@ declare module "../../types/index" {
         _getLevelOpacity(level: number): number;
     }
 
-    interface IIIFTileSource {
-        emulateLegacyImagePyramid: boolean;
-        __testonly__: {
-            canBeTiled(source: IIIFTileSource): boolean;
-            constructLevels(source: IIIFTileSource): any[];
-        };
-    }
-
     interface ImageTileSource {
         _createContext2D(data?: HTMLImageElement | HTMLCanvasElement, w?: number, h?: number): CanvasRenderingContext2D;
     }

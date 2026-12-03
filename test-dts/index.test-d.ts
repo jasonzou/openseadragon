@@ -190,6 +190,25 @@ expectAssignable<OpenSeadragon.IDziTileSourceOptions>({ displayRects: [new OpenS
 expectType<OpenSeadragon.ConfigureOptions>(dziSource.configure({ Image: {} }, "/x.dzi"));
 
 const iiifSource = new OpenSeadragon.IIIFTileSource({ width: 1000, height: 800, tileSize: 256 });
+expectAssignable<OpenSeadragon.TileSource>(iiifSource);
+expectType<string>(iiifSource.getTileUrl(0, 0, 0));
+expectType<string>(iiifSource.tileFormat);
+expectType<number>(iiifSource.version);
+expectType<Array<{ width: number; height: number }> | undefined>(iiifSource.levelSizes);
+expectType<OpenSeadragon.IIIFTileSource>(new OpenSeadragon.IIIFTileSource({
+    "@context": "http://iiif.io/api/image/3/context.json",
+    id: "https://example.org/iiif/image",
+    width: 6000,
+    height: 4000,
+    profile: "level1",
+    tiles: [{ width: 512, scaleFactors: [1, 2, 4, 8] }],
+    sizes: [{ width: 750, height: 500 }],
+    preferredFormats: ["webp", "jpg"],
+    extraQualities: ["bitonal"],
+    tileQuality: "default",
+}));
+expectAssignable<OpenSeadragon.IIIFTileSourceOptions>({ "@id": "x", identifier: "x", tile_width: 256, scale_factors: [1, 2] });
+expectType<OpenSeadragon.ConfigureOptions>(iiifSource.configure({ "@context": "http://iiif.io/api/image/2/context.json" }, "/info.json"));
 const imgSource = new OpenSeadragon.ImageTileSource({ url: "image.jpg" });
 const zoomifySource = new OpenSeadragon.ZoomifyTileSource({
     width: 1000,

@@ -470,9 +470,7 @@ describe('IIIFTileSourceDetails', function() {
     test('the constructor requires an id, a width and a height', function() {
         expect(() => new OpenSeadragon.IIIFTileSource({ width: 10, height: 10 }), 'no id')
             .toThrow('IIIF required parameters (width, height, or id) not provided.');
-        // @ts-expect-error -- types/index.d.ts: the id options and _id are not declared
         expect(new OpenSeadragon.IIIFTileSource({ id: id, width: 10, height: 10 })._id, 'v3 id').toBe(id);
-        // @ts-expect-error -- types/index.d.ts: the id options and _id are not declared
         expect(new OpenSeadragon.IIIFTileSource({ identifier: id, width: 10, height: 10 })._id, '1.0 identifier').toBe(id);
     });
 

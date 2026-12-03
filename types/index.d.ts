@@ -11,6 +11,7 @@ import { Placement as TS$Placement, PlacementProperties as TS$PlacementPropertie
 import { getString as TS$getString, setString as TS$setString } from "../src/strings";
 import { EventSource as TS$EventSource, EventHandler as TS$EventHandler, AsyncEventHandler as TS$AsyncEventHandler } from "../src/eventsource";
 import { TileSource as TS$TileSource, TileSourceOptions as TS$TileSourceOptions, ConfigureOptions as TS$ConfigureOptions } from "../src/tilesource";
+import { IIIFTileSource as TS$IIIFTileSource, IIIFTileSourceOptions as TS$IIIFTileSourceOptions } from "../src/iiiftilesource";
 import { IIPTileSource as TS$IIPTileSource, IIPTileSourceOptions as TS$IIPTileSourceOptions } from "../src/iiptilesource";
 import { IrisTileSource as TS$IrisTileSource, IrisTileSourceOptions as TS$IrisTileSourceOptions } from "../src/iristilesource";
 import { DziTileSource as TS$DziTileSource, IDziTileSourceOptions as TS$IDziTileSourceOptions } from "../src/dzitilesource";
@@ -818,26 +819,9 @@ declare namespace OpenSeadragon {
         get canvas(): HTMLCanvasElement;
     }
 
-    class IIIFTileSource extends TileSource {
-        isLevel0: boolean;
-        levelSizes?: Array<{ width: number; height: number }>;
-        scale_factors?: number[];
-        tileFormat: string;
-        tileQuality?: string;
-        tiles?: Array<{
-            width: number;
-            height?: number;
-            scaleFactors: number[];
-        }>;
-        version: number;
-
-        constructor(
-            options: TileSourceOptions & {
-                tileFormat?: string;
-                tileQuality?: string;
-            },
-        );
-    }
+    var IIIFTileSource: typeof TS$IIIFTileSource;
+    type IIIFTileSource = TS$IIIFTileSource;
+    type IIIFTileSourceOptions = TS$IIIFTileSourceOptions;
 
     var IIPTileSource: typeof TS$IIPTileSource;
     type IIPTileSource = TS$IIPTileSource;

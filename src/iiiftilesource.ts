@@ -32,7 +32,66 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-(function( $ ){
+import $ from "./openseadragon.js";
+import { TileSource, type ConfigureOptions, type TileSourceOptions } from "./tilesource";
+import type { LegacyTileSourceLevel } from "./legacytilesource";
+import { callAsFunction, mixInMissing } from "./internal/inherit";
+
+/** A width and height in pixels. */
+interface Size {
+    width: number;
+    height: number;
+}
+
+/**
+ * Options of {@link OpenSeadragon.IIIFTileSource}: an IIIF info.json (any
+ * version, as {@link OpenSeadragon.IIIFTileSource#configure} normalizes it)
+ * plus the viewer-side options.
+ */
+export interface IIIFTileSourceOptions extends TileSourceOptions {
+    /** The tile file extension, "jpg" by default. */
+    tileFormat?: string;
+    /** The IIIF quality of each tile; "native" (1.x) or "default" (2.x, 3.x) by default. */
+    tileQuality?: string;
+    /** Qualities the server supports beyond the spec's (3.x info.json). */
+    extraQualities?: string[];
+    /** Formats in order of preference (3.x info.json); configure picks the first the browser supports. */
+    preferredFormats?: string[];
+    /** The image service URI: "@id" (2.x), "id" (3.x) or "identifier" (1.x). */
+    "@id"?: string;
+    id?: string;
+    identifier?: string;
+    "@context"?: string | unknown[];
+    /** The IIIF major version (1, 2 or 3), set by configure. */
+    version?: number;
+    profile?: string | Array<string | { supports?: string[]; qualities?: string[]; formats?: string[] }>;
+    /** Features beyond the profile (3.x). */
+    extraFeatures?: string[];
+    /** Tile sizes and the scale factors each applies to (2.x, 3.x). */
+    tiles?: Array<{ width: number; height?: number; scaleFactors: number[] }>;
+    /** Sizes the server offers for the whole image. */
+    sizes?: Array<{ width: number; height: number }>;
+    /** 1.x tiling. */
+    scale_factors?: number[];
+    tile_width?: number;
+    tile_height?: number;
+}
+
+/** What the constructor adds to the options before passing them to TileSource. */
+interface IIIFConfig extends IIIFTileSourceOptions {
+    tileSizePerScaleFactor: Record<number, Size>;
+    levels?: LegacyTileSourceLevel[];
+}
+
+// IIIFTileSource configures itself on `this` (the options copied deep, then
+// normalized) before it calls the TileSource constructor, which a derived
+// class cannot do before super(). So it does not `extends TileSource`: the
+// class mixes the TileSource methods in and calls the constructor as a
+// function, as the JS did (`$.TileSource.apply(this, [options])`), and this
+// interface gives it the TileSource type, as the hand-written declaration
+// did. It is not `instanceof TileSource`, as before.
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- typed mixin
+export interface IIIFTileSource extends TileSource {}
 
 /**
  * @class IIIFTileSource
@@ -62,147 +121,200 @@
  *      `tileQuality`.
  *      @see https://iiif.io/api/image/3.0/#53-extra-functionality
  */
-$.IIIFTileSource = function( options ){
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- typed mixin, see above
+export class IIIFTileSource {
+    /** Full image width in pixels. */
+    declare width: number;
+    /** Full image height in pixels. */
+    declare height: number;
+    /** The tile file extension. */
+    declare tileFormat: string;
+    /** The IIIF quality of each tile, if set. */
+    declare tileQuality?: string;
+    /** The IIIF major version (1, 2 or 3). */
+    declare version: number;
+    /** Whether the service only has level 0 compliance. */
+    declare isLevel0: boolean;
+    /** The scale factors the tiles are available at. */
+    declare scale_factors?: number[]; // eslint-disable-line camelcase -- the IIIF 1.x name
+    /** The tiles entries of the info.json. */
+    declare tiles?: IIIFTileSourceOptions["tiles"];
+    /** The sizes of the info.json. */
+    declare sizes?: Array<{ width: number; height: number }>;
+    /** The size of each level, smallest first, when the sizes list matches the levels. */
+    declare levelSizes?: Array<{ width: number; height: number }>;
 
-    /* eslint-disable camelcase */
+    /** @internal The image service URI. */
+    declare _id: string | null;
+    /** @internal */
+    declare "@id"?: string;
+    /** @internal */
+    declare id?: string;
+    /** @internal */
+    declare identifier?: string;
+    /* eslint-disable camelcase -- IIIF 1.x names */
+    /** @internal */
+    declare tile_width?: number;
+    /** @internal */
+    declare tile_height?: number;
+    /* eslint-enable camelcase */
+    /** @internal Tile size by scale factor, when the tiles entries differ. */
+    declare tileSizePerScaleFactor?: Record<number, Size>;
+    /** @internal Set when the service can only serve whole images at the listed sizes. */
+    declare emulateLegacyImagePyramid?: boolean;
+    /** @internal The legacy pyramid of an emulated service. */
+    declare levels: LegacyTileSourceLevel[] | undefined;
+    /** @internal Private helpers, exposed for tests. */
+    declare __testonly__: {
+        canBeTiled: typeof canBeTiled;
+        constructLevels: typeof constructLevels;
+    };
 
-    $.extend( true, this, options );
+    constructor( options: IIIFTileSourceOptions ) {
 
-    /* Normalizes v3-style 'id' keys to an "_id" internal property */
-    this._id = this["@id"] || this["id"] || this['identifier'] || null;
+        /* eslint-disable camelcase */
 
-    if ( !( this.height && this.width && this._id) ) {
-        throw new Error( 'IIIF required parameters (width, height, or id) not provided.' );
-    }
+        const config = options as IIIFConfig;
 
-    options.tileSizePerScaleFactor = {};
+        $.extend( true, this, options );
 
-    this.tileFormat = this.tileFormat || 'jpg';
+        /* Normalizes v3-style 'id' keys to an "_id" internal property */
+        this._id = this["@id"] || this["id"] || this['identifier'] || null;
 
-    this.version = options.version;
-
-    if ( this.tileQuality ) {
-        warnIfUnknownQuality( this.tileQuality, this.version, options );
-    }
-
-    this.isLevel0 = checkLevel0( options );
-
-    // N.B. 2.0 renamed scale_factors to scaleFactors
-    if ( this.tile_width && this.tile_height ) {
-        options.tileWidth = this.tile_width;
-        options.tileHeight = this.tile_height;
-    } else if ( this.tile_width ) {
-        options.tileSize = this.tile_width;
-    } else if ( this.tile_height ) {
-        options.tileSize = this.tile_height;
-    } else if ( this.tiles ) {
-        // Version 2.0 forwards
-        if ( this.tiles.length === 1 ) {
-            options.tileWidth  = this.tiles[0].width;
-            // Use height if provided, otherwise assume square tiles and use width.
-            options.tileHeight = this.tiles[0].height || this.tiles[0].width;
-            this.scale_factors = this.tiles[0].scaleFactors;
-        } else {
-            // Multiple tile sizes at different levels
-            this.scale_factors = [];
-            for (let t = 0; t < this.tiles.length; t++ ) {
-                for (let sf = 0; sf < this.tiles[t].scaleFactors.length; sf++) {
-                    const scaleFactor = this.tiles[t].scaleFactors[sf];
-                    this.scale_factors.push(scaleFactor);
-                    options.tileSizePerScaleFactor[scaleFactor] = {
-                        width: this.tiles[t].width,
-                        height: this.tiles[t].height || this.tiles[t].width
-                    };
-                }
-            }
-        }
-    } else if ( canBeTiled(options) ) {
-        // use the largest of tileOptions that is smaller than the short dimension
-        const shortDim = Math.min( this.height, this.width );
-        const tileOptions = [256, 512, 1024];
-        const smallerTiles = [];
-
-        for ( let c = 0; c < tileOptions.length; c++ ) {
-            if ( tileOptions[c] <= shortDim ) {
-                smallerTiles.push( tileOptions[c] );
-            }
+        if ( !( this.height && this.width && this._id) ) {
+            throw new Error( 'IIIF required parameters (width, height, or id) not provided.' );
         }
 
-        if ( smallerTiles.length > 0 ) {
-            options.tileSize = Math.max.apply( null, smallerTiles );
-        } else {
-            // If we're smaller than 256, just use the short side.
-            options.tileSize = shortDim;
-        }
-    } else if (this.sizes && this.sizes.length > 0) {
-        // This info.json can't be tiled, but we can still construct a legacy pyramid from the sizes array.
-        // In this mode, IIIFTileSource will call functions from the abstract baseTileSource or the
-        // LegacyTileSource instead of performing IIIF tiling.
-        this.emulateLegacyImagePyramid = true;
+        config.tileSizePerScaleFactor = {};
 
-        options.levels = constructLevels( this );
-        // use the largest available size to define tiles
-        $.extend( true, options, {
-            width: options.levels[ options.levels.length - 1 ].width,
-            height: options.levels[ options.levels.length - 1 ].height,
-            tileSize: Math.max( options.height, options.width ),
-            tileOverlap: 0,
-            minLevel: 0,
-            maxLevel: options.levels.length - 1
-        });
-        this.levels = options.levels;
-    } else {
-        $.console.error("Nothing in the info.json to construct image pyramids from");
-    }
+        this.tileFormat = this.tileFormat || 'jpg';
 
-    if (!options.maxLevel && !this.emulateLegacyImagePyramid) {
-        if (!this.scale_factors) {
-            options.maxLevel = Number(Math.round(Math.log(Math.max(this.width, this.height), 2)));
-        } else {
-            const maxScaleFactor = Math.max.apply(null, this.scale_factors);
-            options.maxLevel = Math.round(Math.log(maxScaleFactor) * Math.LOG2E);
-        }
-    }
+        this.version = options.version as number;
 
-    // Create an array with precise resolution sizes if these have been supplied through the 'sizes' object
-    if( this.sizes && this.sizes.length > 0 ) {
-        let sizeLength = this.sizes.length;
-
-        // Create a copy of the sizes list and sort in ascending order
-        const sortedSizes = this.sizes.slice().sort(( size1, size2 ) => size1.width - size2.width);
-
-        // List may or may not include the full resolution size (should be last after sorting): add it if necessary
-        if( sortedSizes[sizeLength - 1].width < this.width && sortedSizes[sizeLength - 1].height < this.height ) {
-            sortedSizes.push( {width: this.width, height: this.height} );
-            sizeLength++;
+        if ( this.tileQuality ) {
+            warnIfUnknownQuality( this.tileQuality, this.version, options );
         }
 
-        // Only try to use 'sizes' if the number of dimensions within exactly matches the number of resolution levels (maxLevel+1)
-        if ( sizeLength === options.maxLevel + 1 ) {
+        this.isLevel0 = checkLevel0( options );
 
-            // If we have a list of scaleFactors, make sure each of our sizes really corresponds to the listed scales
-            let isResolutionList = 1;
-            if ( this.scale_factors && this.scale_factors.length === sizeLength ) {
-                for ( let i = 0; i < sizeLength; i++ ) {
-                    const factor = this.scale_factors[sizeLength - i - 1]; // Scale factor order is inverted
-                    if ( Math.round( this.width / sortedSizes[i].width ) !== factor ||
-                         Math.round( this.height / sortedSizes[i].height ) !== factor ) {
-                        isResolutionList = 0;
-                        break;
+        // N.B. 2.0 renamed scale_factors to scaleFactors
+        if ( this.tile_width && this.tile_height ) {
+            config.tileWidth = this.tile_width;
+            config.tileHeight = this.tile_height;
+        } else if ( this.tile_width ) {
+            config.tileSize = this.tile_width;
+        } else if ( this.tile_height ) {
+            config.tileSize = this.tile_height;
+        } else if ( this.tiles ) {
+            // Version 2.0 forwards
+            if ( this.tiles.length === 1 ) {
+                config.tileWidth  = this.tiles[0].width;
+                // Use height if provided, otherwise assume square tiles and use width.
+                config.tileHeight = this.tiles[0].height || this.tiles[0].width;
+                this.scale_factors = this.tiles[0].scaleFactors;
+            } else {
+                // Multiple tile sizes at different levels
+                this.scale_factors = [];
+                for (let t = 0; t < this.tiles.length; t++ ) {
+                    for (let sf = 0; sf < this.tiles[t].scaleFactors.length; sf++) {
+                        const scaleFactor = this.tiles[t].scaleFactors[sf];
+                        this.scale_factors.push(scaleFactor);
+                        config.tileSizePerScaleFactor[scaleFactor] = {
+                            width: this.tiles[t].width,
+                            height: this.tiles[t].height || this.tiles[t].width
+                        };
                     }
                 }
             }
-            // The 'sizes' array does indeed contain a list of resolution levels, so assign our sorted array
-            if ( isResolutionList === 1 ) {
-                this.levelSizes = sortedSizes;
+        } else if ( canBeTiled(options) ) {
+            // use the largest of tileOptions that is smaller than the short dimension
+            const shortDim = Math.min( this.height, this.width );
+            const tileOptions = [256, 512, 1024];
+            const smallerTiles = [];
+
+            for ( let c = 0; c < tileOptions.length; c++ ) {
+                if ( tileOptions[c] <= shortDim ) {
+                    smallerTiles.push( tileOptions[c] );
+                }
+            }
+
+            if ( smallerTiles.length > 0 ) {
+                config.tileSize = Math.max.apply( null, smallerTiles );
+            } else {
+                // If we're smaller than 256, just use the short side.
+                config.tileSize = shortDim;
+            }
+        } else if (this.sizes && this.sizes.length > 0) {
+            // This info.json can't be tiled, but we can still construct a legacy pyramid from the sizes array.
+            // In this mode, IIIFTileSource will call functions from the abstract baseTileSource or the
+            // LegacyTileSource instead of performing IIIF tiling.
+            this.emulateLegacyImagePyramid = true;
+
+            config.levels = constructLevels( this );
+            // use the largest available size to define tiles
+            $.extend( true, config, {
+                width: config.levels[ config.levels.length - 1 ].width,
+                height: config.levels[ config.levels.length - 1 ].height,
+                tileSize: Math.max( config.height as number, config.width as number ),
+                tileOverlap: 0,
+                minLevel: 0,
+                maxLevel: config.levels.length - 1
+            });
+            this.levels = config.levels;
+        } else {
+            $.console.error("Nothing in the info.json to construct image pyramids from");
+        }
+
+        if (!config.maxLevel && !this.emulateLegacyImagePyramid) {
+            if (!this.scale_factors) {
+                // (The JS passed a second argument, 2, which Math.log ignores:
+                // this is the natural log.)
+                config.maxLevel = Number(Math.round(Math.log(Math.max(this.width, this.height))));
+            } else {
+                const maxScaleFactor = Math.max.apply(null, this.scale_factors);
+                config.maxLevel = Math.round(Math.log(maxScaleFactor) * Math.LOG2E);
             }
         }
+
+        // Create an array with precise resolution sizes if these have been supplied through the 'sizes' object
+        if( this.sizes && this.sizes.length > 0 ) {
+            let sizeLength = this.sizes.length;
+
+            // Create a copy of the sizes list and sort in ascending order
+            const sortedSizes = this.sizes.slice().sort(( size1, size2 ) => size1.width - size2.width);
+
+            // List may or may not include the full resolution size (should be last after sorting): add it if necessary
+            if( sortedSizes[sizeLength - 1].width < this.width && sortedSizes[sizeLength - 1].height < this.height ) {
+                sortedSizes.push( {width: this.width, height: this.height} );
+                sizeLength++;
+            }
+
+            // Only try to use 'sizes' if the number of dimensions within exactly matches the number of resolution levels (maxLevel+1)
+            if ( sizeLength === ( config.maxLevel as number ) + 1 ) {
+
+                // If we have a list of scaleFactors, make sure each of our sizes really corresponds to the listed scales
+                let isResolutionList = 1;
+                if ( this.scale_factors && this.scale_factors.length === sizeLength ) {
+                    for ( let i = 0; i < sizeLength; i++ ) {
+                        const factor = this.scale_factors[sizeLength - i - 1]; // Scale factor order is inverted
+                        if ( Math.round( this.width / sortedSizes[i].width ) !== factor ||
+                             Math.round( this.height / sortedSizes[i].height ) !== factor ) {
+                            isResolutionList = 0;
+                            break;
+                        }
+                    }
+                }
+                // The 'sizes' array does indeed contain a list of resolution levels, so assign our sorted array
+                if ( isResolutionList === 1 ) {
+                    this.levelSizes = sortedSizes;
+                }
+            }
+        }
+
+        callAsFunction( TileSource, this, [ options ] );
+        /* eslint-enable camelcase */
     }
 
-    $.TileSource.apply( this, [ options ] );
-};
-
-$.extend( $.IIIFTileSource.prototype, $.TileSource.prototype, /** @lends OpenSeadragon.IIIFTileSource.prototype */{
     /**
      * Determine if the data and/or url imply the image service is supported by
      * this tile source.
@@ -210,8 +322,8 @@ $.extend( $.IIIFTileSource.prototype, $.TileSource.prototype, /** @lends OpenSea
      * @param {Object|Array} data
      * @param {String} [url] - url
      */
-
-    supports: function( data, url ) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the TileSource signature
+    supports( data: any, url?: string ): boolean {
         // Version 2.0 and forwards
         if (data.protocol && data.protocol === 'http://iiif.io/api/image') {
             return true;
@@ -238,7 +350,7 @@ $.extend( $.IIIFTileSource.prototype, $.TileSource.prototype, /** @lends OpenSea
         } else {
             return false;
         }
-    },
+    }
 
     /**
      * A static function used to prepare an incoming IIIF Image API info.json
@@ -266,27 +378,34 @@ $.extend( $.IIIFTileSource.prototype, $.TileSource.prototype, /** @lends OpenSea
      *   }]
      * }
      */
-    configure: function( data, url, postData ){
+    configure(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the TileSource signature
+        data: string | object | any[] | Document,
+        url?: string,
+        postData?: string
+    ): ConfigureOptions {
         // Try to deduce our version and fake it upwards if needed
         if ( !$.isPlainObject(data) ) {
-            const options = configureFromXml10( data );
+            const options = configureFromXml10( data as Document );
             options['@context'] = "http://iiif.io/api/image/1.0/context.json";
-            options["@id"] = url.replace('/info.xml', '');
+            options["@id"] = ( url as string ).replace('/info.xml', '');
             options.version = 1;
             return options;
         } else {
-            if ( !data['@context'] ) {
-                data['@context'] = 'http://iiif.io/api/image/1.0/context.json';
-                data["@id"] = url.replace('/info.json', '');
-                data.version = 1;
+            const info = data as IIIFTileSourceOptions;
+            if ( !info['@context'] ) {
+                info['@context'] = 'http://iiif.io/api/image/1.0/context.json';
+                info["@id"] = ( url as string ).replace('/info.json', '');
+                info.version = 1;
             } else {
-                let context = data['@context'];
+                let context = info['@context'];
                 if (Array.isArray(context)) {
                     for (let i = 0; i < context.length; i++) {
-                        if (typeof context[i] === 'string' &&
-                            ( /^http:\/\/iiif\.io\/api\/image\/[1-3]\/context\.json$/.test(context[i]) ||
-                            context[i] === 'http://library.stanford.edu/iiif/image-api/1.1/context.json' ) ) {
-                            context = context[i];
+                        const entry = context[i];
+                        if (typeof entry === 'string' &&
+                            ( /^http:\/\/iiif\.io\/api\/image\/[1-3]\/context\.json$/.test(entry) ||
+                            entry === 'http://library.stanford.edu/iiif/image-api/1.1/context.json' ) ) {
+                            context = entry;
                             break;
                         }
                     }
@@ -294,40 +413,40 @@ $.extend( $.IIIFTileSource.prototype, $.TileSource.prototype, /** @lends OpenSea
                 switch (context) {
                     case 'http://iiif.io/api/image/1/context.json':
                     case 'http://library.stanford.edu/iiif/image-api/1.1/context.json':
-                        data.version = 1;
+                        info.version = 1;
                         break;
                     case 'http://iiif.io/api/image/2/context.json':
-                        data.version = 2;
+                        info.version = 2;
                         break;
                     case 'http://iiif.io/api/image/3/context.json':
-                        data.version = 3;
+                        info.version = 3;
                         break;
                     default:
                         $.console.error('Data has a @context property which contains no known IIIF context URI.');
                 }
             }
 
-            if (data.preferredFormats) {
-                for (let f = 0; f < data.preferredFormats.length; f++ ) {
-                    if ( $.imageFormatSupported(data.preferredFormats[f]) ) {
-                        data.tileFormat = data.preferredFormats[f];
+            if (info.preferredFormats) {
+                for (let f = 0; f < info.preferredFormats.length; f++ ) {
+                    if ( $.imageFormatSupported(info.preferredFormats[f]) ) {
+                        info.tileFormat = info.preferredFormats[f];
                         break;
                     }
                 }
             }
-            return data;
+            return info;
         }
-    },
+    }
 
     /**
      * Return the tileWidth for the given level.
      * @function
      * @param {Number} level
      */
-    getTileWidth: function( level ) {
+    getTileWidth( level: number ): number {
 
         if(this.emulateLegacyImagePyramid) {
-            return $.TileSource.prototype.getTileWidth.call(this, level);
+            return TileSource.prototype.getTileWidth.call(this, level);
         }
 
         const scaleFactor = Math.pow(2, this.maxLevel - level);
@@ -336,17 +455,17 @@ $.extend( $.IIIFTileSource.prototype, $.TileSource.prototype, /** @lends OpenSea
             return this.tileSizePerScaleFactor[scaleFactor].width;
         }
         return this._tileWidth;
-    },
+    }
 
     /**
      * Return the tileHeight for the given level.
      * @function
      * @param {Number} level
      */
-    getTileHeight: function( level ) {
+    getTileHeight( level: number ): number {
 
         if(this.emulateLegacyImagePyramid) {
-            return $.TileSource.prototype.getTileHeight.call(this, level);
+            return TileSource.prototype.getTileHeight.call(this, level);
         }
 
         const scaleFactor = Math.pow(2, this.maxLevel - level);
@@ -355,32 +474,33 @@ $.extend( $.IIIFTileSource.prototype, $.TileSource.prototype, /** @lends OpenSea
             return this.tileSizePerScaleFactor[scaleFactor].height;
         }
         return this._tileHeight;
-    },
+    }
 
     /**
      * @function
      * @param {Number} level
      */
-    getLevelScale: function ( level ) {
+    getLevelScale( level: number ): number {
 
         if(this.emulateLegacyImagePyramid) {
+            const levels = this.levels as LegacyTileSourceLevel[];
             let levelScale = NaN;
-            if (this.levels.length > 0 && level >= this.minLevel && level <= this.maxLevel) {
+            if (levels.length > 0 && level >= this.minLevel && level <= this.maxLevel) {
                 levelScale =
-                    this.levels[level].width /
-                    this.levels[this.maxLevel].width;
+                    levels[level].width /
+                    levels[this.maxLevel].width;
             }
             return levelScale;
         }
 
-        return $.TileSource.prototype.getLevelScale.call(this, level);
-    },
+        return TileSource.prototype.getLevelScale.call(this, level);
+    }
 
     /**
      * @function
      * @param {Number} level
      */
-    getNumTiles: function( level ) {
+    getNumTiles( level: number ): $.Point {
 
         if(this.emulateLegacyImagePyramid) {
             const scale = this.getLevelScale(level);
@@ -400,9 +520,9 @@ $.extend( $.IIIFTileSource.prototype, $.TileSource.prototype, /** @lends OpenSea
         }
         // Otherwise call default TileSource->getNumTiles() function
         else {
-            return $.TileSource.prototype.getNumTiles.call(this, level);
+            return TileSource.prototype.getNumTiles.call(this, level);
         }
-    },
+    }
 
 
     /**
@@ -410,7 +530,7 @@ $.extend( $.IIIFTileSource.prototype, $.TileSource.prototype, /** @lends OpenSea
      * @param {Number} level
      * @param {OpenSeadragon.Point} point
      */
-    getTileAtPoint: function( level, point ) {
+    getTileAtPoint( level: number, point: $.Point ): $.Point {
 
         if(this.emulateLegacyImagePyramid) {
             return new $.Point(0, 0);
@@ -444,8 +564,8 @@ $.extend( $.IIIFTileSource.prototype, $.TileSource.prototype, /** @lends OpenSea
         }
 
         // Otherwise call default TileSource->getTileAtPoint() function
-        return $.TileSource.prototype.getTileAtPoint.call(this, level, point);
-    },
+        return TileSource.prototype.getTileAtPoint.call(this, level, point);
+    }
 
 
     /**
@@ -457,14 +577,16 @@ $.extend( $.IIIFTileSource.prototype, $.TileSource.prototype, /** @lends OpenSea
      * @param {Number} y
      * @throws {Error}
      */
-    getTileUrl: function( level, x, y ){
+    getTileUrl( level: number, x: number, y: number ): string {
 
         if(this.emulateLegacyImagePyramid) {
+            const levels = this.levels as LegacyTileSourceLevel[];
             let url = null;
-            if ( this.levels.length > 0 && level >= this.minLevel && level <= this.maxLevel ) {
-                url = this.levels[ level ].url;
+            if ( levels.length > 0 && level >= this.minLevel && level <= this.maxLevel ) {
+                url = levels[ level ].url;
             }
-            return url;
+            // null for a level outside the pyramid, which the declared type has never included.
+            return url as string;
         }
 
         //# constants
@@ -476,19 +598,8 @@ $.extend( $.IIIFTileSource.prototype, $.TileSource.prototype, /** @lends OpenSea
         let levelHeight;
 
             //## iiif region
-        let tileWidth;
-        let tileHeight;
-        let iiifTileSizeWidth;
-        let iiifTileSizeHeight;
         let iiifRegion;
-        let iiifTileX;
-        let iiifTileY;
-        let iiifTileW;
-        let iiifTileH;
         let iiifSize;
-        let iiifSizeW;
-        let iiifSizeH;
-        let iiifQuality;
 
         // Use supplied list of scaled resolution sizes if these exist
         if( this.levelSizes ) {
@@ -501,10 +612,10 @@ $.extend( $.IIIFTileSource.prototype, $.TileSource.prototype, /** @lends OpenSea
             levelHeight = Math.ceil( this.height * scale );
         }
 
-        tileWidth = this.getTileWidth(level);
-        tileHeight = this.getTileHeight(level);
-        iiifTileSizeWidth = Math.round( tileWidth / scale );
-        iiifTileSizeHeight = Math.round( tileHeight / scale );
+        const tileWidth = this.getTileWidth(level);
+        const tileHeight = this.getTileHeight(level);
+        const iiifTileSizeWidth = Math.round( tileWidth / scale );
+        const iiifTileSizeHeight = Math.round( tileHeight / scale );
         let quality;
         if ( this.tileQuality ) {
             quality = this.tileQuality;
@@ -513,7 +624,7 @@ $.extend( $.IIIFTileSource.prototype, $.TileSource.prototype, /** @lends OpenSea
         } else {
             quality = "default";
         }
-        iiifQuality = quality + "." + this.tileFormat;
+        const iiifQuality = quality + "." + this.tileFormat;
         if ( levelWidth < tileWidth && levelHeight < tileHeight ){
             if ( this.version === 2 && levelWidth === this.width ) {
                 iiifSize = "full";
@@ -526,17 +637,17 @@ $.extend( $.IIIFTileSource.prototype, $.TileSource.prototype, /** @lends OpenSea
             }
             iiifRegion = 'full';
         } else {
-            iiifTileX = x * iiifTileSizeWidth;
-            iiifTileY = y * iiifTileSizeHeight;
-            iiifTileW = Math.min( iiifTileSizeWidth, this.width - iiifTileX );
-            iiifTileH = Math.min( iiifTileSizeHeight, this.height - iiifTileY );
+            const iiifTileX = x * iiifTileSizeWidth;
+            const iiifTileY = y * iiifTileSizeHeight;
+            const iiifTileW = Math.min( iiifTileSizeWidth, this.width - iiifTileX );
+            const iiifTileH = Math.min( iiifTileSizeHeight, this.height - iiifTileY );
             if ( x === 0 && y === 0 && iiifTileW === this.width && iiifTileH === this.height ) {
                 iiifRegion = "full";
             } else {
                 iiifRegion = [ iiifTileX, iiifTileY, iiifTileW, iiifTileH ].join( ',' );
             }
-            iiifSizeW = Math.min( tileWidth, levelWidth - (x * tileWidth) );
-            iiifSizeH = Math.min( tileHeight, levelHeight - (y * tileHeight) );
+            const iiifSizeW = Math.min( tileWidth, levelWidth - (x * tileWidth) );
+            const iiifSizeH = Math.min( tileHeight, levelHeight - (y * tileHeight) );
             if ( this.version === 2 && iiifSizeW === this.width ) {
                 iiifSize = "full";
             } else if ( this.version === 3 && iiifSizeW === this.width && iiifSizeH === this.height ) {
@@ -550,182 +661,186 @@ $.extend( $.IIIFTileSource.prototype, $.TileSource.prototype, /** @lends OpenSea
         const uri = [ this._id, iiifRegion, iiifSize, IIIF_ROTATION, iiifQuality ].join( '/' );
 
         return uri;
-    },
+    }
 
     /**
      * Equality comparator
      */
-    equals: function(otherSource) {
-        return otherSource && this._id === otherSource._id;
-    },
-
-    __testonly__: {
-        canBeTiled: canBeTiled,
-        constructLevels: constructLevels
+    equals( otherSource: TileSource ): boolean {
+        return !!otherSource && this._id === ( otherSource as IIIFTileSource )._id;
     }
+}
 
-  });
+/**
+ * Determine whether we have a level 0 compliance profile
+ * @function
+ * @param {Object} options
+ * @param {Array|String} options.profile
+ * @returns {Boolean}
+ */
+function checkLevel0 ( options: IIIFTileSourceOptions ): boolean {
+    const level0Profiles = [
+        "http://library.stanford.edu/iiif/image-api/compliance.html#level0",
+        "http://library.stanford.edu/iiif/image-api/1.1/compliance.html#level0",
+        "http://iiif.io/api/image/2/level0.json",
+        "level0",
+        "https://iiif.io/api/image/3/level0.json"
+    ];
+    const profileLevel = Array.isArray(options.profile) ? options.profile[0] : options.profile;
+    const isLevel0 = (level0Profiles.indexOf(profileLevel as string) !== -1);
+    return isLevel0;
+}
 
-    /**
-     * Determine whether we have a level 0 compliance profile
-     * @function
-     * @param {Object} options
-     * @param {Array|String} options.profile
-     * @returns {Boolean}
-     */
-    function checkLevel0 ( options ) {
-        const level0Profiles = [
-            "http://library.stanford.edu/iiif/image-api/compliance.html#level0",
-            "http://library.stanford.edu/iiif/image-api/1.1/compliance.html#level0",
-            "http://iiif.io/api/image/2/level0.json",
-            "level0",
-            "https://iiif.io/api/image/3/level0.json"
-        ];
-        const profileLevel = Array.isArray(options.profile) ? options.profile[0] : options.profile;
-        const isLevel0 = (level0Profiles.indexOf(profileLevel) !== -1);
-        return isLevel0;
+
+/**
+ * Determine whether arbitrary tile requests can be made against a service with the given profile
+ * @function
+ * @param {Object} options
+ * @param {Array|String} options.profile
+ * @param {Number} options.version
+ * @param {String[]} options.extraFeatures
+ * @returns {Boolean}
+ */
+function canBeTiled ( options: IIIFTileSourceOptions ): boolean {
+    const isLevel0 = checkLevel0( options );
+    let hasCanonicalSizeFeature = false;
+    const profile = options.profile as Array<string | { supports?: string[] }>;
+    if ( options.version === 2 && profile.length > 1 && ( profile[1] as { supports?: string[] } ).supports ) {
+        hasCanonicalSizeFeature = ( ( profile[1] as { supports: string[] } ).supports ).indexOf( "sizeByW" ) !== -1;
     }
-
-
-    /**
-     * Determine whether arbitrary tile requests can be made against a service with the given profile
-     * @function
-     * @param {Object} options
-     * @param {Array|String} options.profile
-     * @param {Number} options.version
-     * @param {String[]} options.extraFeatures
-     * @returns {Boolean}
-     */
-    function canBeTiled ( options ) {
-        const isLevel0 = checkLevel0( options );
-        let hasCanonicalSizeFeature = false;
-        if ( options.version === 2 && options.profile.length > 1 && options.profile[1].supports ) {
-            hasCanonicalSizeFeature = options.profile[1].supports.indexOf( "sizeByW" ) !== -1;
-        }
-        if ( options.version === 3 && options.extraFeatures ) {
-            hasCanonicalSizeFeature = options.extraFeatures.indexOf( "sizeByWh" ) !== -1;
-        }
-        return !isLevel0 || hasCanonicalSizeFeature;
+    if ( options.version === 3 && options.extraFeatures ) {
+        hasCanonicalSizeFeature = options.extraFeatures.indexOf( "sizeByWh" ) !== -1;
     }
+    return !isLevel0 || hasCanonicalSizeFeature;
+}
 
 
-    /**
-     * Build the legacy pyramid URLs (one tile per level)
-     * @function
-     * @param {object} options - infoJson
-     * @throws {Error}
-     */
-    function constructLevels(options) {
-        const levels = [];
-        const quality = options.tileQuality ||
-            (options.version === 1 ? 'native' : 'default');
-        for(let i = 0; i < options.sizes.length; i++) {
-            levels.push({
-                url: options._id + '/full/' + options.sizes[i].width + ',' +
-                    (options.version === 3 ? options.sizes[i].height : '') +
-                    '/0/' + quality + '.' + options.tileFormat,
-                width: options.sizes[i].width,
-                height: options.sizes[i].height
-            });
-        }
-        return levels.sort(function(a, b) {
-            return a.width - b.width;
+/**
+ * Build the legacy pyramid URLs (one tile per level)
+ * @function
+ * @param {object} options - infoJson
+ * @throws {Error}
+ */
+function constructLevels( options: IIIFTileSource ): LegacyTileSourceLevel[] {
+    const levels = [];
+    const sizes = options.sizes as Size[];
+    const quality = options.tileQuality ||
+        (options.version === 1 ? 'native' : 'default');
+    for(let i = 0; i < sizes.length; i++) {
+        levels.push({
+            url: options._id + '/full/' + sizes[i].width + ',' +
+                (options.version === 3 ? sizes[i].height : '') +
+                '/0/' + quality + '.' + options.tileFormat,
+            width: sizes[i].width,
+            height: sizes[i].height
         });
     }
+    return levels.sort(function(a, b) {
+        return a.width - b.width;
+    });
+}
 
 
-    /**
-     * Collect IIIF qualities the server may accept for a given info.json.
-     * Combines the spec-defined set for the API version with any qualities
-     * advertised by the server (profile.qualities for v2, extraQualities for v3).
-     * @function
-     * @param {Number} version
-     * @param {Object} options - the info.json data
-     * @returns {String[]}
-     */
-    function getKnownQualities ( version, options ) {
-        const specQualities = version === 1 ?
-            [ 'native', 'color', 'grey', 'bitonal' ] :
-            [ 'default', 'color', 'gray', 'bitonal' ];
-        const advertised = [];
-        if ( version === 2 && Array.isArray(options.profile) ) {
-            for ( let i = 1; i < options.profile.length; i++ ) {
-                const entry = options.profile[i];
-                if ( entry && Array.isArray(entry.qualities) ) {
-                    advertised.push.apply(advertised, entry.qualities);
-                }
-            }
-        }
-        if ( version === 3 && Array.isArray(options.extraQualities) ) {
-            advertised.push.apply(advertised, options.extraQualities);
-        }
-        return specQualities.concat(advertised);
-    }
-
-    /**
-     * Emit a console warning if tileQuality is not in the set of known
-     * qualities for this server. Does not throw; the value is still used.
-     * @function
-     */
-    function warnIfUnknownQuality ( quality, version, options ) {
-        const known = getKnownQualities(version, options);
-        if ( known.indexOf(quality) === -1 ) {
-            $.console.warn(
-                "[IIIFTileSource] tileQuality '%s' is not in the set of " +
-                "qualities known for this image (%s). The request will still " +
-                "be sent; the server may reject it.",
-                quality,
-                known.join(', ')
-            );
-        }
-    }
-
-    function configureFromXml10(xmlDoc) {
-        //parse the xml
-        if ( !xmlDoc || !xmlDoc.documentElement ) {
-            throw new Error( $.getString( "Errors.Xml" ) );
-        }
-
-        const root            = xmlDoc.documentElement;
-        const rootName        = root.tagName;
-        let configuration;
-
-        if ( rootName === "info" ) {
-            try {
-                configuration = {};
-                parseXML10( root, configuration );
-                return configuration;
-
-            } catch ( e ) {
-                throw (e instanceof Error) ?
-                    e :
-                    new Error( $.getString("Errors.IIIF") );
-            }
-        }
-        throw new Error( $.getString( "Errors.IIIF" ) );
-    }
-
-    function parseXML10( node, configuration, property ) {
-        if ( node.nodeType === 3 && property ) {//text node
-            let value = node.nodeValue.trim();
-            if( value.match(/^\d*$/)){
-                value = Number( value );
-            }
-            if( !configuration[ property ] ){
-                configuration[ property ] = value;
-            }else{
-                if( !$.isArray( configuration[ property ] ) ){
-                    configuration[ property ] = [ configuration[ property ] ];
-                }
-                configuration[ property ].push( value );
-            }
-        } else if( node.nodeType === 1 ){
-            for( let i = 0; i < node.childNodes.length; i++ ){
-                parseXML10( node.childNodes[ i ], configuration, node.nodeName );
+/**
+ * Collect IIIF qualities the server may accept for a given info.json.
+ * Combines the spec-defined set for the API version with any qualities
+ * advertised by the server (profile.qualities for v2, extraQualities for v3).
+ * @function
+ * @param {Number} version
+ * @param {Object} options - the info.json data
+ * @returns {String[]}
+ */
+function getKnownQualities ( version: number, options: IIIFTileSourceOptions ): string[] {
+    const specQualities = version === 1 ?
+        [ 'native', 'color', 'grey', 'bitonal' ] :
+        [ 'default', 'color', 'gray', 'bitonal' ];
+    const advertised: string[] = [];
+    if ( version === 2 && Array.isArray(options.profile) ) {
+        for ( let i = 1; i < options.profile.length; i++ ) {
+            const entry = options.profile[i];
+            if ( entry && typeof entry === 'object' && Array.isArray(entry.qualities) ) {
+                // eslint-disable-next-line prefer-spread -- spread would need two more ES5 helpers
+                advertised.push.apply(advertised, entry.qualities);
             }
         }
     }
+    if ( version === 3 && Array.isArray(options.extraQualities) ) {
+        // eslint-disable-next-line prefer-spread -- spread would need two more ES5 helpers
+        advertised.push.apply(advertised, options.extraQualities);
+    }
+    return specQualities.concat(advertised);
+}
 
+/**
+ * Emit a console warning if tileQuality is not in the set of known
+ * qualities for this server. Does not throw; the value is still used.
+ * @function
+ */
+function warnIfUnknownQuality ( quality: string, version: number, options: IIIFTileSourceOptions ): void {
+    const known = getKnownQualities(version, options);
+    if ( known.indexOf(quality) === -1 ) {
+        $.console.warn(
+            "[IIIFTileSource] tileQuality '%s' is not in the set of " +
+            "qualities known for this image (%s). The request will still " +
+            "be sent; the server may reject it.",
+            quality,
+            known.join(', ')
+        );
+    }
+}
 
+function configureFromXml10( xmlDoc: Document ): Record<string, unknown> {
+    //parse the xml
+    if ( !xmlDoc || !xmlDoc.documentElement ) {
+        throw new Error( $.getString( "Errors.Xml" ) );
+    }
 
-}( OpenSeadragon ));
+    const root            = xmlDoc.documentElement;
+    const rootName        = root.tagName;
+    let configuration;
+
+    if ( rootName === "info" ) {
+        try {
+            configuration = {};
+            parseXML10( root, configuration );
+            return configuration;
+
+        } catch ( e ) {
+            throw (e instanceof Error) ?
+                e :
+                new Error( $.getString("Errors.IIIF") );
+        }
+    }
+    throw new Error( $.getString( "Errors.IIIF" ) );
+}
+
+function parseXML10( node: Node, configuration: Record<string, unknown>, property?: string ): void {
+    if ( node.nodeType === 3 && property ) {//text node
+        let value: string | number = ( node.nodeValue as string ).trim();
+        if( value.match(/^\d*$/)){
+            value = Number( value );
+        }
+        if( !configuration[ property ] ){
+            configuration[ property ] = value;
+        }else{
+            if( !$.isArray( configuration[ property ] ) ){
+                configuration[ property ] = [ configuration[ property ] ];
+            }
+            ( configuration[ property ] as unknown[] ).push( value );
+        }
+    } else if( node.nodeType === 1 ){
+        for( let i = 0; i < node.childNodes.length; i++ ){
+            parseXML10( node.childNodes[ i ], configuration, node.nodeName );
+        }
+    }
+}
+
+IIIFTileSource.prototype.__testonly__ = {
+    canBeTiled: canBeTiled,
+    constructLevels: constructLevels
+};
+
+// The JS copied the TileSource prototype (with the EventSource methods it
+// owns) under its own methods.
+mixInMissing( IIIFTileSource, TileSource );
+$.IIIFTileSource = IIIFTileSource;
