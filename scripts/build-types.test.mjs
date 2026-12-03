@@ -97,6 +97,20 @@ test("a source with several exports is inlined once", () => {
     assert.doesNotMatch(output, /TS\$/);
 });
 
+test("a type-only alias for an interface exported next to a value", () => {
+    emit("place", "export interface PlaceFlags {\n    isTop: boolean;\n}\n" +
+        "export declare const Place: Readonly<{\n    readonly A: 0;\n}>;\n" +
+        "export type Place = 0;\n");
+    const output = inlineGeneratedDeclarations(handWritten(
+        ['import { Place as TS$Place, PlaceFlags as TS$PlaceFlags } from "../src/place";'],
+        ["var Place: typeof TS$Place;", "type Place = TS$Place;", "type PlaceFlags = TS$PlaceFlags;"]
+    ), emittedDir);
+    assert.match(output, /^ {4}interface PlaceFlags \{$/m);
+    assert.match(output, /^ {4}const Place: Readonly<\{$/m);
+    assert.equal(output.match(/interface PlaceFlags/g).length, 1);
+    assert.doesNotMatch(output, /TS\$/);
+});
+
 test("a missing alias is an error", () => {
     emit("foo", "export declare class Foo {}\n");
     assert.throws(() => inlineGeneratedDeclarations(handWritten(

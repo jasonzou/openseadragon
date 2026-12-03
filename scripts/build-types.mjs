@@ -40,17 +40,16 @@ function readDeclarations(file) {
 //     type X = TS$X;                              (a class or an enum object,)
 //     type X<K = any> = TS$X<K>;                  (a generic class,)
 //                                                 (or no type line: a function)
-// optionally followed by a namespace of type aliases for nested types, e.g.
+// or the type line alone, for an interface or a type. Either may be followed
+// by a namespace of type aliases for nested types, e.g.
 // `namespace X { type Node<K = any> = TS$X.Node<K>; }`. The generated
 // declarations contain the real class, enum object, function or namespace.
 function aliasBlock(name) {
     const id = name.replace(/\$/g, "\\$");
-    return new RegExp(
-        "^    var " + id + ": typeof TS\\$" + id + ";\\n" +
-        "(?:    type " + id + "(?:<[^\\n]*>)? = TS\\$" + id + "(?:<[^\\n]*>)?;\\n)?" +
-        "(?:    namespace " + id + " \\{\\n(?:        [^\\n]*\\n)*?    \\}\\n)?",
-        "m"
-    );
+    const value = "    var " + id + ": typeof TS\\$" + id + ";\\n";
+    const type = "    type " + id + "(?:<[^\\n]*>)? = TS\\$" + id + "(?:<[^\\n]*>)?;\\n";
+    const namespace = "    namespace " + id + " \\{\\n(?:        [^\\n]*\\n)*?    \\}\\n";
+    return new RegExp("^(?:" + value + "(?:" + type + ")?|" + type + ")(?:" + namespace + ")?", "m");
 }
 
 // Replaces, in the hand-written declarations, the alias blocks (see

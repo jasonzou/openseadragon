@@ -7,6 +7,7 @@ import { Rect as TS$Rect } from "../src/rectangle";
 import { DisplayRect as TS$DisplayRect } from "../src/displayrectangle";
 import { Spring as TS$Spring } from "../src/spring";
 import { PriorityQueue as TS$PriorityQueue } from "../src/priorityqueue";
+import { Placement as TS$Placement, PlacementProperties as TS$PlacementProperties } from "../src/placement";
 
 declare namespace OpenSeadragon {
     class Browser {
@@ -75,17 +76,9 @@ declare namespace OpenSeadragon {
 
     const pixelDensityRatio: number;
 
-    enum Placement {
-        CENTER,
-        TOP_LEFT,
-        TOP,
-        TOP_RIGHT,
-        RIGHT,
-        BOTTOM_RIGHT,
-        BOTTOM,
-        BOTTOM_LEFT,
-        LEFT,
-    }
+    var Placement: typeof TS$Placement;
+    type Placement = TS$Placement;
+    type PlacementProperties = TS$PlacementProperties;
 
     class SUBPIXEL_ROUNDING_OCCURRENCES {
         static NEVER: number;
@@ -135,6 +128,9 @@ declare namespace OpenSeadragon {
      * first object, or the second when the first is `true` for a deep copy).
      */
     function extend(...objects: any[]): any;
+
+    /** Object.freeze, or the object unchanged where Object.freeze is missing. */
+    function freezeObject<T>(obj: T): Readonly<T>;
 
     function getCssPropertyWithVendorPrefix(property: string): string;
 

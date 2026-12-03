@@ -47,17 +47,6 @@ declare module "../../types/index" {
         let initShaderProgram: (gl: WebGLRenderingContext | WebGL2RenderingContext, vsSource: string, fsSource: string) => WebGLProgram;
     }
 
-    namespace Placement {
-        const properties: Record<number, {
-            isLeft: boolean;
-            isHorizontallyCentered: boolean;
-            isRight: boolean;
-            isTop: boolean;
-            isVerticallyCentered: boolean;
-            isBottom: boolean;
-        }>;
-    }
-
     // ---- instance members ----
     interface Viewer {
         cooperativeGestures: boolean;

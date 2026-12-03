@@ -31,108 +31,126 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-(function($) {
+import $ from "./openseadragon.js";
 
-    /**
-     * An enumeration of positions to anchor an element.
-     * @member Placement
-     * @memberOf OpenSeadragon
-     * @static
-     * @readonly
-     * @property {OpenSeadragon.Placement} CENTER
-     * @property {OpenSeadragon.Placement} TOP_LEFT
-     * @property {OpenSeadragon.Placement} TOP
-     * @property {OpenSeadragon.Placement} TOP_RIGHT
-     * @property {OpenSeadragon.Placement} RIGHT
-     * @property {OpenSeadragon.Placement} BOTTOM_RIGHT
-     * @property {OpenSeadragon.Placement} BOTTOM
-     * @property {OpenSeadragon.Placement} BOTTOM_LEFT
-     * @property {OpenSeadragon.Placement} LEFT
-     */
-    $.Placement = $.freezeObject({
-        CENTER:       0,
-        TOP_LEFT:     1,
-        TOP:          2,
-        TOP_RIGHT:    3,
-        RIGHT:        4,
-        BOTTOM_RIGHT: 5,
-        BOTTOM:       6,
-        BOTTOM_LEFT:  7,
-        LEFT:         8,
-        properties: {
-            0: {
-                isLeft: false,
-                isHorizontallyCentered: true,
-                isRight: false,
-                isTop: false,
-                isVerticallyCentered: true,
-                isBottom: false
-            },
-            1: {
-                isLeft: true,
-                isHorizontallyCentered: false,
-                isRight: false,
-                isTop: true,
-                isVerticallyCentered: false,
-                isBottom: false
-            },
-            2: {
-                isLeft: false,
-                isHorizontallyCentered: true,
-                isRight: false,
-                isTop: true,
-                isVerticallyCentered: false,
-                isBottom: false
-            },
-            3: {
-                isLeft: false,
-                isHorizontallyCentered: false,
-                isRight: true,
-                isTop: true,
-                isVerticallyCentered: false,
-                isBottom: false
-            },
-            4: {
-                isLeft: false,
-                isHorizontallyCentered: false,
-                isRight: true,
-                isTop: false,
-                isVerticallyCentered: true,
-                isBottom: false
-            },
-            5: {
-                isLeft: false,
-                isHorizontallyCentered: false,
-                isRight: true,
-                isTop: false,
-                isVerticallyCentered: false,
-                isBottom: true
-            },
-            6: {
-                isLeft: false,
-                isHorizontallyCentered: true,
-                isRight: false,
-                isTop: false,
-                isVerticallyCentered: false,
-                isBottom: true
-            },
-            7: {
-                isLeft: true,
-                isHorizontallyCentered: false,
-                isRight: false,
-                isTop: false,
-                isVerticallyCentered: false,
-                isBottom: true
-            },
-            8: {
-                isLeft: true,
-                isHorizontallyCentered: false,
-                isRight: false,
-                isTop: false,
-                isVerticallyCentered: true,
-                isBottom: false
-            }
+/**
+ * Where an element anchored at a {@link OpenSeadragon.Placement} sits
+ * relative to its location: one horizontal and one vertical flag is true.
+ */
+export interface PlacementProperties {
+    readonly isLeft: boolean;
+    readonly isHorizontallyCentered: boolean;
+    readonly isRight: boolean;
+    readonly isTop: boolean;
+    readonly isVerticallyCentered: boolean;
+    readonly isBottom: boolean;
+}
+
+/**
+ * An enumeration of positions to anchor an element.
+ * @member Placement
+ * @memberOf OpenSeadragon
+ * @static
+ * @readonly
+ * @property {OpenSeadragon.Placement} CENTER
+ * @property {OpenSeadragon.Placement} TOP_LEFT
+ * @property {OpenSeadragon.Placement} TOP
+ * @property {OpenSeadragon.Placement} TOP_RIGHT
+ * @property {OpenSeadragon.Placement} RIGHT
+ * @property {OpenSeadragon.Placement} BOTTOM_RIGHT
+ * @property {OpenSeadragon.Placement} BOTTOM
+ * @property {OpenSeadragon.Placement} BOTTOM_LEFT
+ * @property {OpenSeadragon.Placement} LEFT
+ * @property {Object<number, OpenSeadragon.PlacementProperties>} properties
+ *     The anchor flags of each position.
+ */
+export const Placement = $.freezeObject({
+    CENTER:       0,
+    TOP_LEFT:     1,
+    TOP:          2,
+    TOP_RIGHT:    3,
+    RIGHT:        4,
+    BOTTOM_RIGHT: 5,
+    BOTTOM:       6,
+    BOTTOM_LEFT:  7,
+    LEFT:         8,
+    properties: {
+        0: {
+            isLeft: false,
+            isHorizontallyCentered: true,
+            isRight: false,
+            isTop: false,
+            isVerticallyCentered: true,
+            isBottom: false
+        },
+        1: {
+            isLeft: true,
+            isHorizontallyCentered: false,
+            isRight: false,
+            isTop: true,
+            isVerticallyCentered: false,
+            isBottom: false
+        },
+        2: {
+            isLeft: false,
+            isHorizontallyCentered: true,
+            isRight: false,
+            isTop: true,
+            isVerticallyCentered: false,
+            isBottom: false
+        },
+        3: {
+            isLeft: false,
+            isHorizontallyCentered: false,
+            isRight: true,
+            isTop: true,
+            isVerticallyCentered: false,
+            isBottom: false
+        },
+        4: {
+            isLeft: false,
+            isHorizontallyCentered: false,
+            isRight: true,
+            isTop: false,
+            isVerticallyCentered: true,
+            isBottom: false
+        },
+        5: {
+            isLeft: false,
+            isHorizontallyCentered: false,
+            isRight: true,
+            isTop: false,
+            isVerticallyCentered: false,
+            isBottom: true
+        },
+        6: {
+            isLeft: false,
+            isHorizontallyCentered: true,
+            isRight: false,
+            isTop: false,
+            isVerticallyCentered: false,
+            isBottom: true
+        },
+        7: {
+            isLeft: true,
+            isHorizontallyCentered: false,
+            isRight: false,
+            isTop: false,
+            isVerticallyCentered: false,
+            isBottom: true
+        },
+        8: {
+            isLeft: true,
+            isHorizontallyCentered: false,
+            isRight: false,
+            isTop: false,
+            isVerticallyCentered: true,
+            isBottom: false
         }
-    });
+    } as Readonly<Record<number, PlacementProperties>>
+} as const);
 
-}(OpenSeadragon));
+/** One of the {@link OpenSeadragon.Placement} positions, 0 to 8. */
+export type Placement = Exclude<(typeof Placement)[keyof typeof Placement], typeof Placement.properties>;
+
+$.Placement = Placement;

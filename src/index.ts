@@ -18,7 +18,7 @@ import "./eventsource.js";
 import "./mousetracker.js";
 import "./control.js";
 import "./controldock.js";
-import "./placement.js";
+import "./placement";
 import "./viewer.js";
 import "./navigator.js";
 import "./strings.js";

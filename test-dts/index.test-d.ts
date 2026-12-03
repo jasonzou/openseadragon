@@ -266,6 +266,18 @@ const _enumTest2 = OpenSeadragon.ControlAnchor.TOP_LEFT;
 const _enumTest3 = OpenSeadragon.Placement.CENTER;
 const _enumTest4 = OpenSeadragon.OverlayRotationMode.EXACT;
 
+// Placement: a frozen object of numbers (value) and their union (type)
+expectType<0>(OpenSeadragon.Placement.CENTER);
+expectAssignable<OpenSeadragon.Placement>(OpenSeadragon.Placement.BOTTOM_LEFT);
+expectAssignable<OpenSeadragon.Placement>(8);
+const placementValue = OpenSeadragon.Placement.LEFT as OpenSeadragon.Placement;
+expectType<0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8>(placementValue);
+expectError(((): OpenSeadragon.Placement => 9)());
+expectError(OpenSeadragon.Placement.CENTER = 1);
+expectType<OpenSeadragon.PlacementProperties>(OpenSeadragon.Placement.properties[OpenSeadragon.Placement.TOP]);
+expectType<boolean>(OpenSeadragon.Placement.properties[placementValue].isHorizontallyCentered);
+expectError(OpenSeadragon.Placement.properties[0].isTop = true);
+
 // PriorityQueue
 const queue = new OpenSeadragon.PriorityQueue<string, number>();
 expectType<void>(queue.insert("item1", 10));
@@ -290,6 +302,7 @@ expectType<any>(cacheRecord.getRenderedContext());
 // Utilities
 expectType<any>(OpenSeadragon.extend({}, { a: 1 }));
 expectType<any>(OpenSeadragon.extend(true, {}, { a: { b: 1 } }, { c: 2 }));
+expectType<Readonly<{ a: number }>>(OpenSeadragon.freezeObject({ a: 1 }));
 expectType<Element>(OpenSeadragon.getElement("id"));
 expectType<OpenSeadragon.Point>(OpenSeadragon.getElementOffset(document.createElement("div")));
 expectType<OpenSeadragon.Point>(OpenSeadragon.getWindowSize());
