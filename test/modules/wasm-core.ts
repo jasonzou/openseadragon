@@ -74,9 +74,15 @@ describe('WasmCore', function() {
         requested = [];
     });
 
-    afterEach(function() {
+    afterEach(async function() {
         window.fetch = realFetch;
         if (viewer) {
+            // Let the tiles in flight finish first: one that completes after
+            // destroy() logs "Ignoring tile ... loaded before reset", which a
+            // slow run delivers into the next test's (reset) warning log.
+            const loader = viewer.imageLoader;
+            await vi.waitFor(() => expect(loader.jobsInProgress, 'tile jobs in flight').toBe(0),
+                { timeout: 5000 });
             viewer.destroy();
             viewer = null;
         }
@@ -135,7 +141,7 @@ describe('WasmCore', function() {
     test('wasm: "auto" fails silently', async function() {
         expect(await loadCore('auto', '/test/data/no-such-folder/'), 'no module').toBe(null);
         expect(OpenSeadragon.wasmStatus().core, 'failed').toBe('failed');
-        expect(testLog.warn.length, 'no warning').toBe(0);
+        expect(Array.from(testLog.warn), 'no warning').toStrictEqual([]);
     });
 
     test('a failed load is retried', async function() {
