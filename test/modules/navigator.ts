@@ -1144,4 +1144,22 @@ describe("navigator", function() {
         await finished;
     });
 
+    test('prototype shape survives the TypeScript conversion', function () {
+        const Ctor = OpenSeadragon.Navigator;
+        expect(typeof Ctor, 'an ES5 constructor function').toBe('function');
+        expect(Ctor.prototype.constructor, 'constructor points at the class').toBe(Ctor);
+
+        // Viewer's and EventSource's methods are own properties of the
+        // prototype, as the old $.extend(Navigator.prototype, ...) made them,
+        // so a prototype copied with OpenSeadragon.extend (the plugin
+        // subclassing pattern) keeps the full API.
+        const copy: Record<string, unknown> = {};
+        OpenSeadragon.extend(copy, Ctor.prototype);
+        expect(typeof copy.update, 'Navigator.update is copied').toBe('function');
+        expect(typeof copy.updateSize, 'Navigator.updateSize is copied').toBe('function');
+        expect(typeof copy.setVisible, 'Viewer.setVisible is copied').toBe('function');
+        expect(typeof copy.destroy, 'Viewer.destroy is copied').toBe('function');
+        expect(typeof copy.addHandler, 'EventSource.addHandler is copied').toBe('function');
+    });
+
 });

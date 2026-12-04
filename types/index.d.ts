@@ -42,6 +42,7 @@ import { World as TS$World, WorldArrangeOptions as TS$WorldArrangeOptions } from
 import { TiledImage as TS$TiledImage, TiledImageInitOptions as TS$TiledImageInitOptions, DrawTileInfo as TS$DrawTileInfo } from "../src/tiledimage";
 import { MouseTracker as TS$MouseTracker, GesturePoint as TS$GesturePoint, GesturePointList as TS$GesturePointList } from "../src/mousetracker";
 import { Viewer as TS$Viewer, RequestDrawerOptions as TS$RequestDrawerOptions } from "../src/viewer";
+import { Navigator as TS$Navigator, NavigatorOptions as TS$NavigatorOptions } from "../src/navigator";
 
 declare namespace OpenSeadragon {
     interface Browser {
@@ -659,14 +660,9 @@ declare namespace OpenSeadragon {
     var GesturePointList: typeof TS$GesturePointList;
     type GesturePointList = TS$GesturePointList;
 
-    class Navigator extends Viewer {
-        setDisplayTransform(rule: string): Navigator;
-        setFlip(state: boolean): Navigator;
-        setHeight(height: number | string): void;
-        setWidth(width: number | string): void;
-        update(viewport?: Viewport): void;
-        updateSize(): void;
-    }
+    var Navigator: typeof TS$Navigator;
+    type Navigator = TS$Navigator;
+    type NavigatorOptions = TS$NavigatorOptions;
 
     var OsmTileSource: typeof TS$OsmTileSource;
     type OsmTileSource = TS$OsmTileSource;

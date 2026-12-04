@@ -41,6 +41,7 @@
 
 import $ from "./openseadragon.js";
 import { EventSource } from "./eventsource";
+import type { NavigatorOptions } from "./navigator";
 import { callAsFunction, keepAccessorsEnumerable, keepEs5PrototypeShape, mixInMissing } from "./internal/inherit";
 import { THIS, _getSafeElemSize } from "./viewer/state";
 import { determineDrawer, getAutoDrawerCandidates, getDrawerTypeString, type DrawerCandidate } from "./viewer/drawers";
@@ -941,7 +942,7 @@ export class Viewer extends EventSource<$.ViewerEventMap> {
 
         //Instantiate a navigator if configured
         if ( this.showNavigator){
-            this.navigator = new $.Navigator(<$.Options>{
+            this.navigator = new $.Navigator({
                 element:           this.navigatorElement,
                 id:                this.navigatorId,
                 position:          this.navigatorPosition,
@@ -966,7 +967,7 @@ export class Viewer extends EventSource<$.ViewerEventMap> {
                 loadTilesWithAjax: this.loadTilesWithAjax,
                 ajaxHeaders:       this.ajaxHeaders,
                 ajaxWithCredentials: this.ajaxWithCredentials,
-            });
+            } as NavigatorOptions);
 
             this.navigator.addOnceHandler('drawer-error', (event) => {
                 $.console.warn(
