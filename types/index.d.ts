@@ -38,6 +38,7 @@ import { Button as TS$Button, ButtonState as TS$ButtonState, ButtonOptions as TS
 import { ReferenceStrip as TS$ReferenceStrip, ReferenceStripOptions as TS$ReferenceStripOptions } from "../src/referencestrip";
 import { ButtonGroup as TS$ButtonGroup, ButtonGroupOptions as TS$ButtonGroupOptions } from "../src/buttongroup";
 import { Viewport as TS$Viewport, ViewportOptions as TS$ViewportOptions, ViewportMargins as TS$ViewportMargins, ConstrainedRect as TS$ConstrainedRect } from "../src/viewport";
+import { World as TS$World, WorldArrangeOptions as TS$WorldArrangeOptions } from "../src/world";
 
 declare namespace OpenSeadragon {
     interface Browser {
@@ -1067,46 +1068,9 @@ declare namespace OpenSeadragon {
     var WebGLDrawer: typeof TS$WebGLDrawer;
     type WebGLDrawer = TS$WebGLDrawer;
 
-    class World extends EventSource<WorldEventMap> {
-        viewer: Viewer;
-
-        constructor(options: { viewer: Viewer });
-        addItem(item: TiledImage, options?: { index?: number }): void;
-        arrange(options: {
-            immediately?: boolean;
-            layout?: "horizontal" | "vertical";
-            rows?: number;
-            columns?: number;
-            tileSize?: number;
-            tileMargin?: number;
-        }): void;
-        draw(): void;
-        getContentFactor(): number;
-        getHomeBounds(): Rect;
-        getIndexOfItem(item: TiledImage): number;
-        getItemAt(id: number): TiledImage;
-        getItemCount(): number;
-        needsDraw(): boolean;
-        removeAll(): void;
-        removeItem(item: TiledImage): void;
-        requestInvalidate(
-            restoreTiles?: boolean,
-            tStamp?: number,
-        ): Promise<any>;
-        requestTileInvalidateEvent(
-            tilesToProcess: Tile[],
-            tStamp: number,
-            restoreTiles?: boolean,
-            _allowTileUnloaded?: boolean,
-            _isFromTileLoad?: boolean,
-        ): Promise<any>;
-        tileSelectionChanged(): boolean;
-        ensureTilesUpToDate(tileList: Tile[]): void;
-        resetItems(): void;
-        setAutoRefigureSizes(value?: boolean): void;
-        setItemIndex(item: TiledImage, index: number): void;
-        update(viewportChanged: boolean): boolean;
-    }
+    var World: typeof TS$World;
+    type World = TS$World;
+    type WorldArrangeOptions = TS$WorldArrangeOptions;
 
     var ZoomifyTileSource: typeof TS$ZoomifyTileSource;
     type ZoomifyTileSource = TS$ZoomifyTileSource;

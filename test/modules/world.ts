@@ -256,4 +256,40 @@ describe('World', function() {
         await finished;
     });
 
+    test('keeps the ES5 runtime shape legacy code and plugins rely on', function() {
+        const World = OpenSeadragon.World;
+        // Its own methods plus EventSource's, all own and enumerable, as
+        // $.extend( World.prototype, EventSource.prototype, {...} ) made them.
+        const worldMethods = ['addItem', 'getItemAt', 'getIndexOfItem', 'getItemCount', 'setItemIndex', 'removeItem',
+            'removeAll', 'requestInvalidate', 'requestTileInvalidateEvent', 'ensureTilesUpToDate', 'resetItems', 'update',
+            'tileSelectionChanged', 'draw', 'needsDraw', 'getHomeBounds', 'getContentFactor', 'setAutoRefigureSizes',
+            'arrange', '_figureSizes', '_raiseRemoveItem'];
+        const eventSourceMethods = Object.keys(OpenSeadragon.EventSource.prototype);
+        expect(Object.keys(World.prototype).sort(), 'enumerable methods')
+            .toStrictEqual([...worldMethods, ...eventSourceMethods].sort());
+        expect(World.prototype.constructor, 'prototype.constructor').toBe(World);
+        expect(Object.getOwnPropertyDescriptor(World.prototype, 'constructor').enumerable,
+            'constructor not enumerable').toBe(false);
+
+        // An apply + $.extend subclass (the plugin pattern) works.
+        function MyWorld(this: OpenSeadragon.World, options: { viewer: OpenSeadragon.Viewer }) {
+            (World as unknown as (this: OpenSeadragon.World, options: { viewer: OpenSeadragon.Viewer }) => void).call(this, options);
+        }
+        OpenSeadragon.extend(MyWorld.prototype, World.prototype);
+        const mine = new (MyWorld as unknown as new (options: { viewer: OpenSeadragon.Viewer }) => OpenSeadragon.World)({ viewer });
+        expect(mine.viewer, 'viewer').toBe(viewer);
+        expect(mine.getItemCount(), 'empty').toBe(0);
+        expect(mine.getHomeBounds(), 'unit home bounds').toStrictEqual(new OpenSeadragon.Rect(0, 0, 1, 1));
+        let metrics = 0;
+        mine.addHandler('metrics-change', () => metrics++);
+        mine.raiseEvent('metrics-change', {});
+        expect(metrics, 'EventSource methods copied').toBe(1);
+
+        // setAutoRefigureSizes(true) figures the sizes that were deferred.
+        mine.setAutoRefigureSizes(false);
+        mine._needsSizesFigured = true;
+        mine.setAutoRefigureSizes(true);
+        expect(mine._needsSizesFigured, 'figured').toBe(false);
+    });
+
 });

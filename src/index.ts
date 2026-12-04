@@ -53,7 +53,7 @@ import "./webgldrawer";
 import "./viewport";
 import "./tiledimage.js";
 import "./tilecache";
-import "./world.js";
+import "./world";
 
 // The namespace is the module's only export: the UMD wrapper Vite generates
 // exposes it as the `OpenSeadragon` global, CommonJS and AMD export.

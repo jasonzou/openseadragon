@@ -683,3 +683,14 @@ expectType<number>(standaloneViewport.degrees);
 expectType<OpenSeadragon.Viewport>(new OpenSeadragon.Viewport(new OpenSeadragon.Point(800, 600), new OpenSeadragon.Point(1, 1)));
 expectError(standaloneViewport.zoomSpring);
 expectError(standaloneViewport._contentBounds);
+
+// World (src/world.ts)
+expectType<OpenSeadragon.Viewer>(viewer.world.viewer);
+viewer.world.arrange();
+viewer.world.arrange({ layout: "vertical", rows: 2, immediately: true });
+expectAssignable<OpenSeadragon.WorldArrangeOptions>({ tileSize: 10, tileMargin: 2 });
+expectType<Promise<void>>(viewer.world.requestInvalidate());
+expectType<Promise<void>>(viewer.world.requestTileInvalidateEvent([]));
+expectType<boolean>(viewer.world.tileSelectionChanged());
+expectError(viewer.world._items);
+expectError(viewer.world.arrange({ layout: "diagonal" }));

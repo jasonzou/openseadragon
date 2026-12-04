@@ -81,6 +81,12 @@ declare module "../types/index" {
         _tileCache: TileCache;
         /** Cached cutoff level, see TiledImage#getFullyLoaded (src/tile.ts). */
         savedCutOffLevel: number;
+        /** The tiles drawn last, first the most recently touched (src/world.ts). */
+        _lastDrawn: { tile: Tile }[];
+        /** The tiles to draw, per level: one tile or a list (src/world.ts). */
+        _tilesToDraw: ({ tile: Tile } | { tile: Tile }[] | undefined)[];
+        /** Whether the last update could have changed the tiles wanted (src/world.ts). */
+        _tileSelectionChanged: boolean;
     }
     interface Viewer {
         /** The viewer a navigator belongs to; null on a plain viewer. */

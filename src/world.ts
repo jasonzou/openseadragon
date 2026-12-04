@@ -32,7 +32,40 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-(function( $ ){
+import $ from "./openseadragon.js";
+import { EventSource } from "./eventsource";
+import { keepEs5PrototypeShape } from "./internal/inherit";
+
+/**
+ * The invalidation bookkeeping {@link OpenSeadragon.World#requestTileInvalidateEvent}
+ * keeps on a tile's original cache record.
+ */
+type InvalidationRecord = $.CacheRecord & {
+    /** The timestamp of the invalidation run that last processed the record. */
+    __invStamp?: number;
+    /** Ends the running invalidation; true marks the run as outdated. */
+    __finishProcessing?: ((asInvalidRun?: boolean) => void) | null;
+    /** Resolves the processing promise of the record's tiles. */
+    __resolve?: ((tile: $.Tile) => void) | null;
+    /** Whether the last run restored the original data. */
+    __wasRestored?: boolean;
+};
+
+/** Options of {@link OpenSeadragon.World#arrange}. */
+export interface WorldArrangeOptions {
+    /** Whether to skip the animation (default false). */
+    immediately?: boolean;
+    /** See collectionLayout in {@link OpenSeadragon.Options}. */
+    layout?: "horizontal" | "vertical";
+    /** See collectionRows in {@link OpenSeadragon.Options}. */
+    rows?: number;
+    /** See collectionColumns in {@link OpenSeadragon.Options}. */
+    columns?: number;
+    /** See collectionTileSize in {@link OpenSeadragon.Options}. */
+    tileSize?: number;
+    /** See collectionTileMargin in {@link OpenSeadragon.Options}. */
+    tileMargin?: number;
+}
 
 /**
  * @class World
@@ -42,32 +75,53 @@
  * @param {Object} options - World options.
  * @param {OpenSeadragon.Viewer} options.viewer - The Viewer that owns this World.
  **/
-$.World = function( options ) {
-    const _this = this;
+export class World extends EventSource<$.WorldEventMap> {
+    /** The Viewer that owns this World. */
+    declare viewer: $.Viewer;
+    /** @internal */
+    declare _items: $.TiledImage[];
+    /** @internal */
+    declare _needsDraw: boolean;
+    /** @internal */
+    declare _tileSelectionChanged: boolean;
+    /** The timestamp of the last invalidation request. @internal */
+    declare __invalidatedAt: number;
+    /** @internal */
+    declare _autoRefigureSizes: boolean;
+    /** @internal */
+    declare _needsSizesFigured: boolean;
+    /** The bounds-change and clip-change handler of every item. @internal */
+    declare _delegatedFigureSizes: () => void;
+    /** @internal */
+    declare _homeBounds: $.Rect;
+    /** @internal */
+    declare _contentSize: $.Point;
+    /** @internal */
+    declare _contentFactor: number;
 
-    $.console.assert( options.viewer, "[World] options.viewer is required" );
+    constructor( options: { viewer: $.Viewer } ) {
+        $.console.assert( options.viewer, "[World] options.viewer is required" );
 
-    $.EventSource.call( this );
+        super();
 
-    this.viewer = options.viewer;
-    this._items = [];
-    this._needsDraw = false;
-    this._tileSelectionChanged = false;
-    this.__invalidatedAt = 1;
-    this._autoRefigureSizes = true;
-    this._needsSizesFigured = false;
-    this._delegatedFigureSizes = function(event) {
-        if (_this._autoRefigureSizes) {
-            _this._figureSizes();
-        } else {
-            _this._needsSizesFigured = true;
-        }
-    };
+        this.viewer = options.viewer;
+        this._items = [];
+        this._needsDraw = false;
+        this._tileSelectionChanged = false;
+        this.__invalidatedAt = 1;
+        this._autoRefigureSizes = true;
+        this._needsSizesFigured = false;
+        this._delegatedFigureSizes = () => {
+            if (this._autoRefigureSizes) {
+                this._figureSizes();
+            } else {
+                this._needsSizesFigured = true;
+            }
+        };
 
-    this._figureSizes();
-};
+        this._figureSizes();
+    }
 
-$.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.World.prototype */{
     /**
      * Add the specified item.
      * @param {OpenSeadragon.TiledImage} item - The item to add.
@@ -76,7 +130,7 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
      * @fires OpenSeadragon.World.event:add-item
      * @fires OpenSeadragon.World.event:metrics-change
      */
-    addItem: function( item, options ) {
+    addItem( item: $.TiledImage, options?: { index?: number } ): void {
         $.console.assert(item, "[World.addItem] item is required");
         $.console.assert(item instanceof $.TiledImage, "[World.addItem] only TiledImages supported at this time");
 
@@ -111,34 +165,34 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
         this.raiseEvent( 'add-item', {
             item: item
         } );
-    },
+    }
 
     /**
      * Get the item at the specified index.
      * @param {Number} index - The item's index.
      * @returns {OpenSeadragon.TiledImage} The item at the specified index.
      */
-    getItemAt: function( index ) {
+    getItemAt( index: number ): $.TiledImage {
         $.console.assert(index !== undefined, "[World.getItemAt] index is required");
         return this._items[ index ];
-    },
+    }
 
     /**
      * Get the index of the given item or -1 if not present.
      * @param {OpenSeadragon.TiledImage} item - The item.
      * @returns {Number} The index of the item or -1 if not present.
      */
-    getIndexOfItem: function( item ) {
+    getIndexOfItem( item: $.TiledImage ): number {
         $.console.assert(item, "[World.getIndexOfItem] item is required");
         return $.indexOf( this._items, item );
-    },
+    }
 
     /**
      * @returns {Number} The number of items used.
      */
-    getItemCount: function() {
+    getItemCount(): number {
         return this._items.length;
-    },
+    }
 
     /**
      * Change the index of a item so that it appears over or under others.
@@ -146,7 +200,7 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
      * @param {Number} index - The new index.
      * @fires OpenSeadragon.World.event:item-index-change
      */
-    setItemIndex: function( item, index ) {
+    setItemIndex( item: $.TiledImage, index: number ): void {
         $.console.assert(item, "[World.setItemIndex] item is required");
         $.console.assert(index !== undefined, "[World.setItemIndex] index is required");
 
@@ -177,7 +231,7 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
             previousIndex: oldIndex,
             newIndex: index
         } );
-    },
+    }
 
     /**
      * Remove an item.
@@ -185,7 +239,7 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
      * @fires OpenSeadragon.World.event:remove-item
      * @fires OpenSeadragon.World.event:metrics-change
      */
-    removeItem: function( item ) {
+    removeItem( item: $.TiledImage ): void {
         $.console.assert(item, "[World.removeItem] item is required");
 
         const index = $.indexOf(this._items, item );
@@ -200,17 +254,17 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
         this._figureSizes();
         this._needsDraw = true;
         this._raiseRemoveItem(item);
-    },
+    }
 
     /**
      * Remove all items.
      * @fires OpenSeadragon.World.event:remove-item
      * @fires OpenSeadragon.World.event:metrics-change
      */
-    removeAll: function() {
+    removeAll(): void {
         // We need to make sure any pending images are canceled so the world items don't get messed up
         this.viewer._cancelPendingImages();
-        let item;
+        let item: $.TiledImage;
         for (let i = 0; i < this._items.length; i++) {
             item = this._items[i];
             item.removeHandler('bounds-change', this._delegatedFigureSizes);
@@ -227,7 +281,7 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
             item = removedItems[i];
             this._raiseRemoveItem(item);
         }
-    },
+    }
 
     /**
      * Forces the system consider all tiles across all tiled images
@@ -240,7 +294,7 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
      * @fires OpenSeadragon.Viewer.event:tile-invalidated
      * @return {OpenSeadragon.Promise<?>}
      */
-    requestInvalidate: function (restoreTiles = true, tStamp = $.now()) {
+    requestInvalidate(restoreTiles = true, tStamp: number = $.now()): Promise<void> {
 
         // Note: Getting the async cache + invalidation flow right is VERY tricky.
         //
@@ -276,7 +330,7 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
         }
 
         const allTiles = this.viewer.tileCache.getLoadedTilesFor(null);
-        const tilesToRestore = new Array(allTiles.length);
+        const tilesToRestore: $.Tile[] = new Array(allTiles.length);
 
         let restoreIndex = 0;
         let deletedTiles = 0;
@@ -285,7 +339,7 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
         for (let i = 0; i < allTiles.length; i++) {
             const tile = allTiles[i];
             const isRecentlyTouched = tile.lastTouchTime >= drawnTstamp;
-            const isAboveCutoff = tile.level <= (tile.tiledImage.savedCutOffLevel || 0);
+            const isAboveCutoff = tile.level <= ((tile.tiledImage as $.TiledImage).savedCutOffLevel || 0);
 
             if (isRecentlyTouched || isAboveCutoff) {
                 tilesToRestore[restoreIndex++] = tile;
@@ -296,12 +350,11 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
         }
         tilesToRestore.length = restoreIndex;
         return this.requestTileInvalidateEvent(tilesToRestore, tStamp, restoreTiles);
-    },
+    }
 
     /**
      * Requests tile data update.
-     * @function OpenSeadragon.Viewer.prototype._updateSequenceButtons
-     * @private
+     * @function
      * @param {OpenSeadragon.Tile[]} tilesToProcess tiles to update
      * @param {Number} tStamp timestamp in milliseconds, if active timestamp of the same value is executing,
      *   changes are added to the cycle, else they await next iteration
@@ -311,8 +364,8 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
      * @fires OpenSeadragon.Viewer.event:tile-invalidated
      * @return {OpenSeadragon.Promise<?>}
      */
-    requestTileInvalidateEvent: function(tilesToProcess, tStamp, restoreTiles = true,
-                                         _allowTileUnloaded = false, _isFromTileLoad = false) {
+    requestTileInvalidateEvent(tilesToProcess: $.Tile[], tStamp?: number, restoreTiles = true,
+                               _allowTileUnloaded = false, _isFromTileLoad = false): Promise<void> {
         // Calling the event is not considered invalidation, as tile load events finishes with this too.
         if (!this.viewer.isOpen()) {
             return $.Promise.resolve();
@@ -322,7 +375,7 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
             tStamp = this.__invalidatedAt;
         }
 
-        const tilesThatNeedReprocessing = [];
+        const tilesThatNeedReprocessing: $.Tile[] = [];
 
         const jobList = tilesToProcess.map(tile => {
             // We allow re-execution on tiles that are in process but have too low processing timestamp,
@@ -335,7 +388,7 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
                 return Promise.resolve();
             }
 
-            const originalCache = tile.getCache(tile.originalCacheKey);
+            const originalCache = tile.getCache(tile.originalCacheKey) as InvalidationRecord | undefined;
             // A tile unloaded before it finished loading keeps 'processing' set - it passes the check
             // above - but it has dropped its tiledImage and its cache references, and records that are
             // still reachable can be destroyed afterwards. All of this has to be settled before the
@@ -353,7 +406,8 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
             const eventTarget = drawer._parentViewer || this.viewer;
 
 
-            let wasOutdatedRun = false;
+            // May become undefined (an unset asInvalidRun), as before.
+            let wasOutdatedRun: boolean | undefined = false;
             if (originalCache.__finishProcessing) {
                 // OpenSeadragon.trace(`                 Tile Pre-Finisher,  ${tile ? tile.toString() : 'null'} as Invalid from future ${tStamp}`);
                 originalCache.__finishProcessing(true);
@@ -362,21 +416,21 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
             // Keep the original promise alive until the processing finished normally. If the
             // processing was interrupted, the old promise gets reused in the new run - awaited logics
             // will wait for proper invalidation finish.
-            let promise;
+            let promise: Promise<$.Tile> | undefined;
             if (!originalCache.__resolve) {
-                promise = new $.Promise((resolve) => {
+                promise = new $.Promise<$.Tile>((resolve) => {
                     originalCache.__resolve = resolve;
                 });
             }
 
-            originalCache.__finishProcessing = (asInvalidRun) => {
+            originalCache.__finishProcessing = (asInvalidRun?: boolean) => {
                 wasOutdatedRun = wasOutdatedRun || asInvalidRun;
                 // OpenSeadragon.trace(`                  Tile Finisher, ${tile ? tile.toString() : 'null'} as Invalid run ${asInvalidRun} with ${tStamp}`);
                 tile.processing = false;
                 originalCache.__finishProcessing = null;
                 // resolve only when finished without interruption
                 if (!asInvalidRun) {
-                    originalCache.__resolve(tile);
+                    (originalCache.__resolve as (tile: $.Tile) => void)(tile);
                     originalCache.__resolve = null;
                 }
             };
@@ -392,8 +446,8 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
             originalCache.__wasRestored = restoreTiles;
 
 
-            let workingCache = null;
-            const getWorkingCacheData = (type) => {
+            let workingCache: $.CacheRecord | null = null;
+            const getWorkingCacheData = (type?: string): Promise<unknown> => {
                 if (workingCache) {
                     return workingCache.getDataAs(type, false);
                 }
@@ -406,17 +460,18 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
                 }
                 // Here ensure type is defined, rquired by data callbacks
                 type = type || origCache.type;
-                workingCache = new $.CacheRecord().withTileReference(tile);
+                const created = new $.CacheRecord().withTileReference(tile);
+                workingCache = created;
                 return origCache.getDataAs(type, true).then(data => {
                     if (data === undefined || data === null) {
                         // Conversion/loading failed upstream; abort invalidation for this tile.
                         return $.Promise.reject(new Error('[World.getData] Working cache source data unavailable'));
                     }
-                    workingCache.addTile(tile, data, type);
-                    return workingCache.data;
+                    created.addTile(tile, data, type as string);
+                    return created.data;
                 });
             };
-            const setWorkingCacheData = (value, type) => {
+            const setWorkingCacheData = (value: unknown, type: string): Promise<unknown> => {
                 // // OpenSeadragon.trace(`        WORKER tile,  ${tile ? tile.toString() : 'null'} tstamp ${tStamp}`);
                 if (!workingCache) {
                     workingCache = new $.CacheRecord().withTileReference(tile);
@@ -443,7 +498,7 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
                     }
                 } else if (restoreTiles) {
                     // If we requested restore, perform now
-                    tiledImage._tileCache.restoreTilesThatShareOriginalCache(tile, tile.getCache(tile.originalCacheKey), true);
+                    tiledImage._tileCache.restoreTilesThatShareOriginalCache(tile, tile.getCache(tile.originalCacheKey) as $.CacheRecord, true);
                 }
             };
 
@@ -521,7 +576,7 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
                     // If we are not in outdated run, we can finish the data processing if the state is valid
                     if (!wasOutdatedRun && (tile.loaded || tile.loading)) {
                         // If we find out that processing was outdated but the system did not find about this yet, request re-processing
-                        if (originalCache.__invStamp < this.__invalidatedAt) {
+                        if ((originalCache.__invStamp as number) < this.__invalidatedAt) {
                             // OpenSeadragon.trace(`         Tile,  ${tile ? tile.toString() : 'null'} tstamp ${tStamp} needs reprocessing`);
                             // todo consider some recursion loop prevention
                             tilesThatNeedReprocessing.push(tile);
@@ -530,7 +585,7 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
                             // If we matched the invalidation state, ensure the new working cache (if created) is used
                             if (workingCache) {
                                 // OpenSeadragon.trace(`         Tile,  ${tile ? tile.toString() : 'null'} tstamp ${tStamp} finishing normally, working cache exists.`);
-                                return workingCache.prepareForRendering(drawer).then(c => {
+                                return (workingCache as $.CacheRecord).prepareForRendering(drawer).then(c => {
                                     // OpenSeadragon.trace(`            Tile,  ${tile ? tile.toString() : 'null'} swapping working cache ${tStamp}`);
 
                                     // Inside async then, we need to again check validity of the state
@@ -538,12 +593,12 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
                                         if (!outdatedTest() && c) {
                                             atomicCacheSwap();
                                         } else {
-                                            workingCache.destroy();
+                                            (workingCache as $.CacheRecord).destroy();
                                             workingCache = null;
                                         }
-                                        originalCache.__finishProcessing();
+                                        (originalCache.__finishProcessing as () => void)();
                                     } else {
-                                        workingCache.destroy();
+                                        (workingCache as $.CacheRecord).destroy();
                                         workingCache = null;
                                     }
                                 });
@@ -556,14 +611,14 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
                                 const mainCacheRef = tile.getCache();
                                 const freshOriginalCacheRef = tile.getCache(tile.originalCacheKey);
                                 if (mainCacheRef !== freshOriginalCacheRef) {
-                                    return freshOriginalCacheRef.prepareForRendering(drawer).then((c) => {
+                                    return (freshOriginalCacheRef as $.CacheRecord).prepareForRendering(drawer).then((c) => {
                                         // OpenSeadragon.trace(`            Tile, ${tile ? tile.toString() : 'null'}  SWAP2 ${tStamp}`);
                                         // Inside async then, we need to again check validity of the state
                                         if (!wasOutdatedRun) {
                                             if (!outdatedTest() && c) {
                                                 atomicCacheSwap();
                                             }
-                                            originalCache.__finishProcessing();
+                                            (originalCache.__finishProcessing as () => void)();
                                         }
                                     });
                                 } else {
@@ -589,7 +644,7 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
                         if (_isFromTileLoad) {
                             // OpenSeadragon.trace(`                             Tile, ${tile ? tile.toString() : 'null'} needs render prep as a first run ${tStamp}`);
                             const freshMainCacheRef = tile.getCache();
-                            return freshMainCacheRef.prepareForRendering(drawer).then(() => {
+                            return (freshMainCacheRef as $.CacheRecord).prepareForRendering(drawer).then(() => {
                                 // Inside async then, we need to again check validity of the state
                                 if (!wasOutdatedRun && originalCache.__finishProcessing) {
                                     originalCache.__finishProcessing();
@@ -613,7 +668,7 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
                 if (_isFromTileLoad) {
                     // OpenSeadragon.trace(`                             Tile, ${tile ? tile.toString() : 'null'} needs render prep as a first run ${tStamp} - from invalid event!`);
                     const freshMainCacheRef = tile.getCache();
-                    return freshMainCacheRef.prepareForRendering(drawer).then(() => {
+                    return (freshMainCacheRef as $.CacheRecord).prepareForRendering(drawer).then(() => {
                         // OpenSeadragon.trace(`            Tile,  ${tile ? tile.toString() : 'null'}  SWAP FIRST LOAD FINISH ${tStamp}`);
                         if (!wasOutdatedRun && originalCache.__finishProcessing) {
                             originalCache.__finishProcessing();
@@ -658,25 +713,26 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
                 this.draw();
             }
         });
-    },
+    }
 
     /**
      * Check if a tile needs update, update such tiles in the given list
      * @param {OpenSeadragon.Tile[]} tileList
      */
-    ensureTilesUpToDate: function(tileList) {
-        let updateList;
+    ensureTilesUpToDate(tileList: ($.Tile | { tile: $.Tile })[]): void {
+        let updateList: $.Tile[] | undefined;
         // we cannot track this on per-tile level, but at least we try to find last used value
-        let wasRestored;
-        for (let tile of tileList) {
-            tile = tile.tile || tile;  // osd uses objects of draw-spec with nested tile ref
+        let wasRestored: boolean | undefined;
+        for (const entry of tileList) {
+            // osd uses objects of draw-spec with nested tile ref
+            const tile = (entry as { tile?: $.Tile }).tile || entry as $.Tile;
             if (!tile.loaded || tile.processing) {
                 continue;
             }
 
-            const originalCache = tile.getCache(tile.originalCacheKey);
+            const originalCache = tile.getCache(tile.originalCacheKey) as InvalidationRecord;
             wasRestored = originalCache.__wasRestored;
-            if (originalCache.__invStamp < this.__invalidatedAt) {
+            if ((originalCache.__invStamp as number) < this.__invalidatedAt) {
                 if (!updateList) {
                     updateList = [tile];
                 } else {
@@ -688,16 +744,16 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
             // OpenSeadragon.trace(`Ensure tiles up to date ${this.__invalidatedAt} - ${updateList.length} tiles`);
             this.requestTileInvalidateEvent(updateList, $.now(), wasRestored, false);
         }
-    },
+    }
 
     /**
      * Clears all tiles and triggers updates for all items.
      */
-    resetItems: function() {
+    resetItems(): void {
         for ( let i = 0; i < this._items.length; i++ ) {
             this._items[i].reset();
         }
-    },
+    }
 
     /**
      * Updates (i.e. animates bounds of) all items.
@@ -705,7 +761,7 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
      * @param viewportChanged Whether the viewport changed, which indicates that
      * all TiledImages need to be updated.
      */
-    update: function(viewportChanged) {
+    update(viewportChanged: boolean): boolean {
         let animated = false;
         this._tileSelectionChanged = false;
         for ( let i = 0; i < this._items.length; i++ ) {
@@ -715,7 +771,7 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
         }
 
         return animated;
-    },
+    }
 
     /**
      * Whether the set of tiles wanted by any item could have changed during the last update(),
@@ -723,39 +779,39 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
      * tile selection without animating, e.g. through reset().
      * @returns {Boolean}
      */
-    tileSelectionChanged: function() {
+    tileSelectionChanged(): boolean {
         return this._tileSelectionChanged;
-    },
+    }
 
     /**
      * Draws all items.
      */
-    draw: function() {
+    draw(): void {
         this.viewer.drawer.draw(this._items);
         this._needsDraw = false;
         for (const item of this._items) {
             this._needsDraw = item.setDrawn() || this._needsDraw;
         }
-    },
+    }
 
     /**
      * @returns {Boolean} true if any items need updating.
      */
-    needsDraw: function() {
+    needsDraw(): boolean {
         for ( let i = 0; i < this._items.length; i++ ) {
             if ( this._items[i].needsDraw() ) {
                 return true;
             }
         }
         return this._needsDraw;
-    },
+    }
 
     /**
      * @returns {OpenSeadragon.Rect} The smallest rectangle that encloses all items, in viewport coordinates.
      */
-    getHomeBounds: function() {
+    getHomeBounds(): $.Rect {
         return this._homeBounds.clone();
-    },
+    }
 
     /**
      * To facilitate zoom constraints, we keep track of the pixel density of the
@@ -763,9 +819,9 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
      * ratio is the highest) and save it as this "content factor".
      * @returns {Number} the number of content units per viewport unit.
      */
-    getContentFactor: function() {
+    getContentFactor(): number {
         return this._contentFactor;
-    },
+    }
 
     /**
      * As a performance optimization, setting this flag to false allows the bounds-change event handler
@@ -774,13 +830,14 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
      * or the system may behave oddly.
      * @param {Boolean} [value] The value to which to set the flag.
      */
-    setAutoRefigureSizes: function(value) {
-        this._autoRefigureSizes = value;
-        if (value & this._needsSizesFigured) {
+    setAutoRefigureSizes(value?: boolean): void {
+        this._autoRefigureSizes = value as boolean;
+        // A bitwise and of two booleans, as before.
+        if ((value as unknown as number) & (this._needsSizesFigured as unknown as number)) {
             this._figureSizes();
             this._needsSizesFigured = false;
         }
-    },
+    }
 
     /**
      * Arranges all of the TiledImages with the specified settings.
@@ -793,14 +850,14 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
      * @param {Number} [options.tileMargin] - See collectionTileMargin in {@link OpenSeadragon.Options}.
      * @fires OpenSeadragon.World.event:metrics-change
      */
-    arrange: function(options) {
+    arrange(options?: WorldArrangeOptions): void {
         options = options || {};
         const immediately = options.immediately || false;
         const layout = options.layout || $.DEFAULT_SETTINGS.collectionLayout;
-        const rows = options.rows || $.DEFAULT_SETTINGS.collectionRows;
-        const columns = options.columns || $.DEFAULT_SETTINGS.collectionColumns;
-        const tileSize = options.tileSize || $.DEFAULT_SETTINGS.collectionTileSize;
-        const tileMargin = options.tileMargin || $.DEFAULT_SETTINGS.collectionTileMargin;
+        const rows = options.rows || $.DEFAULT_SETTINGS.collectionRows as number;
+        const columns = options.columns || $.DEFAULT_SETTINGS.collectionColumns as number;
+        const tileSize = options.tileSize || $.DEFAULT_SETTINGS.collectionTileSize as number;
+        const tileMargin = options.tileMargin || $.DEFAULT_SETTINGS.collectionTileMargin as number;
         const increment = tileSize + tileMargin;
         let wrap;
         if (!options.rows && columns) {
@@ -846,10 +903,10 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
             }
         }
         this.setAutoRefigureSizes(true);
-    },
+    }
 
-    // private
-    _figureSizes: function() {
+    /** @internal */
+    _figureSizes(): void {
         const oldHomeBounds = this._homeBounds ? this._homeBounds.clone() : null;
         const oldContentSize = this._contentSize ? this._contentSize.clone() : null;
         const oldContentFactor = this._contentFactor || 0;
@@ -886,8 +943,8 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
         }
 
         if (this._contentFactor !== oldContentFactor ||
-            !this._homeBounds.equals(oldHomeBounds) ||
-            !this._contentSize.equals(oldContentSize)) {
+            !this._homeBounds.equals(oldHomeBounds as $.Rect) ||
+            !this._contentSize.equals(oldContentSize as $.Point)) {
             /**
              * Raised when the home bounds or content factor change.
              * @event metrics-change
@@ -898,10 +955,10 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
              */
             this.raiseEvent('metrics-change', {});
         }
-    },
+    }
 
-    // private
-    _raiseRemoveItem: function(item) {
+    /** @internal */
+    _raiseRemoveItem(item: $.TiledImage): void {
         /**
          * Raised when an item is removed.
          * @event remove-item
@@ -913,6 +970,8 @@ $.extend( $.World.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.W
          */
         this.raiseEvent( 'remove-item', { item: item } );
     }
-});
+}
 
-}( OpenSeadragon ));
+keepEs5PrototypeShape(World);
+
+$.World = World;
