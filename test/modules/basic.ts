@@ -485,5 +485,63 @@ describe('Basic', function() {
         expect(OpenSeadragon.positiveModulo(-8, 7), 'positiveModulo(-8, 7) should be 6').toBe(6);
     });
 
+    // Viewer is a TypeScript class lowered to ES5: plugins still subclass it
+    // the way Navigator used to, with Viewer.apply + $.extend of the prototype.
+    test('prototype shape survives the TypeScript conversion', function() {
+        const Viewer = OpenSeadragon.Viewer;
+        const proto = Viewer.prototype;
+        const keys = Object.keys(proto);
+
+        expect(typeof Viewer, 'an ES5 constructor function').toBe('function');
+        expect(proto.constructor, 'constructor points at the class').toBe(Viewer);
+        expect(keys.includes('constructor'), 'constructor is not enumerable').toBe(false);
+        for (const name of ['open', 'close', 'destroy', 'addTiledImage', 'setMouseNavEnabled', 'requestDrawer',
+            // EventSource's
+            'addHandler', 'raiseEvent', 'removeAllHandlers',
+            // ControlDock's
+            'addControl', 'removeControl', 'clearControls', 'areControlsEnabled']) {
+            expect(keys.includes(name), name + ' is an own enumerable member').toBe(true);
+        }
+        for (const name of ['buttons', '_isCooperative']) {
+            const descriptor = Object.getOwnPropertyDescriptor(proto, name);
+            expect(descriptor && typeof descriptor.get, name + ' is an accessor').toBe('function');
+            expect(descriptor && descriptor.enumerable, name + ' is enumerable').toBe(true);
+        }
+    });
+
+    test('a plugin can subclass Viewer with apply and $.extend', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers<void>();
+        viewer.destroy();
+        viewer = null;
+
+        function PluginViewer(this: any, options) {
+            this.pluginField = 'set before the base constructor';
+            OpenSeadragon.Viewer.apply(this, [options]);
+        }
+        OpenSeadragon.extend(PluginViewer.prototype, OpenSeadragon.Viewer.prototype, {
+            pluginMethod: function() {
+                return this.world.getItemCount();
+            }
+        });
+
+        viewer = new PluginViewer({
+            id:            'example',
+            prefixUrl:     '/build/openseadragon/images/',
+            springStiffness: 100
+        });
+        expect(viewer.pluginField, 'a field set before Viewer.apply is kept').toBe('set before the base constructor');
+        expect(viewer.container, 'the ControlDock part ran').toBeTruthy();
+        expect(viewer.canvas.parentNode, 'the canvas is in the container').toBe(viewer.container);
+        expect(typeof viewer.buttons, 'the deprecated buttons getter was copied').not.toBe('undefined');
+
+        viewer.addHandler('open', function(event) {
+            expect.soft(event.eventSource, 'the subclass raises the events').toBe(viewer);
+            expect.soft(viewer.pluginMethod(), 'the subclass sees the opened image').toBe(1);
+            done();
+        });
+        viewer.open('/test/data/testpattern.dzi');
+        await finished;
+    });
+
 
 });
