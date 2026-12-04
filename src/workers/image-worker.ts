@@ -36,12 +36,17 @@
 //
 // This file is not part of the bundle. The build (the osd:inline-worker
 // plugin in vite.config.mjs) transpiles it and inlines its source as a
-// string, which src/datatypeconverter.js turns into a Blob URL worker.
+// string, which src/datatypeconverter.ts turns into a Blob URL worker.
 // Importing this file would install the handler on the main thread instead,
 // so it must not be imported: the message types live in protocol.ts for that
-// reason.
+// reason. Its value imports (src/internal/wasm-abi.ts, pixels.ts) are inlined
+// by the plugin: they are modules without imports or side effects.
 
-import type { ImageWorkerRequest, ImageWorkerResponse } from "./protocol";
+import type { DecodeWasmRequest, ImageWorkerRequest, ImageWorkerResponse } from "./protocol";
+import type { CodecExports } from "../internal/wasm-abi";
+// Inlined into the worker script by the osd:inline-worker plugin.
+import { decodeWithCodec, isTrap } from "../internal/wasm-abi";
+import { highByteLut, rawToRgba } from "../internal/pixels";
 
 /**
  * @internal
@@ -63,6 +68,40 @@ const scope = globalThis as unknown as ImageWorkerScope;
  */
 function decode(blob: Blob): Promise<ImageBitmap> {
     return createImageBitmap(blob, { colorSpaceConversion: "none" });
+}
+
+// One instance per codec, created from the first module received and dropped
+// when a call traps (its allocator may be mid-update).
+const codecs = new Map<string, CodecExports>();
+
+/**
+ * @internal
+ * Decodes with a WebAssembly codec: RGBA as an ImageBitmap, or the samples.
+ */
+async function decodeWasm(request: DecodeWasmRequest): Promise<ImageWorkerResponse> {
+    let codec = codecs.get(request.codec);
+    if (!codec) {
+        const instance = await WebAssembly.instantiate(request.module, {});
+        codec = instance.exports as unknown as CodecExports;
+        codecs.set(request.codec, codec);
+    }
+    let samples;
+    try {
+        samples = decodeWithCodec(codec, new Uint8Array(request.bytes));
+    } catch (error) {
+        if (isTrap(error)) {
+            codecs.delete(request.codec);
+        }
+        throw error;
+    }
+    if (request.output === "raw") {
+        return { id: request.id, ok: true, raw: samples };
+    }
+    const rgba = new Uint8ClampedArray(samples.width * samples.height * 4);
+    rawToRgba(samples.data, samples.channels, highByteLut(samples.bitDepth), rgba);
+    const bmp = await createImageBitmap(new ImageData(rgba, samples.width, samples.height),
+        { colorSpaceConversion: "none" });
+    return { id: request.id, ok: true, bmp };
 }
 
 scope.onmessage = async (event: MessageEvent<ImageWorkerRequest>) => {
@@ -95,6 +134,11 @@ scope.onmessage = async (event: MessageEvent<ImageWorkerRequest>) => {
             }
             const bmp = await decode(await response.blob());
             scope.postMessage({ id, ok: true, bmp }, [bmp]);
+            return;
+        }
+        if (request.op === "decodeWasm") {
+            const answer = await decodeWasm(request);
+            scope.postMessage(answer, "bmp" in answer ? [answer.bmp] : "raw" in answer ? [answer.raw.data.buffer] : []);
             return;
         }
         scope.postMessage({ id, ok: false, err: "Unknown op: " + op });

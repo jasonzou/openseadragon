@@ -110,6 +110,7 @@ export interface TiledImageInitOptions {
     ajaxHeaders?: object | null;
     callTileLoadedWithCachedData?: boolean;
     originalDataType?: string | string[];
+    rawPixelsWindow?: $.RawPixelsWindow | null;
 }
 
 /**
@@ -178,6 +179,8 @@ export interface TiledImageInitOptions {
  *      Defaults to the setting in {@link OpenSeadragon.Options}.
  * @param {Object} [options.ajaxHeaders={}]
  *      A set of headers to include when making tile AJAX requests.
+ * @param {OpenSeadragon.RawPixelsWindow} [options.rawPixelsWindow=null]
+ *      The window of high-bit-depth (TIFF) tiles, see {@link OpenSeadragon.TiledImage#setRawPixelsWindow}.
  * @param {string|string[]} [options.originalDataType=undefined]
  *      A default format to convert tiles to at the beginning. The format is the base tile format,
  *      and this can optimize rendering or processing logics, for example, in case a plugin always requires a certain
@@ -281,6 +284,13 @@ export class TiledImage extends EventSource<$.TiledImageEventMap> {
     declare _currentMaxTilesPerFrame: number;
     /** @internal */
     declare originalDataType: string | string[] | undefined;
+    /**
+     * The window of high-bit-depth (TIFF) tiles: the sample values spread
+     * over 0..255 (see {@link OpenSeadragon.ImageOps.windowLevel}); null for
+     * the full range of the bit depth. Change it with
+     * {@link OpenSeadragon.TiledImage#setRawPixelsWindow}.
+     */
+    declare rawPixelsWindow: $.RawPixelsWindow | null;
     /** @internal */
     declare callTileLoadedWithCachedData: boolean | undefined;
     /** @internal */
@@ -444,6 +454,7 @@ export class TiledImage extends EventSource<$.TiledImageEventMap> {
             subPixelRoundingForTransparency:   $.DEFAULT_SETTINGS.subPixelRoundingForTransparency,
             maxTilesPerFrame:                  $.DEFAULT_SETTINGS.maxTilesPerFrame,
             originalDataType:                  undefined,
+            rawPixelsWindow:                   $.DEFAULT_SETTINGS.rawPixelsWindow,
             _currentMaxTilesPerFrame:          (options.maxTilesPerFrame || $.DEFAULT_SETTINGS.maxTilesPerFrame as number) * 10
         }, options );
 
@@ -577,6 +588,19 @@ export class TiledImage extends EventSource<$.TiledImageEventMap> {
     requestInvalidate(restoreTiles = true, viewportOnly = false, tStamp: number = $.now()): Promise<void> {
         const tiles = viewportOnly ? this._lastDrawn.map(x => x.tile) : this._tileCache.getLoadedTilesFor(this);
         return this.viewer.world.requestTileInvalidateEvent(tiles, tStamp, restoreTiles);
+    }
+
+    /**
+     * Sets the window of high-bit-depth (TIFF) tiles and loads the tiles
+     * again with it. They are reloaded rather than converted again because
+     * the drawer converts a tile's data in place, so its samples are gone
+     * once it is drawn; the browser's cache usually serves the downloads.
+     * @param {?OpenSeadragon.RawPixelsWindow} window the sample values to
+     *   spread over 0..255; null for the full range of the bit depth
+     */
+    setRawPixelsWindow(window: $.RawPixelsWindow | null): void {
+        this.rawPixelsWindow = window;
+        this.reset();
     }
 
     /**

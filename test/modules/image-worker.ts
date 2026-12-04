@@ -45,7 +45,7 @@ describe("ImageWorker", function() {
             const answer = await ask(worker, { id: 1, op: "decodeFromBlob", blob });
 
             expect(answer.ok, "the blob was decoded").toBe(true);
-            if (answer.ok) {
+            if (answer.ok && "bmp" in answer) {
                 expect(answer.bmp.width, "the bitmap has a width").toBeGreaterThan(0);
                 expect(answer.bmp.height, "the bitmap has a height").toBeGreaterThan(0);
                 answer.bmp.close();
@@ -62,7 +62,7 @@ describe("ImageWorker", function() {
             const answer = await ask(worker, { id: 2, op: "decodeFromBytes", bytes, mime: "image/png" });
 
             expect(answer.ok, "the bytes were decoded").toBe(true);
-            if (answer.ok) {
+            if (answer.ok && "bmp" in answer) {
                 expect(answer.bmp.width, "the bitmap has a width").toBeGreaterThan(0);
                 answer.bmp.close();
             }
@@ -80,7 +80,7 @@ describe("ImageWorker", function() {
             const answer = await ask(worker, { id: 3, op: "fetchDecode", url });
 
             expect(answer.ok, "the image was fetched and decoded").toBe(true);
-            if (answer.ok) {
+            if (answer.ok && "bmp" in answer) {
                 expect(answer.bmp.width, "the bitmap has a width").toBeGreaterThan(0);
                 answer.bmp.close();
             }

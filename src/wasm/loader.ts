@@ -42,6 +42,7 @@
 // glue, whose ES-module loader would not fit the UMD bundle.
 
 import $ from "../openseadragon.js";
+import type { AbiExports } from "../internal/wasm-abi";
 
 /**
  * The ABI version the loader accepts; `ABI_VERSION` in rust/osd-abi.
@@ -56,7 +57,7 @@ export type WasmModuleStatus = "off" | "loading" | "ready" | "failed";
 export interface WasmStatus {
     /** The core module, osd_core.wasm. */
     core: WasmModuleStatus;
-    /** The codec modules, by name (none yet). */
+    /** The codec modules that were requested, by name (`osd_jxl`, `osd_tiff`, `osd_jp2`). */
     codecs: Record<string, WasmModuleStatus>;
 }
 
@@ -77,17 +78,16 @@ export interface LoadedWasmModule {
 }
 
 /**
- * The exports of osd_core.wasm.
+ * The exports of osd_core.wasm: the ABI, the version, and the kernels of
+ * `ImageOps` (rust/osd-core/src/imageops.rs).
  * @internal
  */
-export interface CoreExports {
-    memory: WebAssembly.Memory;
+export interface CoreExports extends AbiExports {
     version(): number;
-    osd_abi_version(): number;
-    osd_alloc(len: number): number;
-    osd_free(ptr: number, len: number): void;
-    osd_last_error_ptr(): number;
-    osd_last_error_len(): number;
+    osd_apply_lut(pixels: number, len: number, lut: number): number;
+    osd_colormap(pixels: number, len: number, lut: number): number;
+    osd_raw_to_rgba(source: number, sourceLen: number, channels: number, bitDepth: number, lut: number,
+        target: number, targetLen: number): number;
 }
 
 // The folder of the bundle script plus "wasm/", read while the bundle runs:
@@ -97,7 +97,9 @@ const bundleWasmUrl = currentScriptWasmUrl();
 
 const loaded = new Map<string, Promise<LoadedWasmModule>>();
 let coreStatus: WasmModuleStatus = "off";
-let warned = false;
+const codecStatus: Record<string, WasmModuleStatus> = {};
+// The modules a warning was given for (wasm: true), so it is given once.
+const warned = new Set<string>();
 
 function currentScriptWasmUrl(): string | null {
     // eslint-disable-next-line compat/compat -- undefined where unsupported, which means unknown
@@ -150,9 +152,9 @@ function instantiate(module: WebAssembly.Module): Promise<LoadedWasmModule> {
 
 /**
  * Fetches, compiles and instantiates `<baseUrl><name>.wasm` once per URL,
- * and checks its ABI version. Rejects if WebAssembly is missing or blocked,
- * the file cannot be fetched, or the ABI differs; a rejected load is retried
- * on the next call.
+ * and checks its ABI version. Rejects if WebAssembly or fetch is missing,
+ * WebAssembly is blocked, the file cannot be fetched, or the ABI differs; a
+ * rejected load is retried on the next call.
  * @internal
  */
 export function loadModule(name: string, baseUrl: string): Promise<LoadedWasmModule> {
@@ -164,12 +166,46 @@ export function loadModule(name: string, baseUrl: string): Promise<LoadedWasmMod
     const promise = (typeof WebAssembly === "object" && typeof fetch === "function" ?
         // eslint-disable-next-line compat/compat -- guarded by the typeof check above
         fetch(url).then(compile).then(instantiate) :
-        $.Promise.reject(new Error("WebAssembly is not available")));
+        $.Promise.reject(new Error(typeof WebAssembly === "object" ? "fetch is not available" : "WebAssembly is not available")));
     loaded.set(url, promise);
     promise.catch(() => {
         loaded.delete(url);
     });
     return promise;
+}
+
+/**
+ * Loads a module for the `wasm` and `wasmUrl` options and records its status
+ * with `setStatus`. Resolves to null when `mode` is false or the module
+ * cannot be loaded (with one warning per module when `mode` is true): the
+ * caller then uses its fallback.
+ */
+function loadTracked(name: string, mode: WasmMode, wasmUrl: string | null | undefined,
+    getStatus: () => WasmModuleStatus, setStatus: (status: WasmModuleStatus) => void): Promise<LoadedWasmModule | null> {
+    if (mode === false) {
+        return $.Promise.resolve(null);
+    }
+    const baseUrl = resolveWasmUrl(wasmUrl);
+    const failed = (reason: unknown): null => {
+        setStatus("failed");
+        if (mode === true && !warned.has(name)) {
+            warned.add(name);
+            $.console.warn("[OpenSeadragon] WebAssembly is not used for " + name + ": " +
+                (reason instanceof Error ? reason.message : String(reason)) +
+                ". Set the wasmUrl option to the folder of " + name + ".wasm, or wasm: false.");
+        }
+        return null;
+    };
+    if (!baseUrl) {
+        return $.Promise.resolve(failed(new Error("the folder of " + name + ".wasm is unknown (wasmUrl)")));
+    }
+    if (getStatus() !== "ready") {
+        setStatus("loading");
+    }
+    return loadModule(name, baseUrl).then(result => {
+        setStatus("ready");
+        return result;
+    }, failed);
 }
 
 /**
@@ -180,30 +216,34 @@ export function loadModule(name: string, baseUrl: string): Promise<LoadedWasmMod
  * @internal
  */
 export function loadCore(mode: WasmMode, wasmUrl?: string | null): Promise<CoreExports | null> {
-    if (mode === false) {
-        return $.Promise.resolve(null);
-    }
+    return loadTracked("osd_core", mode, wasmUrl, () => coreStatus, status => {
+        coreStatus = status;
+    }).then(result => result ? result.instance.exports as unknown as CoreExports : null);
+}
+
+/**
+ * Loads a codec module (`osd_jxl`, `osd_tiff`, `osd_jp2`) like
+ * {@link loadCore}, and reports it under `codecs` in
+ * {@link OpenSeadragon.wasmStatus}. The module is sent to the decode worker;
+ * the instance is the main-thread fallback.
+ * @internal
+ */
+export function loadCodec(name: string, mode: WasmMode, wasmUrl?: string | null): Promise<LoadedWasmModule | null> {
+    return loadTracked(name, mode, wasmUrl, () => codecStatus[name] || "off", status => {
+        codecStatus[name] = status;
+    });
+}
+
+/**
+ * Forgets a loaded module after one of its calls trapped (a Rust panic: its
+ * allocator may be mid-update), so the next request instantiates it afresh.
+ * @internal
+ */
+export function dropModule(name: string, wasmUrl?: string | null): void {
     const baseUrl = resolveWasmUrl(wasmUrl);
-    const failed = (reason: unknown): null => {
-        coreStatus = "failed";
-        if (mode === true && !warned) {
-            warned = true;
-            $.console.warn("[OpenSeadragon] WebAssembly is not used: " +
-                (reason instanceof Error ? reason.message : String(reason)) +
-                ". Set the wasmUrl option to the folder of osd_core.wasm, or wasm: false.");
-        }
-        return null;
-    };
-    if (!baseUrl) {
-        return $.Promise.resolve(failed(new Error("the folder of osd_core.wasm is unknown (wasmUrl)")));
+    if (baseUrl) {
+        loaded.delete(baseUrl + name + ".wasm");
     }
-    if (coreStatus !== "ready") {
-        coreStatus = "loading";
-    }
-    return loadModule("osd_core", baseUrl).then(result => {
-        coreStatus = "ready";
-        return result.instance.exports as unknown as CoreExports;
-    }, failed);
 }
 
 /**
@@ -225,19 +265,22 @@ export function prepareWasm(mode: WasmMode, wasmUrl?: string | null): void {
 export function resetWasmForTest(): void {
     loaded.clear();
     coreStatus = "off";
-    warned = false;
+    for (const name of Object.keys(codecStatus)) {
+        delete codecStatus[name];
+    }
+    warned.clear();
 }
 
 /**
  * The status of OpenSeadragon's optional WebAssembly modules, for
- * diagnostics: `"off"` (not requested), `"loading"`, `"ready"` or
+ * diagnostics (the statuses are shared by every viewer of the page): `"off"` (not requested), `"loading"`, `"ready"` or
  * `"failed"` (the TypeScript fallbacks are used).
  * @function wasmStatus
  * @memberof OpenSeadragon
  * @returns {Object} `{ core, codecs }`
  */
 export function wasmStatus(): WasmStatus {
-    return { core: coreStatus, codecs: {} };
+    return { core: coreStatus, codecs: $.extend({}, codecStatus) };
 }
 
 $.wasmStatus = wasmStatus;

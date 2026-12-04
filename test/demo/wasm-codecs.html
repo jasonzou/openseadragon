@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>OpenSeadragon WebAssembly codecs</title>
+    <script type="text/javascript" src='../../build/openseadragon/openseadragon.js'></script>
+    <style type="text/css">
+        body { font-family: sans-serif; }
+        .row { display: flex; gap: 16px; flex-wrap: wrap; }
+        .cell { width: 420px; }
+        .viewer { width: 420px; height: 300px; border: 1px solid #888; }
+        .status { font-size: 12px; color: #444; min-height: 3em; }
+        #window { width: 260px; }
+    </style>
+</head>
+<body>
+    <p>
+        Tiles in formats browsers do not decode, decoded by OpenSeadragon's WebAssembly codecs
+        (<code>build/openseadragon/wasm/</code>, built when Rust is installed). Serve the repository
+        (<code>npm run dev</code>) and open <code>/test/demo/wasm-codecs.html</code>.
+    </p>
+    <div class="row">
+        <div class="cell"><h3>JPEG XL</h3><div id="jxl" class="viewer"></div><div id="jxl-status" class="status"></div></div>
+        <div class="cell"><h3>JPEG 2000</h3><div id="jp2" class="viewer"></div><div id="jp2-status" class="status"></div></div>
+        <div class="cell">
+            <h3>TIFF, 16 bits</h3><div id="tif" class="viewer"></div><div id="tif-status" class="status"></div>
+            <label>Window center <input id="window" type="range" min="0" max="65535" value="32768"></label>
+            <label><input id="full" type="checkbox" checked> full range</label>
+        </div>
+    </div>
+    <pre id="wasm-status"></pre>
+    <script type="text/javascript">
+        var viewers = {};
+        ["jxl", "jp2", "tif"].forEach(function (format) {
+            var status = document.getElementById(format + "-status");
+            var loaded = 0, failed = 0;
+            var viewer = viewers[format] = OpenSeadragon({
+                id: format,
+                prefixUrl: "../../build/openseadragon/images/",
+                tileSources: "../data/codecs/pyramid-" + format + ".dzi",
+                showNavigationControl: false
+            });
+            function report() {
+                status.textContent = loaded + " tiles decoded, " + failed + " failed";
+            }
+            viewer.addHandler("tile-loaded", function () { loaded++; report(); });
+            viewer.addHandler("tile-load-failed", function (event) {
+                failed++;
+                report();
+                status.textContent += " (" + event.message + ")";
+            });
+        });
+
+        function applyWindow() {
+            var item = viewers.tif.world.getItemAt(0);
+            if (!item) {
+                return;
+            }
+            var full = document.getElementById("full").checked;
+            var center = Number(document.getElementById("window").value);
+            item.setRawPixelsWindow(full ? null : { center: center, width: 16384 });
+        }
+        document.getElementById("window").addEventListener("change", function () {
+            document.getElementById("full").checked = false;
+            applyWindow();
+        });
+        document.getElementById("full").addEventListener("change", applyWindow);
+
+        setInterval(function () {
+            document.getElementById("wasm-status").textContent =
+                "OpenSeadragon.wasmStatus() = " + JSON.stringify(OpenSeadragon.wasmStatus(), null, 2);
+        }, 500);
+    </script>
+</body>
+</html>

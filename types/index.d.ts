@@ -33,6 +33,7 @@ import { ImageTileSourceOptions as TS$ImageTileSourceOptions, ImageTileSource as
 import { TileSourceCollection as TS$TileSourceCollection } from "../src/tilesourcecollection";
 import { PriorityQueue as TS$PriorityQueue } from "../src/priorityqueue";
 import { TypeConverter as TS$TypeConverter, TypeDestructor as TS$TypeDestructor, ConversionStep as TS$ConversionStep, DataTypeConverter as TS$DataTypeConverter, converter as TS$converter } from "../src/datatypeconverter";
+import { RawPixels as TS$RawPixels, RawPixelsWindow as TS$RawPixelsWindow, ImageOps as TS$ImageOps } from "../src/imageops";
 import { ButtonState as TS$ButtonState, ButtonOptions as TS$ButtonOptions, Button as TS$Button } from "../src/button";
 import { ButtonGroupOptions as TS$ButtonGroupOptions, ButtonGroup as TS$ButtonGroup } from "../src/buttongroup";
 import { Rect as TS$Rect } from "../src/rectangle";
@@ -204,6 +205,11 @@ declare namespace OpenSeadragon {
     var DataTypeConverter: typeof TS$DataTypeConverter;
     type DataTypeConverter = TS$DataTypeConverter;
     var converter: typeof TS$converter;
+
+    // src/imageops.ts
+    type RawPixels = TS$RawPixels;
+    type RawPixelsWindow = TS$RawPixelsWindow;
+    var ImageOps: typeof TS$ImageOps;
 
     // src/button.ts
     var ButtonState: typeof TS$ButtonState;

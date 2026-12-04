@@ -33,6 +33,7 @@
  */
 
 import $ from "./openseadragon.js";
+import { detectEncodedType, encodedTypeForUrl } from "./internal/encoded-types";
 import { EventSource } from "./eventsource";
 import { keepEs5PrototypeShape } from "./internal/inherit";
 
@@ -901,7 +902,9 @@ export class TileSource extends EventSource<$.TileSourceEventMap> {
         //  - XMLHttpRequest can only setup credentials flag, so `ajaxWithCredentials` is a boolean
         //  - <img> item can turn on/off cors, and include credentials if cors on, therefore `crossOriginPolicy` can have three values (one is null)
         //  --> we should merge these flags to a single value to avoid confusion with usage, and use modern fetch that can setup also cors to have consistent behavior
-        if (context.loadWithAjax) {
+        // Formats an <img> cannot decode (JPEG XL, JPEG 2000, TIFF) are
+        // downloaded as bytes for the WebAssembly codecs (src/wasm/codecs.ts).
+        if (context.loadWithAjax || encodedTypeForUrl(context.src)) {
             context.userData.request = $.makeAjaxRequest({
                 url: context.src,
                 withCredentials: context.ajaxWithCredentials,
@@ -909,6 +912,12 @@ export class TileSource extends EventSource<$.TileSourceEventMap> {
                 responseType: "arraybuffer",
                 postData: context.postData,
                 success: function(request) {
+                    const response = request.response as ArrayBuffer | null;
+                    const encoded = response && response.byteLength ? detectEncodedType(new Uint8Array(response, 0, Math.min(16, response.byteLength))) : null;
+                    if (encoded) {
+                        context.finish(response, request, encoded);
+                        return;
+                    }
                     let blb: Blob | undefined;
                     // Make the raw data into a blob.
                     // BlobBuilder fallback adapted from

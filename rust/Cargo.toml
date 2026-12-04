@@ -3,7 +3,7 @@
 # (scripts/build-wasm.mjs); the bundle works without them.
 [workspace]
 resolver = "3"
-members = ["osd-abi", "osd-core"]
+members = ["osd-abi", "osd-core", "osd-jp2", "osd-jxl", "osd-tiff"]
 
 [workspace.package]
 version = "0.1.0"

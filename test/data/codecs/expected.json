@@ -1,0 +1,72 @@
+{
+    "grey16.tif": {
+        "bitDepth": 16,
+        "channels": 1,
+        "height": 48,
+        "sha256": "21e65e1be9b0df0ef42ff978d19f61c08987a4137e54b16362e7e4a26d2ed652",
+        "width": 64
+    },
+    "grey8.jp2": {
+        "bitDepth": 8,
+        "channels": 1,
+        "height": 48,
+        "sha256": "0283a95b5bbdf9ec00c375a8a234184e3ce1659e200dcaf42e34dda92f5b1289",
+        "width": 64
+    },
+    "grey8.jxl": {
+        "bitDepth": 8,
+        "channels": 1,
+        "height": 48,
+        "sha256": "0283a95b5bbdf9ec00c375a8a234184e3ce1659e200dcaf42e34dda92f5b1289",
+        "width": 64
+    },
+    "rgb16.tif": {
+        "bitDepth": 16,
+        "channels": 3,
+        "height": 48,
+        "sha256": "339a376735c79a046c1ae76b0046ca364a8270c107e784469a59bb65fd118e53",
+        "width": 64
+    },
+    "rgb8.jp2": {
+        "bitDepth": 8,
+        "channels": 3,
+        "height": 48,
+        "sha256": "d4ecc34bfdf3752ab9aa7756e2c4025002dbee91faca4afe687f97c2ab3db74e",
+        "width": 64
+    },
+    "rgb8.jxl": {
+        "bitDepth": 8,
+        "channels": 3,
+        "height": 48,
+        "sha256": "d4ecc34bfdf3752ab9aa7756e2c4025002dbee91faca4afe687f97c2ab3db74e",
+        "width": 64
+    },
+    "rgb8.tif": {
+        "bitDepth": 8,
+        "channels": 3,
+        "height": 48,
+        "sha256": "d4ecc34bfdf3752ab9aa7756e2c4025002dbee91faca4afe687f97c2ab3db74e",
+        "width": 64
+    },
+    "rgba8.jp2": {
+        "bitDepth": 8,
+        "channels": 4,
+        "height": 48,
+        "sha256": "d3f4f0ac1b477ad0d19cc614db91693004e33a15d48aeb7a028b1eab8915d797",
+        "width": 64
+    },
+    "rgba8.jxl": {
+        "bitDepth": 8,
+        "channels": 4,
+        "height": 48,
+        "sha256": "d3f4f0ac1b477ad0d19cc614db91693004e33a15d48aeb7a028b1eab8915d797",
+        "width": 64
+    },
+    "rgba8.tif": {
+        "bitDepth": 8,
+        "channels": 4,
+        "height": 48,
+        "sha256": "d3f4f0ac1b477ad0d19cc614db91693004e33a15d48aeb7a028b1eab8915d797",
+        "width": 64
+    }
+}

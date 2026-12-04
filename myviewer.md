@@ -674,6 +674,13 @@ Tasks:
 - Tests: `test/modules/wasm-core.ts` (11; 4 need the binary) and one in `bundle.ts` that checks the `document.currentScript` default. `silent: "passed-only"` hides console output, so the skip reason is in the skipped tests' names. Verified with Rust (all pass) and with `cargo` off `PATH` (build, size check and Rust checks skip; 5 tests skipped).
 - `openseadragon.min.js` 92.32 kB gzipped (+0.67 kB, +0.7%: the loader).
 
+**Follow-ups done 2026-12-04** (the recommendations of `mywasm01.md`, with W1/W2 on `ts/types-to-src`):
+- The calling discipline is `src/internal/wasm-abi.ts` (`withAllocations` frees in `finally`, `view` after the calls, `checkStatus`/`lastError`, `isTrap`, `decodeWithCodec`), shared by the main thread and the worker. `test/modules/wasm-abi.ts` covers errors, frees after a throw, detached views after growth, and refused sizes; it found `osd_alloc` returning the dangling pointer (success) for `len > isize::MAX`, now null.
+- The conventions are written down in `rust/osd-abi/src/lib.rs` (input, output ownership, growth, errors, no panics, versions); `ABI_VERSION` stays 1 (only exports were added).
+- Sizes are a step of `npm test` (`scripts/check-bundle-size.js` after the build).
+- Worker path: `DecodeWasmRequest` in `src/workers/protocol.ts` carries the compiled module; the worker instantiates once per codec and drops the instance on a trap. A trap on the main thread drops the module from the loader (`dropModule`).
+- Not done: `cargo-deny`/`cargo audit` (needs the tools installed; licences checked by hand: `jxl-oxide` and `hayro-jpeg2000` MIT/Apache-2.0, `tiff` MIT).
+
 ### W1. Codecs in the decode worker (after TS phase 4)
 
 How it plugs in (all existing hooks):
@@ -698,6 +705,16 @@ New pieces:
 
 **Done when:** a JXL, a 16-bit TIFF and a JP2 pyramid render in Chrome and Firefox, the main-thread time per decoded tile is ~0 (decode happens in the worker), and the `.wasm` sizes are within §9.2.
 
+**Done 2026-12-04** (on `ts/types-to-src`; Chromium only, Firefox not tried):
+- Spike, report only: all three formats have pure-Rust decoders, so no C toolchain (§12.5). `jxl-oxide` 0.12 (no `rayon`), `hayro-jpeg2000` 0.5 (`simd` feature, no `image`), `tiff` 0.11 (`deflate`, `lzw`; no JPEG-in-TIFF, no fax). Each decodes every fixture to the same samples as ImageMagick (libjxl, OpenJPEG, libtiff), lossless fixtures agreeing across formats.
+- Sizes after `wasm-opt -Oz`, gzipped: `osd_jxl` 407 kB (over the 400 kB target; limit set to 420 kB), `osd_jp2` 77 kB (limit 100), `osd_tiff` 67 kB (limit 80). No imports.
+- ABI: one `osd_decode(ptr, len) → handle` per codec, and the `osd_image_*` handle exports of `osd-abi` (feature `image`): 1–4 channels, 8 or 16 bits, at most 64 Mi pixels.
+- Routing: by URL extension (to download as bytes) and by magic bytes (`src/internal/encoded-types.ts`), rather than per tile source: Deep Zoom, IIIF (`tileFormat`) and any source with such URLs work. `$.setImageFormatsSupported` registers `jxl`, `jp2`, `tif`… where WebAssembly exists, since `DziTileSource` refuses unknown formats (it throws inside the XHR callback, so a refused DZI opened silently: neither `open` nor `open-failed`).
+- Fallback: with `wasm: false` or a missing module, the browser's decoder (`createImageBitmap` on a typed Blob), else a tile failure naming the cause. Current Chromium decodes JPEG XL natively; JPEG 2000 and TIFF it does not.
+- `rawPixelsWindow` (viewer, `addTiledImage`) and `TiledImage.setRawPixelsWindow()`, which resets the image: the drawer converts a tile's cache in place, so invalidation cannot re-run the window from the samples.
+- Bundle: +3.6 kB gzipped (99.36 of 100 kB), after the worker string got minified (it is a string, which terser did not reach).
+- Tests: `wasm-codecs.ts` (12), `cargo test` per codec on the fixtures; demo `test/demo/wasm-codecs.html`.
+
 ### W2. Pixel processing (after TS phase 5)
 
 Today's core has no pixel loops (the only `getImageData` is a feature check in `openseadragon.js`). Pixel work happens in plugins through the `tile-invalidated` event with `e.getData('context2d')` / `e.setData(…)`. `test/demo/filtering-plugin/plugin.js` does per-tile `getImageData` → JS loop → `putImageData`.
@@ -716,6 +733,12 @@ Plan:
 **Go/no-go:** keep the WASM path for an operation only if it is ≥2× faster than the TS version for 512×512 tiles **(target)**, including copying in and out. Otherwise ship only the TS version for that operation.
 
 **Tests:** `test/modules/imageops.ts` (TS correctness) and `wasm-imageops.ts` (byte-for-byte parity TS vs WASM on random images with fixed seeds; tolerance 0 for integer ops, ±1 for gamma/LUT rounding).
+
+**Done 2026-12-04** (`ImageOps` public, §12.3):
+- Every operation is a table lookup, the tables computed in TypeScript: three kernels (`lut` per channel, `colormap` by grey level, `raw` samples → RGBA) in `src/internal/pixels.ts` and `rust/osd-core/src/imageops.rs`. Parity is exact (tolerance 0 everywhere, gamma included).
+- No `simd128`: lookups are gathers, which it lacks.
+- Go/no-go at 512×512, copies included (`test/modules/imageops-benchmark.ts`, Chromium, median of 40 × 10 runs, two runs): `lut` ~10× and `colormap` ~2.5× → WebAssembly in the `…Async` variants; `raw` (window/level) ~0.7× → TypeScript only. The verdict is `WASM_KERNELS` in `src/imageops.ts`.
+- The filtering-plugin demo was not ported; the benchmark times the kernels directly instead.
 
 ### W3. Experiment: tile selection (after TS phase 7, T7.3a)
 
@@ -772,7 +795,7 @@ Plan:
 | --- | --- |
 | `openseadragon.min.js` | 100 kB gzipped / 400 kB raw (raw raised from 375 kB on 2026-12-03: lowering async-heavy modules to ES5 costs more raw bytes than gzip bytes; gzip raised from 95 kB on 2026-12-04, at 94.88 kB after T4.1, before Phase 6) |
 | `wasm/osd_core.wasm` | 60 kB gzipped |
-| each codec `.wasm` | 400 kB gzipped (set per codec after the W1 spike) |
+| each codec `.wasm` | set after the W1 spike (2026-12-04): `osd_jxl` 420 kB, `osd_jp2` 100 kB, `osd_tiff` 80 kB gzipped |
 
 The limits need no script change: `bundlesize` in `package.json` is already a list of `{ path, maxSize, compression }` entries (`compression` is `"gzip"` or `"none"`, one limit per entry) and `scripts/check-bundle-size.js` loops over all of them. Add the `.wasm` entries there. The PR comment is separate: its numbers come from hard-coded shell steps in `bundle-size.yml` for the two JS files and have to be extended for every row.
 

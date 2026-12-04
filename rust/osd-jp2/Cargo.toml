@@ -1,0 +1,18 @@
+[package]
+name = "osd-jp2"
+description = "OpenSeadragon's JPEG 2000 decoder (osd_jp2.wasm), on hayro-jpeg2000."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+osd-abi = { path = "../osd-abi", features = ["image"] }
+hayro-jpeg2000 = { version = "0.5.0", default-features = false, features = ["std", "simd"] }
+
+[dev-dependencies]
+serde_json = "1"
+sha2 = "0.10"

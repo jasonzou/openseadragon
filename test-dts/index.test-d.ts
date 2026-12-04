@@ -634,6 +634,37 @@ expectAssignable<OpenSeadragon.Options>({ wasm: "auto", wasmUrl: "/static/osd/wa
 expectAssignable<OpenSeadragon.Options>({ wasm: false, wasmUrl: null });
 expectError(OpenSeadragon({ id: "viewer", wasm: "always" }));
 expectAssignable<OpenSeadragon.WasmMode>(true);
+expectType<OpenSeadragon.WasmModuleStatus>(OpenSeadragon.wasmStatus().codecs.osd_tiff);
+
+// High-bit-depth tiles and ImageOps
+const rawWindow: OpenSeadragon.RawPixelsWindow = { center: 2048, width: 4096 };
+expectAssignable<OpenSeadragon.Options>({ rawPixelsWindow: rawWindow });
+expectAssignable<OpenSeadragon.Options>({ rawPixelsWindow: null });
+expectAssignable<OpenSeadragon.TileSourceSpecifier>({ tileSource: "/slide.dzi", rawPixelsWindow: rawWindow });
+expectError(OpenSeadragon({ id: "viewer", rawPixelsWindow: { center: 1 } }));
+const tiledItem = viewer.world.getItemAt(0);
+expectType<OpenSeadragon.RawPixelsWindow | null>(tiledItem.rawPixelsWindow);
+expectType<void>(tiledItem.setRawPixelsWindow(rawWindow));
+expectType<void>(tiledItem.setRawPixelsWindow(null));
+const imageData = new ImageData(4, 4);
+const raw16: OpenSeadragon.RawPixels = { width: 1, height: 1, channels: 1, bitDepth: 16, data: new Uint16Array(1) };
+expectNotAssignable<OpenSeadragon.RawPixels>({ width: 1, height: 1, channels: 5, bitDepth: 16, data: new Uint16Array(1) });
+expectType<ImageData>(OpenSeadragon.ImageOps.brightness(imageData, 10));
+expectType<ImageData>(OpenSeadragon.ImageOps.contrast(imageData, -20));
+expectType<ImageData>(OpenSeadragon.ImageOps.invert(imageData));
+expectType<ImageData>(OpenSeadragon.ImageOps.greyscale(imageData));
+expectType<ImageData>(OpenSeadragon.ImageOps.threshold(imageData, 128));
+expectType<ImageData>(OpenSeadragon.ImageOps.levels(imageData, 10, 240));
+expectType<ImageData>(OpenSeadragon.ImageOps.levels(imageData, 10, 240, 1.2));
+expectType<ImageData>(OpenSeadragon.ImageOps.colormap(imageData, new Uint8Array(768)));
+expectType<ImageData>(OpenSeadragon.ImageOps.windowLevel(raw16));
+expectType<ImageData>(OpenSeadragon.ImageOps.windowLevel(raw16, 2048, 4096));
+expectType<Promise<ImageData>>(OpenSeadragon.ImageOps.brightnessAsync(imageData, 10));
+expectType<Promise<ImageData>>(OpenSeadragon.ImageOps.windowLevelAsync(raw16, 2048, 4096));
+expectType<OpenSeadragon.WasmMode>(OpenSeadragon.ImageOps.wasm);
+OpenSeadragon.ImageOps.wasmUrl = "/static/osd/wasm/";
+expectError(OpenSeadragon.ImageOps.brightness(imageData));
+expectError(OpenSeadragon.ImageOps.colormap(imageData, [0, 0, 0]));
 
 // full screen
 expectType<boolean>(OpenSeadragon.supportsFullScreen);

@@ -7,6 +7,7 @@ import type { BaseDrawerOptions, DrawerBase, DrawerConstructorParameters } from 
 import type { Placement } from "../placement";
 import type { Rect } from "../rectangle";
 import type { TileSource, TileSourceOptions } from "../tilesource";
+import type { RawPixelsWindow } from "../imageops";
 import type { WasmMode } from "../wasm/loader";
 import type { WebGLDrawerOptions } from "../webgldrawer";
 
@@ -203,6 +204,12 @@ export interface Options {
     maxImageCacheCount?: number;
     wasm?: WasmMode;
     wasmUrl?: string | null;
+    /**
+     * The default window of high-bit-depth (TIFF) tiles, see
+     * {@link OpenSeadragon.TiledImage#setRawPixelsWindow}; null for the full
+     * range of the bit depth.
+     */
+    rawPixelsWindow?: RawPixelsWindow | null;
     timeout?: number;
     tileRetryMax?: number;
     tileRetryDelay?: number;
@@ -294,6 +301,8 @@ export interface ImageOptions {
     error?: (error: Error) => void;
     collectionImmediately?: boolean;
     placeholderFillStyle?: string | CanvasGradient | CanvasPattern | null;
+    /** The window of this image's high-bit-depth (TIFF) tiles; the viewer's `rawPixelsWindow` by default. */
+    rawPixelsWindow?: RawPixelsWindow | null;
 }
 
 export interface TileSourceSpecifier extends ImageOptions {

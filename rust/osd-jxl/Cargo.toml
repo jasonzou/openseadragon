@@ -1,0 +1,18 @@
+[package]
+name = "osd-jxl"
+description = "OpenSeadragon's JPEG XL decoder (osd_jxl.wasm), on jxl-oxide."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+osd-abi = { path = "../osd-abi", features = ["image"] }
+jxl-oxide = { version = "0.12.6", default-features = false }
+
+[dev-dependencies]
+serde_json = "1"
+sha2 = "0.10"

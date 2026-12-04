@@ -35,6 +35,7 @@
 import $ from "./openseadragon.js";
 import { PriorityQueue } from "./priorityqueue";
 import { imageWorkerSource } from "./internal/worker-source";
+import type { DecodedSamples } from "./internal/wasm-abi";
 import type { ImageWorkerRequest, ImageWorkerResponse } from "./workers/protocol";
 
 /**
@@ -223,7 +224,7 @@ interface WorkerError extends Error {
 
 /** A conversion waiting for the worker's answer. */
 interface PendingConversion {
-    resolve: (bmp: ImageBitmap) => void;
+    resolve: (result: ImageBitmap | DecodedSamples) => void;
     reject: (reason: unknown) => void;
     timer: number | null;
 }
@@ -232,7 +233,8 @@ interface PendingConversion {
 type WorkerPayload =
     { blob: Blob } |
     { url: string; setup?: RequestInit } |
-    { u8: Uint8Array; mime?: string };
+    { u8: Uint8Array; mime?: string } |
+    { codec: string; module: WebAssembly.Module; bytes: ArrayBuffer; output: "bitmap" | "raw" };
 
 let _imageConversionWorker: Worker | undefined;
 // 'untried' | 'ready' | 'unavailable' - once 'unavailable' we never try again, since the usual causes
@@ -358,7 +360,7 @@ function getIBWorker(): Worker {
     URL.revokeObjectURL(url);
 
     worker.onmessage = (e: MessageEvent<ImageWorkerResponse | undefined>) => {
-        const { id, ok, bmp, err } = (e.data || {}) as Partial<{ id: number; ok: boolean; bmp: ImageBitmap; err: string }>;
+        const { id, ok, bmp, raw, err } = (e.data || {}) as Partial<{ id: number; ok: boolean; bmp: ImageBitmap; raw: DecodedSamples; err: string }>;
         _consecutiveWorkerTimeouts = 0;
         _lastWorkerTimeoutStrike = 0;
         const entry = _pendingConversions.get(id as number);
@@ -374,7 +376,7 @@ function getIBWorker(): Worker {
             entry.timer = null;
         }
         if (ok) {
-            entry.resolve(bmp as ImageBitmap);
+            entry.resolve((bmp || raw) as ImageBitmap | DecodedSamples);
         } else {
             entry.reject(new Error(err));
         }
@@ -388,10 +390,11 @@ function getIBWorker(): Worker {
     return worker;
 }
 
-function postWorker(op: ImageWorkerRequest["op"], payload: WorkerPayload, { timeoutMs = 15000 } = {}): Promise<ImageBitmap> {
+function postWorker<T extends ImageBitmap | DecodedSamples = ImageBitmap>(op: ImageWorkerRequest["op"], payload: WorkerPayload,
+    { timeoutMs = 15000 } = {}): Promise<T> {
     const id = ++_conversionId;
 
-    return new $.Promise<ImageBitmap>((resolve, reject) => {
+    return new $.Promise<T>((resolve, reject) => {
         let worker: Worker;
         try {
             worker = getIBWorker();
@@ -406,7 +409,7 @@ function postWorker(op: ImageWorkerRequest["op"], payload: WorkerPayload, { time
         message.id = id;
         message.op = op;
 
-        const entry: PendingConversion = { resolve, reject, timer: null };
+        const entry: PendingConversion = { resolve: resolve as PendingConversion["resolve"], reject, timer: null };
         if (timeoutMs > 0) {
             entry.timer = window.setTimeout(() => {
                 entry.timer = null;
@@ -457,6 +460,28 @@ function postWorker(op: ImageWorkerRequest["op"], payload: WorkerPayload, { time
             _pendingConversions.delete(id);
             reject(e);
         }
+    });
+}
+
+/**
+ * @internal
+ * Decodes encoded bytes with a compiled WebAssembly codec in the decode
+ * worker (src/wasm/codecs.ts). Resolves to null when there is no worker
+ * (none supported, blocked by a Content Security Policy, retired) or it died
+ * or stalled meanwhile: the caller then decodes on the main thread. Errors
+ * the codec reports are rejections.
+ */
+export function decodeWasmInWorker<T extends ImageBitmap | DecodedSamples>(codec: string, module: WebAssembly.Module,
+    bytes: ArrayBuffer, output: "bitmap" | "raw"): Promise<T | null> {
+    if (!canUseWorker()) {
+        return $.Promise.resolve(null);
+    }
+    // The bytes are copied, not transferred: the cache may still hold them.
+    return postWorker<T>("decodeWasm", { codec, module, bytes, output }).catch((e: WorkerError) => {
+        if (e && (e.__osdWorkerFatal || e.__osdWorkerTimeout)) {
+            return null;
+        }
+        throw e;
     });
 }
 

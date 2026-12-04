@@ -1,8 +1,9 @@
 //! OpenSeadragon's core WebAssembly module, `osd_core.wasm`.
 //!
-//! For now it only reports its version, which proves the build, the loader
-//! and the fallback end to end. Image operations and tile math come later,
-//! each next to its TypeScript twin.
+//! It reports its version, and holds the kernels of `OpenSeadragon.ImageOps`
+//! ([`imageops`]), each the twin of a TypeScript implementation.
+
+pub mod imageops;
 
 // Links the shared exports (memory, errors, ABI version) into this module.
 use osd_abi as _;

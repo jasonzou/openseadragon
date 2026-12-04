@@ -2434,7 +2434,8 @@ export class Viewer extends EventSource<$.ViewerEventMap> {
                 debugMode: this.debugMode,
                 subPixelRoundingForTransparency: this.subPixelRoundingForTransparency as $.TiledImageInitOptions["subPixelRoundingForTransparency"],
                 callTileLoadedWithCachedData: this.callTileLoadedWithCachedData,
-                originalDataType: opts.originalDataType
+                originalDataType: opts.originalDataType,
+                rawPixelsWindow: opts.rawPixelsWindow !== undefined ? opts.rawPixelsWindow : this.rawPixelsWindow
             });
 
             ( opts.success as NonNullable<ItemOptions["success"]> )({

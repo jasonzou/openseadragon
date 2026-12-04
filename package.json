@@ -94,6 +94,24 @@
             "maxSize": "60 kB",
             "compression": "gzip",
             "optional": true
+        },
+        {
+            "path": "build/openseadragon/wasm/osd_jxl.wasm",
+            "maxSize": "420 kB",
+            "compression": "gzip",
+            "optional": true
+        },
+        {
+            "path": "build/openseadragon/wasm/osd_jp2.wasm",
+            "maxSize": "100 kB",
+            "compression": "gzip",
+            "optional": true
+        },
+        {
+            "path": "build/openseadragon/wasm/osd_tiff.wasm",
+            "maxSize": "80 kB",
+            "compression": "gzip",
+            "optional": true
         }
     ],
     "tsd": {

@@ -132,7 +132,7 @@ describe('WasmCore', function() {
         expect(await createViewer({ wasm: true, wasmUrl: '/test/data/no-such-folder/' }), 'opened').toBe('open');
         await vi.waitFor(() => expect(OpenSeadragon.wasmStatus().core).toBe('failed'));
         expect(testLog.warn.length, 'one warning').toBe(1);
-        expect(testLog.warn[0], 'says why').toMatch(/WebAssembly is not used: HTTP 404/);
+        expect(testLog.warn[0], 'says why').toMatch(/WebAssembly is not used for osd_core: HTTP 404/);
 
         await loadCore(true, '/test/data/no-such-folder/');
         expect(testLog.warn.length, 'not repeated').toBe(1);

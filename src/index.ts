@@ -37,6 +37,8 @@ import "./imagetilesource";
 import "./tilesourcecollection";
 import "./priorityqueue";
 import "./datatypeconverter";
+import "./imageops";
+import "./wasm/codecs";
 import "./button";
 import "./buttongroup";
 import "./rectangle";

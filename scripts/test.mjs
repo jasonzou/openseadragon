@@ -50,6 +50,9 @@ async function main() {
     buildWasm();
     await build({ root, configFile });
     await buildTypes();
+    // The size limits of package.json (bundle and .wasm modules), so they
+    // fail the gate instead of drifting.
+    run("sizes", path.join(root, "scripts", "check-bundle-size.js"), []);
 
     // Vitest browser mode (vitest.config.mjs) runs test/modules/*.ts in headless
     // Chromium. It serves the repository on port 8001, which the IIIF fixtures

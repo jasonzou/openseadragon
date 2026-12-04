@@ -1,17 +1,42 @@
 //! The raw ABI shared by every OpenSeadragon WebAssembly module.
 //!
 //! The modules export plain C-ABI functions that take and return numbers, so
-//! the TypeScript loader (`src/wasm/loader.ts`) needs no generated glue:
+//! the TypeScript side (`src/wasm/loader.ts` loads, `src/wasm/call.ts` calls)
+//! needs no generated glue.
 //!
-//! - JS allocates input with [`osd_alloc`], copies the bytes in, calls the
-//!   module, and releases the input with [`osd_free`].
-//! - A function that fails returns its error value (documented per function)
-//!   and leaves a UTF-8 message at [`osd_last_error_ptr`] /
+//! # Conventions
+//!
+//! - **Input.** JS allocates input with [`osd_alloc`], copies the bytes in,
+//!   calls the module, and releases the input with [`osd_free`] in a
+//!   `finally`: wasm memory never shrinks, so a skipped free leaks for the
+//!   life of the page. A function reads its input through [`input`] or
+//!   [`input_mut`], which accept the dangling pointer of an empty allocation.
+//! - **Output.** A function that writes into a buffer of known size takes a
+//!   destination that JS allocated, like its input. A function whose output
+//!   size is only known after the work (a decoder) keeps the output itself
+//!   and returns a handle: [`image`] holds decoded images until JS calls
+//!   `osd_image_free`. JS copies the output out before it frees it.
+//! - **Memory growth.** Any call may grow the memory, which detaches every
+//!   view JS holds on the old `memory.buffer`: JS takes a fresh view after
+//!   each call, never before.
+//! - **Errors.** A function that fails returns its error value (documented
+//!   per function: 0 for a handle, a negative number for a status) and
+//!   leaves a UTF-8 message at [`osd_last_error_ptr`] /
 //!   [`osd_last_error_len`], valid until the next call.
-//! - The loader refuses a module whose [`osd_abi_version`] differs from its
-//!   own.
+//! - **No panics.** The modules are built with `panic = "abort"`, so a panic
+//!   traps: JS sees a `RuntimeError`, the call's allocations leak, and the
+//!   instance is dropped. Exports validate their arguments and return errors
+//!   instead of panicking (no `unwrap`, no unchecked indexing on untrusted
+//!   sizes); a panic left inside a third-party decoder costs one instance,
+//!   not the page.
+//! - **Versions.** The loader refuses a module whose [`osd_abi_version`]
+//!   differs from its own. Adding exports is compatible; changing the
+//!   meaning of one bumps [`ABI_VERSION`].
 //!
 //! A module crate links these exports in with `use osd_abi as _;`.
+
+#[cfg(feature = "image")]
+pub mod image;
 
 use std::alloc::{Layout, alloc, dealloc};
 use std::cell::RefCell;
@@ -50,15 +75,47 @@ fn byte_layout(len: usize) -> Option<Layout> {
     Layout::array::<u8>(len).ok()
 }
 
+/// The `len` bytes at `ptr`, as JS passed them; empty for a zero `len` (whose
+/// pointer may be the dangling one [`osd_alloc`] returns) or a null `ptr`.
+///
+/// # Safety
+///
+/// Unless `len` is 0 or `ptr` is null, `ptr` must point to `len` readable
+/// bytes that stay valid and unmodified for `'a`.
+pub unsafe fn input<'a>(ptr: *const u8, len: usize) -> &'a [u8] {
+    if ptr.is_null() || len == 0 {
+        return &[];
+    }
+    // SAFETY: the caller guarantees ptr points to len readable bytes.
+    unsafe { std::slice::from_raw_parts(ptr, len) }
+}
+
+/// Like [`input`], for a buffer the function writes to.
+///
+/// # Safety
+///
+/// Unless `len` is 0 or `ptr` is null, `ptr` must point to `len` writable
+/// bytes that nothing else accesses for `'a`.
+pub unsafe fn input_mut<'a>(ptr: *mut u8, len: usize) -> &'a mut [u8] {
+    if ptr.is_null() || len == 0 {
+        return &mut [];
+    }
+    // SAFETY: the caller guarantees ptr points to len writable bytes.
+    unsafe { std::slice::from_raw_parts_mut(ptr, len) }
+}
+
 /// Allocates `len` bytes for JS to write input into. Returns null when the
-/// memory cannot grow; for `len == 0` returns a dangling, non-null pointer
-/// that must not be written to.
+/// memory cannot grow or `len` exceeds `isize::MAX`; for `len == 0` returns a
+/// dangling, non-null pointer that must not be written to.
 #[unsafe(no_mangle)]
 pub extern "C" fn osd_alloc(len: usize) -> *mut u8 {
+    if len == 0 {
+        return std::ptr::NonNull::<u8>::dangling().as_ptr();
+    }
     match byte_layout(len) {
         // SAFETY: the layout has a non-zero size.
         Some(layout) => unsafe { alloc(layout) },
-        None => std::ptr::NonNull::<u8>::dangling().as_ptr(),
+        None => std::ptr::null_mut(),
     }
 }
 
@@ -116,6 +173,12 @@ mod tests {
     }
 
     #[test]
+    fn impossible_sizes_are_null() {
+        assert!(osd_alloc(isize::MAX as usize + 1).is_null());
+        assert!(osd_alloc(usize::MAX).is_null());
+    }
+
+    #[test]
     fn zero_length_and_null_are_harmless() {
         let ptr = osd_alloc(0);
         assert!(!ptr.is_null());
@@ -137,6 +200,19 @@ mod tests {
         assert_eq!(last_error(), "bad tile: é");
         clear_last_error();
         assert_eq!(osd_last_error_len(), 0);
+    }
+
+    #[test]
+    fn input_accepts_empty_and_null() {
+        // SAFETY: null and zero-length inputs are documented as empty.
+        unsafe {
+            assert!(input(std::ptr::null(), 4).is_empty());
+            assert!(input(osd_alloc(0), 0).is_empty());
+            assert!(input_mut(std::ptr::null_mut(), 4).is_empty());
+        }
+        let bytes = [1u8, 2, 3];
+        // SAFETY: bytes outlives the slice.
+        assert_eq!(unsafe { input(bytes.as_ptr(), 3) }, &bytes);
     }
 
     #[test]

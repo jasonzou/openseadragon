@@ -297,6 +297,7 @@ export const DEFAULT_SETTINGS: Options = {
     maxImageCacheCount:     200,
     wasm:                   "auto",
     wasmUrl:                null,
+    rawPixelsWindow:        null,
     timeout:                30000,
     tileRetryMax:           0,
     tileRetryDelay:         2500,

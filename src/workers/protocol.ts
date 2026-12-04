@@ -38,6 +38,8 @@
 // bundle. The worker itself lives in image-worker.ts, which the build inlines
 // as a string and must therefore never be imported as a module.
 
+import type { DecodedSamples } from "../internal/wasm-abi";
+
 /**
  * @internal
  * Decode a blob that the main thread has already downloaded.
@@ -72,15 +74,34 @@ export interface FetchDecodeRequest {
 
 /**
  * @internal
- * A request to the decode worker.
+ * Decode encoded bytes with a WebAssembly codec (src/wasm/codecs.ts). The
+ * main thread fetches and compiles the module (the worker is a Blob URL and
+ * cannot resolve the module's URL itself) and sends it with every request;
+ * the worker instantiates it once per codec and keeps the instance until a
+ * call traps. `output` asks for an ImageBitmap (8-bit codecs) or for the
+ * samples at their own bit depth (`raw`, for TIFF).
  */
-export type ImageWorkerRequest = DecodeFromBlobRequest | DecodeFromBytesRequest | FetchDecodeRequest;
+export interface DecodeWasmRequest {
+    id: number;
+    op: "decodeWasm";
+    codec: string;
+    module: WebAssembly.Module;
+    bytes: ArrayBuffer;
+    output: "bitmap" | "raw";
+}
 
 /**
  * @internal
- * The worker's answer: the decoded bitmap, or the reason it could not be
+ * A request to the decode worker.
+ */
+export type ImageWorkerRequest = DecodeFromBlobRequest | DecodeFromBytesRequest | FetchDecodeRequest | DecodeWasmRequest;
+
+/**
+ * @internal
+ * The worker's answer: the decoded bitmap (or samples), or the reason it could not be
  * decoded.
  */
 export type ImageWorkerResponse =
     { id: number; ok: true; bmp: ImageBitmap } |
+    { id: number; ok: true; raw: DecodedSamples } |
     { id: number; ok: false; err: string };

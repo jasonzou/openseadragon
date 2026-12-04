@@ -165,12 +165,26 @@ function inlineWorker() {
         resolveId(id) {
             return id === virtualId ? resolvedId : null;
         },
-        load(id) {
+        async load(id) {
             if (id !== resolvedId) {
                 return null;
             }
-            const source = transpileWorker(fs.readFileSync(workerFile, "utf8"), workerFile);
-            return "export default " + JSON.stringify(source) + ";";
+            const files = [];
+            const source = transpileWorker(workerScript(workerFile, files), workerFile);
+            for (const file of files) {
+                this.addWatchFile(file);
+            }
+            // Minified here: inside a string, the bundle's minifier cannot
+            // reach it. The script's top level is its own scope (a worker),
+            // so its names can be mangled too.
+            const { minify: terserMinify } = await import("terser");
+            const minified = await terserMinify(source, {
+                ecma: 2019,
+                toplevel: true,
+                compress: { passes: 2 },
+                format: { comments: false }
+            });
+            return "export default " + JSON.stringify(minified.code) + ";";
         }
     };
 }
@@ -188,7 +202,7 @@ function inlineWorker() {
 // The comments are dropped, like the minifier drops them from the rest of the
 // bundle: inside a string they would survive it.
 function transpileWorker(code, file) {
-    const result = ts.transpileModule(stripTypeOnlyImports(code), {
+    const result = ts.transpileModule(code, {
         fileName: file,
         compilerOptions: {
             ...compilerOptions(),
@@ -205,10 +219,41 @@ function transpileWorker(code, file) {
     // The worker is a classic script: it can neither import nor export, and
     // it has no modules to require. A leftover module marker would be a
     // runtime error in the worker, so the build stops here.
-    if (/^\s*(?:import|export)\b/m.test(result.outputText) || /\b(?:exports|require)\b/.test(result.outputText)) {
+    if (/^\s*(?:import|export)\b/m.test(result.outputText) || /(?:^|[^.\w$])(?:exports|require)\b/m.test(result.outputText)) {
         throw new Error(file + ": the worker must be a script without imports or exports.");
     }
     return result.outputText;
+}
+
+// The worker's source with its relative value imports inlined, each imported
+// file once and before its importers, with its `export` keywords dropped: a
+// small bundler for the helpers the worker shares with the main thread
+// (src/internal/wasm-abi.ts, pixels.ts). An inlined file must be a module
+// without side effects that only imports such helpers and types, and the
+// worker imports names as they are (no `as`): everything lands in one script
+// scope. `files` collects the inlined files, for the watcher.
+function workerScript(file, files, seen = new Set()) {
+    let code = stripTypeOnlyImports(fs.readFileSync(file, "utf8"));
+    const inlined = [];
+    code = code.replace(/^[ \t]*import\s*\{([^}]*)\}\s*from\s*"(\.{1,2}\/[^"]+)";[ \t]*\r?\n?/gm, (match, names, spec) => {
+        if (/\bas\b/.test(names)) {
+            throw new Error(file + ": the worker's imports cannot rename (" + match.trim() + ")");
+        }
+        const dependency = path.resolve(path.dirname(file), spec.replace(/\.js$/, "") + ".ts");
+        if (!seen.has(dependency)) {
+            seen.add(dependency);
+            files.push(dependency);
+            inlined.push(workerScript(dependency, files, seen));
+        }
+        return "";
+    });
+    if (/^[ \t]*import\b/m.test(code)) {
+        throw new Error(file + ": the worker can only import named helpers from relative TypeScript files");
+    }
+    if (seen.size && file !== path.join(root, "src", "workers", "image-worker.ts")) {
+        code = code.replace(/^export\s+(?=(?:declare\s+)?(?:async\s+)?(?:function|const|let|class|interface|type)\b)/gm, "");
+    }
+    return inlined.join("\n") + code;
 }
 
 // Takes the type-only imports out of a source, so that TypeScript treats it
