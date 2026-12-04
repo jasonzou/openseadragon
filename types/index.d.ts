@@ -27,15 +27,18 @@ import { CacheRecord as TS$CacheRecord, InternalCacheRecord as TS$InternalCacheR
 import { Overlay as TS$Overlay, OverlayOptions as TS$OverlayOptions, OnDrawCallback as TS$OnDrawCallback, OverlayPlacement as TS$OverlayPlacement, OverlayRotationMode as TS$OverlayRotationMode } from "../src/overlay";
 import { DrawerBase as TS$DrawerBase, BaseDrawerOptions as TS$BaseDrawerOptions, DrawerConstructorParameters as TS$DrawerConstructorParameters } from "../src/drawerbase";
 import { HTMLDrawer as TS$HTMLDrawer } from "../src/htmldrawer";
+import { CanvasDrawer as TS$CanvasDrawer } from "../src/canvasdrawer";
 import { wasmStatus as TS$wasmStatus, WasmStatus as TS$WasmStatus, WasmModuleStatus as TS$WasmModuleStatus, WasmMode as TS$WasmMode } from "../src/wasm/loader";
 import { fullScreenApi as TS$fullScreenApi, FullScreenApi as TS$FullScreenApi, supportsFullScreen as TS$supportsFullScreen, isFullScreen as TS$isFullScreen, getFullScreenElement as TS$getFullScreenElement, requestFullScreen as TS$requestFullScreen, exitFullScreen as TS$exitFullScreen, cancelFullScreen as TS$cancelFullScreen, fullScreenEventName as TS$fullScreenEventName, fullScreenErrorEventName as TS$fullScreenErrorEventName } from "../src/fullscreen";
 
 declare namespace OpenSeadragon {
-    class Browser {
+    interface Browser {
         vendor: BROWSERS;
         version: number;
         alpha: boolean;
     }
+    /** The detected browser; an instance, not a constructor. */
+    var Browser: Browser;
 
     enum BROWSERS {
         UNKNOWN = 0,
@@ -656,20 +659,8 @@ declare namespace OpenSeadragon {
     var DrawerBase: typeof TS$DrawerBase;
     type DrawerBase = TS$DrawerBase;
 
-    class CanvasDrawer extends DrawerBase {
-        container: HTMLElement;
-
-        constructor(options: DrawerConstructorParameters);
-
-        get canvas(): HTMLCanvasElement;
-        blendSketch(options: {
-            opacity: number;
-            scale: number;
-            translate?: Point;
-            compositeOperation?: string;
-            bounds?: Rect;
-        }): void;
-    }
+    var CanvasDrawer: typeof TS$CanvasDrawer;
+    type CanvasDrawer = TS$CanvasDrawer;
 
     var DziTileSource: typeof TS$DziTileSource;
     type DziTileSource = TS$DziTileSource;
@@ -1050,12 +1041,7 @@ declare namespace OpenSeadragon {
             pixelHeight?: number,
             current?: boolean,
         ): Rect;
-        imageToViewportRectangle(
-            position: Rect,
-            pixelWidth?: number,
-            pixelHeight?: number,
-            current?: boolean,
-        ): Rect;
+        imageToViewportRectangle(position: Rect, current?: boolean): Rect;
 
         imageToViewportZoom(imageZoom: number): number;
         imageToWindowCoordinates(pixel: Point): Point;

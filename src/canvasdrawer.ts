@@ -22,7 +22,7 @@
  * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
  * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
  * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
- * A PARTICULAR PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT
+ * A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
  * OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
  * SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED
  * TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
@@ -31,23 +31,59 @@
  * NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
+import $ from "./openseadragon.js";
+import { DrawerBase, type DrawerConstructorParameters } from "./drawerbase";
+import { keepEs5PrototypeShape } from "./internal/inherit";
 
-(function( $ ){
+/** The drawer options this drawer additionally reads. */
+interface CanvasDrawerOptions {
+    /** See imageSmoothingEnabled in {@link OpenSeadragon.Options}. */
+    imageSmoothingEnabled?: boolean;
+}
 
-    const OpenSeadragon = $; // (re)alias back to OpenSeadragon for JSDoc
+/** Options of _offsetForRotation. */
+interface RotationOptions {
+    /** Rotation in degrees. */
+    degrees: number;
+    /** Rotation center; the canvas center when omitted. */
+    point?: $.Point;
+    /** Whether to use the sketch canvas. */
+    useSketch?: boolean;
+    saveContext?: boolean;
+}
+
+/** Options of _flip. */
+interface FlipOptions {
+    /** Flip axis; the canvas center when omitted. */
+    point?: $.Point;
+    /** Whether to use the sketch canvas. */
+    useSketch?: boolean;
+}
+
 /**
- * @class OpenSeadragon.CanvasDrawer
- * @extends OpenSeadragon.DrawerBase
+ * @class CanvasDrawer
  * @classdesc Default implementation of CanvasDrawer for an {@link OpenSeadragon.Viewer}.
  * @param {Object} options - Options for this Drawer.
  * @param {OpenSeadragon.Viewer} options.viewer - The Viewer that owns this Drawer.
  * @param {OpenSeadragon.Viewport} options.viewport - Reference to Viewer viewport.
  * @param {Element} options.element - Parent element.
  * @param {Number} [options.debugGridColor] - See debugGridColor in {@link OpenSeadragon.Options} for details.
+ * @memberof OpenSeadragon
+ * @extends OpenSeadragon.DrawerBase
  */
+export class CanvasDrawer extends DrawerBase{
+    /** @internal 2d drawing context for {@link OpenSeadragon.CanvasDrawer#canvas}. */
+    declare context: CanvasRenderingContext2D;
+    /** @internal Sketch canvas used to temporarily draw tiles which cannot be drawn directly
+     * to the main canvas due to opacity. Lazily initialized. */
+    declare sketchCanvas: HTMLCanvasElement | null;
+    /** @internal */
+    declare sketchContext: CanvasRenderingContext2D | null;
+    /** @internal Image smoothing for canvas rendering (only if canvas is used).
+     * Canvas default is "true", so this will only be changed if user specifies "false" in the options or via setImageSmoothinEnabled. */
+    declare _imageSmoothingEnabled: boolean;
 
-class CanvasDrawer extends OpenSeadragon.DrawerBase{
-    constructor(options) {
+    constructor(options: DrawerConstructorParameters) {
         super(options);
 
         /**
@@ -69,7 +105,7 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
          * @memberof OpenSeadragon.CanvasDrawer#
          * @private
          */
-        this.context = this.canvas.getContext('2d');
+        this.context = this.canvas.getContext('2d') as CanvasRenderingContext2D;
 
         // Sketch canvas used to temporarily draw tiles which cannot be drawn directly
         // to the main canvas due to opacity. Lazily initialized.
@@ -78,8 +114,9 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
 
         // Image smoothing for canvas rendering (only if canvas is used).
         // Canvas default is "true", so this will only be changed if user specifies "false" in the options or via setImageSmoothinEnabled.
-        this._imageSmoothingEnabled = this.options.imageSmoothingEnabled !== undefined ?
-            !!this.options.imageSmoothingEnabled : true;
+        const drawerOptions = this.options as CanvasDrawerOptions;
+        this._imageSmoothingEnabled = drawerOptions.imageSmoothingEnabled !== undefined ?
+            !!drawerOptions.imageSmoothingEnabled : true;
 
         // Since the tile-drawn and tile-drawing events are fired by this drawer, make sure handlers can be added for them
         this.viewer.allowEventHandler("tile-drawn");
@@ -91,24 +128,26 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
      * @param {Object} options - Options for this drawer.
      * @returns {Boolean} true if canvas is supported by the browser, otherwise false
      */
-    static isSupported(options){
+    static override isSupported(options?: unknown): boolean {
         return $.supportsCanvas;
     }
 
-    getType(){
+    override getType(): string {
         return 'canvas';
     }
 
-    getSupportedDataFormats() {
+    override getSupportedDataFormats(): string[] {
         return ["context2d"];
     }
 
     /**
      * create the HTML element (e.g. canvas, div) that the image will be drawn into
      * @returns {Element} the canvas to draw into
+     * @private
      */
-    _createDrawingElement(){
-        const canvas = $.makeNeutralElement("canvas");
+    /** @internal */
+    override _createDrawingElement(): HTMLCanvasElement {
+        const canvas = $.makeNeutralElement("canvas") as HTMLCanvasElement;
         const viewportSize = this._calculateCanvasSize();
         canvas.width = viewportSize.x;
         canvas.height = viewportSize.y;
@@ -118,7 +157,7 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
     /**
      * Draws the TiledImages
      */
-    draw(tiledImages) {
+    override draw(tiledImages: $.TiledImage[]): void {
         this._prepareNewFrame(); // prepare to draw a new frame
         if(this.viewer.viewport.getFlip() !== this._viewportFlipped){
             this._flip();
@@ -133,14 +172,14 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
     /**
      * @returns {Boolean} True - rotation is supported.
      */
-    canRotate() {
+    override canRotate(): boolean {
         return true;
     }
 
     /**
      * Destroy the drawer (unload current loaded tiles)
      */
-    destroy() {
+    override destroy(): void {
         super.destroy();
         //force unloading of current canvas (1x1 will be gc later, trick not necessarily needed)
         this.canvas.width  = 1;
@@ -155,7 +194,7 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
      * @returns {Boolean} Whether this drawer requires enforcing minimum tile overlap to avoid showing seams.
      * @private
      */
-    minimumOverlapRequired(tiledImage) {
+    override minimumOverlapRequired(tiledImage: $.TiledImage): boolean {
         return true;
     }
 
@@ -168,7 +207,7 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
      * drawn smoothly on the canvas; see imageSmoothingEnabled in
      * {@link OpenSeadragon.Options} for more explanation.
      */
-    setImageSmoothingEnabled(imageSmoothingEnabled){
+    override setImageSmoothingEnabled(imageSmoothingEnabled?: boolean): void {
         this._imageSmoothingEnabled = !!imageSmoothingEnabled;
         this._applyImageSmoothingEnabled();
         this.viewer.forceRedraw();
@@ -176,9 +215,9 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
 
     /**
      * Draw a rectangle onto the canvas
-     * @param {OpenSeadragon.Rect} rect
+     * @param {Rect} rect
      */
-    drawDebuggingRect(rect) {
+    override drawDebuggingRect(rect: $.Rect): void {
         const context = this.context;
         context.save();
         context.lineWidth = 2 * $.pixelDensityRatio;
@@ -199,7 +238,8 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
      * Test whether the current context is flipped or not
      * @private
      */
-    get _viewportFlipped(){
+    /** @internal */
+    get _viewportFlipped(): boolean {
         return this.context.getTransform().a < 0;
     }
 
@@ -207,7 +247,8 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
      * Fires the tile-drawing event.
      * @private
      */
-    _raiseTileDrawingEvent(tiledImage, context, tile, rendered){
+    /** @internal */
+    _raiseTileDrawingEvent(tiledImage: $.TiledImage, context: CanvasRenderingContext2D, tile: $.Tile, rendered: CanvasRenderingContext2D): void {
         if (!this.viewer.numberOfHandlers('tile-drawing')) {
             return;
         }
@@ -239,7 +280,8 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
      * @private
      *
      */
-    _prepareNewFrame() {
+    /** @internal */
+    _prepareNewFrame(): void {
         const viewportSize = this._calculateCanvasSize();
         if( this.canvas.width !== viewportSize.x ||
             this.canvas.height !== viewportSize.y ) {
@@ -258,9 +300,10 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
     /**
      * @private
      * @param {Boolean} useSketch Whether to clear sketch canvas or main canvas
-     * @param {OpenSeadragon.Rect} [bounds] The rectangle to clear
+     * @param {Rect} [bounds] The rectangle to clear
      */
-    _clear(useSketch, bounds){
+    /** @internal */
+    _clear(useSketch?: boolean, bounds?: $.Rect): void {
         const context = this._getContext(useSketch);
         if (bounds) {
             context.clearRect(bounds.x, bounds.y, bounds.width, bounds.height);
@@ -275,7 +318,8 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
      * @private
      *
      */
-    _drawTiles( tiledImage ) {
+    /** @internal */
+    _drawTiles( tiledImage: $.TiledImage ): void {
         const lastDrawn =  tiledImage.getTilesToDraw().map(info => info.tile);
         if (tiledImage.opacity === 0 || (lastDrawn.length === 0 && !tiledImage.placeholderFillStyle)) {
             return;
@@ -291,8 +335,8 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
                 tiledImage.source.hasTransparency(null, tile.getUrl(), tile.ajaxHeaders, tile.postData));
         }
 
-        let sketchScale;
-        let sketchTranslate;
+        let sketchScale: number | undefined;
+        let sketchTranslate: $.Point | undefined;
 
         const zoom = this.viewport.getZoom(true);
         const imageZoom = tiledImage.viewportToImageZoom(zoom);
@@ -308,7 +352,7 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
 
             const context = this.getDataToDraw(tile);
             if (context) {
-                sketchScale = context.canvas.width / (tile.size.x * $.pixelDensityRatio);
+                sketchScale = context.canvas.width / ((tile.size as $.Point).x * $.pixelDensityRatio);
             } else {
                 sketchScale = 1;
             }
@@ -356,17 +400,16 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
         }
 
         if (tiledImage._croppingPolygons) {
-            const self = this;
             if(!usedClip){
                 this._saveContext(useSketch);
             }
             try {
-                const polygons = tiledImage._croppingPolygons.map(function (polygon) {
-                    return polygon.map(function (coord) {
+                const polygons = tiledImage._croppingPolygons.map(polygon => {
+                    return polygon.map(coord => {
                         const point = tiledImage
                             .imageToViewportCoordinates(coord.x, coord.y, true)
                             .rotate(-tiledImage.getRotation(true), tiledImage._getRotationPoint(true));
-                        let clipPoint = self.viewportCoordToDrawerCoord(point);
+                        let clipPoint = this.viewportCoordToDrawerCoord(point);
                         if (sketchScale) {
                             clipPoint = clipPoint.times(sketchScale);
                         }
@@ -482,9 +525,11 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
     /**
      * Draws special debug information for a TiledImage if in debug mode.
      * @private
-     * @param {OpenSeadragon.Tile[]} lastDrawn - An unordered list of Tiles drawn last frame.
+     * @param {TiledImage} tiledImage - The tiled image being drawn.
+     * @param {Tile[]} lastDrawn - An unordered list of Tiles drawn last frame.
      */
-    _drawDebugInfo( tiledImage, lastDrawn ) {
+    /** @internal */
+    _drawDebugInfo( tiledImage: $.TiledImage, lastDrawn: $.Tile[] ): void {
         if( tiledImage.debugMode ) {
             for ( let i = lastDrawn.length - 1; i >= 0; i-- ) {
                 const tile = lastDrawn[ i ];
@@ -501,10 +546,11 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
      * This function will create multiple polygon paths on the drawing context by provided polygons,
      * then clip the context to the paths.
      * @private
-     * @param {OpenSeadragon.Point[][]} polygons - an array of polygons. A polygon is an array of OpenSeadragon.Point
+     * @param {Point[][]} polygons - an array of polygons. A polygon is an array of Point
      * @param {Boolean} useSketch - Whether to use the sketch canvas or not.
      */
-    _clipWithPolygons (polygons, useSketch) {
+    /** @internal */
+    _clipWithPolygons (polygons: $.Point[][], useSketch?: boolean): void {
         const context = this._getContext(useSketch);
         context.beginPath();
         for(const polygon of polygons){
@@ -519,18 +565,20 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
     /**
      * Draws the given tile.
      * @private
-     * @param {OpenSeadragon.Tile} tile - The tile to draw.
-     * @param {OpenSeadragon.TiledImage} tiledImage - The tiled image being drawn.
+     * @param {Tile} tile - The tile to draw.
+     * @param {TiledImage} tiledImage - The tiled image being drawn.
      * @param {Boolean} useSketch - Whether to use the sketch canvas or not.
      * where <code>rendered</code> is the context with the pre-drawn image.
      * @param {Float} [scale=1] - Apply a scale to tile position and size. Defaults to 1.
-     * @param {OpenSeadragon.Point} [translate] A translation vector to offset tile position
+     * @param {Point} [translate] A translation vector to offset tile position
      * @param {Boolean} [shouldRoundPositionAndSize] - Tells whether to round
      * position and size of tiles supporting alpha channel in non-transparency
      * context.
-     * @param {OpenSeadragon.TileSource} source - The source specification of the tile.
+     * @param {TileSource} source - The source specification of the tile.
      */
-    _drawTile( tile, tiledImage, useSketch, scale, translate, shouldRoundPositionAndSize, source) {
+    /** @internal */
+    _drawTile( tile: $.Tile, tiledImage: $.TiledImage, useSketch?: boolean, scale?: number, translate?: $.Point,
+               shouldRoundPositionAndSize?: boolean, source?: $.TileSource): void {
         $.console.assert(tile, '[Drawer._drawTile] tile is required');
         $.console.assert(tiledImage, '[Drawer._drawTile] drawingHandler is required');
 
@@ -550,12 +598,12 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
         const context = this._getContext(useSketch);
         scale = scale || 1;
 
-        let position = tile.position.times($.pixelDensityRatio),
-            size     = tile.size.times($.pixelDensityRatio);
+        let position = (tile.position as $.Point).times($.pixelDensityRatio),
+            size     = (tile.size as $.Point).times($.pixelDensityRatio);
 
         context.save();
 
-        const opacity = context.globalAlpha * tile.opacity;
+        const opacity = context.globalAlpha * (tile.opacity as number);
         context.globalAlpha = opacity;
 
         if (typeof scale === 'number' && scale !== 1) {
@@ -630,7 +678,8 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
      * @param {Boolean} useSketch
      * @returns {CanvasRenderingContext2D}
      */
-    _getContext( useSketch ) {
+    /** @internal */
+    _getContext( useSketch?: boolean ): CanvasRenderingContext2D {
         let context = this.context;
         if ( useSketch ) {
             if (this.sketchCanvas === null) {
@@ -638,28 +687,29 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
                 const sketchCanvasSize = this._calculateSketchCanvasSize();
                 this.sketchCanvas.width = sketchCanvasSize.x;
                 this.sketchCanvas.height = sketchCanvasSize.y;
-                this.sketchContext = this.sketchCanvas.getContext( "2d" );
+                this.sketchContext = this.sketchCanvas.getContext( "2d" ) as CanvasRenderingContext2D;
 
                 // If the viewport is not currently rotated, the sketchCanvas
                 // will have the same size as the main canvas. However, if
                 // the viewport get rotated later on, we will need to resize it.
                 if (this.viewport.getRotation() === 0) {
-                    const self = this;
-                    this.viewer.addHandler('rotate', function resizeSketchCanvas() {
-                        if (self.viewport.getRotation() === 0) {
+                    const resizeSketchCanvas = () => {
+                        if (this.viewport.getRotation() === 0) {
                             return;
                         }
-                        self.viewer.removeHandler('rotate', resizeSketchCanvas);
-                        const sketchCanvasSize = self._calculateSketchCanvasSize();
-                        self.sketchCanvas.width = sketchCanvasSize.x;
-                        self.sketchCanvas.height = sketchCanvasSize.y;
+                        this.viewer.removeHandler('rotate', resizeSketchCanvas);
+                        const sketchCanvas = this.sketchCanvas as HTMLCanvasElement;
+                        const sketchCanvasSize = this._calculateSketchCanvasSize();
+                        sketchCanvas.width = sketchCanvasSize.x;
+                        sketchCanvas.height = sketchCanvasSize.y;
                         // resizing a canvas resets its 2d context state, smoothing included
-                        self._updateImageSmoothingEnabled(self.sketchContext);
-                    });
+                        this._updateImageSmoothingEnabled(this.sketchContext as CanvasRenderingContext2D);
+                    };
+                    this.viewer.addHandler('rotate', resizeSketchCanvas);
                 }
-                this._updateImageSmoothingEnabled(this.sketchContext);
+                this._updateImageSmoothingEnabled(this.sketchContext as CanvasRenderingContext2D);
             }
-            context = this.sketchContext;
+            context = this.sketchContext as CanvasRenderingContext2D;
         }
         return context;
     }
@@ -669,7 +719,8 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
      * @private
      * @param {Boolean} useSketch
      */
-    _saveContext( useSketch ) {
+    /** @internal */
+    _saveContext( useSketch?: boolean ): void {
         this._getContext( useSketch ).save();
     }
 
@@ -678,12 +729,14 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
      * @private
      * @param {Boolean} useSketch
      */
-    _restoreContext( useSketch ) {
+    /** @internal */
+    _restoreContext( useSketch?: boolean ): void {
         this._getContext( useSketch ).restore();
     }
 
     // private
-    _setClip(rect, useSketch) {
+    /** @internal */
+    _setClip(rect: $.Rect, useSketch?: boolean): void {
         const context = this._getContext( useSketch );
         context.beginPath();
         context.rect(rect.x, rect.y, rect.width, rect.height);
@@ -692,7 +745,8 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
 
     // private
     // used to draw a placeholder rectangle
-    _drawRectangle(rect, fillStyle, useSketch) {
+    /** @internal */
+    _drawRectangle(rect: $.Rect, fillStyle: string | CanvasGradient | CanvasPattern, useSketch?: boolean): void {
         const context = this._getContext( useSketch );
         context.save();
         context.fillStyle = fillStyle;
@@ -707,25 +761,51 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
      * @param {Float} [options.scale=1] The scale at which tiles were drawn on
      * the sketch. Default is 1.
      * Use scale to draw at a lower scale and then enlarge onto the main canvas.
-     * @param {OpenSeadragon.Point} [options.translate] A translation vector
+     * @param {Point} [options.translate] A translation vector
      * that was used to draw the tiles
      * @param {String} [options.compositeOperation] - How the image is
      * composited onto other images; see compositeOperation in
      * {@link OpenSeadragon.Options} for possible values.
-     * @param {OpenSeadragon.Rect} [options.bounds] The part of the sketch
+     * @param {Rect} [options.bounds] The part of the sketch
      * canvas to blend in the main canvas. If specified, options.scale and
      * options.translate get ignored.
      */
-    blendSketch(opacity, scale, translate, compositeOperation) {
-        let options = opacity;
-        if (!$.isPlainObject(options)) {
+    blendSketch(
+        opacity: number | {
+            /** The opacity of the blending. */
+            opacity: number;
+            /** The scale at which tiles were drawn on the sketch. Default is 1. */
+            scale?: number;
+            /** A translation vector that was used to draw the tiles. */
+            translate?: $.Point;
+            /** How the image is composited onto other images. */
+            compositeOperation?: string | null;
+            /** The part of the sketch canvas to blend in the main canvas. */
+            bounds?: $.Rect;
+        },
+        scale?: number,
+        translate?: $.Point,
+        compositeOperation?: string | null,
+    ): void {
+        let options: {
+            opacity: number;
+            scale?: number;
+            translate?: $.Point;
+            compositeOperation?: string | null;
+            bounds?: $.Rect;
+        };
+        if ($.isPlainObject(opacity)) {
+            options = opacity as typeof options;
+        } else {
             options = {
-                opacity: opacity,
+                opacity: opacity as number,
                 scale: scale,
                 translate: translate,
                 compositeOperation: compositeOperation
             };
         }
+
+        const sketchCanvas = this.sketchCanvas as HTMLCanvasElement;
 
         opacity = options.opacity;
         compositeOperation = options.compositeOperation;
@@ -734,7 +814,7 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
         this.context.save();
         this.context.globalAlpha = opacity;
         if (compositeOperation) {
-            this.context.globalCompositeOperation = compositeOperation;
+            this.context.globalCompositeOperation = compositeOperation as GlobalCompositeOperation;
         }
         if (bounds) {
             // Internet Explorer, Microsoft Edge, and Safari have problems
@@ -756,7 +836,7 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
             }
 
             this.context.drawImage(
-                this.sketchCanvas,
+                sketchCanvas,
                 bounds.x,
                 bounds.y,
                 bounds.width,
@@ -775,13 +855,13 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
             let widthExt = 0;
             let heightExt = 0;
             if (translate) {
-                const widthDiff = this.sketchCanvas.width - this.canvas.width;
-                const heightDiff = this.sketchCanvas.height - this.canvas.height;
+                const widthDiff = sketchCanvas.width - this.canvas.width;
+                const heightDiff = sketchCanvas.height - this.canvas.height;
                 widthExt = Math.round(widthDiff / 2);
                 heightExt = Math.round(heightDiff / 2);
             }
             this.context.drawImage(
-                this.sketchCanvas,
+                sketchCanvas,
                 position.x - widthExt * scale,
                 position.y - heightExt * scale,
                 (this.canvas.width + 2 * widthExt) * scale,
@@ -796,7 +876,10 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
     }
 
     // private
-    _drawDebugInfoOnTile(tile, count, i, tiledImage) {
+    /** @internal */
+    _drawDebugInfoOnTile(tile: $.Tile, count: number, i: number, tiledImage: $.TiledImage): void {
+        const position = tile.position as $.Point;
+        const size = tile.size as $.Point;
 
         const colorIndex = this.viewer.world.getIndexOfItem(tiledImage) % this.debugGridColor.length;
         const context = this.context;
@@ -809,18 +892,18 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
         this._setRotations(tiledImage);
 
         if(this._viewportFlipped){
-            this._flip({point: tile.position.plus(tile.size.divide(2))});
+            this._flip({point: position.plus(size.divide(2))});
         }
 
         context.strokeRect(
-            tile.position.x * $.pixelDensityRatio,
-            tile.position.y * $.pixelDensityRatio,
-            tile.size.x * $.pixelDensityRatio,
-            tile.size.y * $.pixelDensityRatio
+            position.x * $.pixelDensityRatio,
+            position.y * $.pixelDensityRatio,
+            size.x * $.pixelDensityRatio,
+            size.y * $.pixelDensityRatio
         );
 
-        const tileCenterX = (tile.position.x + (tile.size.x / 2)) * $.pixelDensityRatio;
-        const tileCenterY = (tile.position.y + (tile.size.y / 2)) * $.pixelDensityRatio;
+        const tileCenterX = (position.x + (size.x / 2)) * $.pixelDensityRatio;
+        const tileCenterY = (position.y + (size.y / 2)) * $.pixelDensityRatio;
 
         // Rotate the text the right way around.
         context.translate( tileCenterX, tileCenterY );
@@ -831,44 +914,44 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
         if( tile.x === 0 && tile.y === 0 ){
             context.fillText(
                 "Zoom: " + this.viewport.getZoom(),
-                tile.position.x * $.pixelDensityRatio,
-                (tile.position.y - 30) * $.pixelDensityRatio
+                position.x * $.pixelDensityRatio,
+                (position.y - 30) * $.pixelDensityRatio
             );
             context.fillText(
                 "Pan: " + this.viewport.getBounds().toString(),
-                tile.position.x * $.pixelDensityRatio,
-                (tile.position.y - 20) * $.pixelDensityRatio
+                position.x * $.pixelDensityRatio,
+                (position.y - 20) * $.pixelDensityRatio
             );
         }
         context.fillText(
             "Level: " + tile.level,
-            (tile.position.x + 10) * $.pixelDensityRatio,
-            (tile.position.y + 20) * $.pixelDensityRatio
+            (position.x + 10) * $.pixelDensityRatio,
+            (position.y + 20) * $.pixelDensityRatio
         );
         context.fillText(
             "Column: " + tile.x,
-            (tile.position.x + 10) * $.pixelDensityRatio,
-            (tile.position.y + 30) * $.pixelDensityRatio
+            (position.x + 10) * $.pixelDensityRatio,
+            (position.y + 30) * $.pixelDensityRatio
         );
         context.fillText(
             "Row: " + tile.y,
-            (tile.position.x + 10) * $.pixelDensityRatio,
-            (tile.position.y + 40) * $.pixelDensityRatio
+            (position.x + 10) * $.pixelDensityRatio,
+            (position.y + 40) * $.pixelDensityRatio
         );
         context.fillText(
             "Order: " + i + " of " + count,
-            (tile.position.x + 10) * $.pixelDensityRatio,
-            (tile.position.y + 50) * $.pixelDensityRatio
+            (position.x + 10) * $.pixelDensityRatio,
+            (position.y + 50) * $.pixelDensityRatio
         );
         context.fillText(
-            "Size: " + tile.size.toString(),
-            (tile.position.x + 10) * $.pixelDensityRatio,
-            (tile.position.y + 60) * $.pixelDensityRatio
+            "Size: " + size.toString(),
+            (position.x + 10) * $.pixelDensityRatio,
+            (position.y + 60) * $.pixelDensityRatio
         );
         context.fillText(
-            "Position: " + tile.position.toString(),
-            (tile.position.x + 10) * $.pixelDensityRatio,
-            (tile.position.y + 70) * $.pixelDensityRatio
+            "Position: " + position.toString(),
+            (position.x + 10) * $.pixelDensityRatio,
+            (position.y + 70) * $.pixelDensityRatio
         );
 
         if (this.viewport.getRotation(true) % 360 !== 0 ) {
@@ -882,8 +965,10 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
     }
 
     // private
-    _updateImageSmoothingEnabled(context){
-        context.msImageSmoothingEnabled = this._imageSmoothingEnabled;
+    /** @internal */
+    _updateImageSmoothingEnabled(context: CanvasRenderingContext2D): void {
+        const ieContext = context as CanvasRenderingContext2D & { msImageSmoothingEnabled: boolean };
+        ieContext.msImageSmoothingEnabled = this._imageSmoothingEnabled;
         context.imageSmoothingEnabled = this._imageSmoothingEnabled;
     }
 
@@ -891,7 +976,8 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
     // imageSmoothingEnabled is per-context state, and this drawer renders through two contexts:
     // tiles that go through the sketch canvas - tiled image opacity below 1, non source-over
     // compositing, transparency, tile edge smoothing - are scaled there, not on the main canvas.
-    _applyImageSmoothingEnabled(){
+    /** @internal */
+    _applyImageSmoothingEnabled(): void {
         this._updateImageSmoothingEnabled(this.context);
         if (this.sketchContext) {
             this._updateImageSmoothingEnabled(this.sketchContext);
@@ -902,9 +988,10 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
      * Get the canvas size
      * @private
      * @param {Boolean} sketch If set to true return the size of the sketch canvas
-     * @returns {OpenSeadragon.Point} The size of the canvas
+     * @returns {Point} The size of the canvas
      */
-    _getCanvasSize(sketch) {
+    /** @internal */
+    _getCanvasSize(sketch?: boolean): $.Point {
         const canvas = this._getContext(sketch).canvas;
         return new $.Point(canvas.width, canvas.height);
     }
@@ -912,20 +999,21 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
     /**
      * Get the canvas center
      * @private
-     * @param {Boolean} sketch If set to true return the center point of the sketch canvas
-     * @returns {OpenSeadragon.Point} The center point of the canvas
+     * @returns {Point} The center point of the canvas
      */
-    _getCanvasCenter() {
+    /** @internal */
+    _getCanvasCenter(): $.Point {
         return new $.Point(this.canvas.width / 2, this.canvas.height / 2);
     }
 
     /**
      * Set rotations for viewport & tiledImage
      * @private
-     * @param {OpenSeadragon.TiledImage} tiledImage
+     * @param {TiledImage} tiledImage
      * @param {Boolean} [useSketch=false]
      */
-    _setRotations(tiledImage, useSketch = false) {
+    /** @internal */
+    _setRotations(tiledImage: $.TiledImage, useSketch?: boolean): void {
         let saveContext = false;
         if (this.viewport.getRotation(true) % 360 !== 0) {
             this._offsetForRotation({
@@ -947,7 +1035,8 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
     }
 
     // private
-    _offsetForRotation(options) {
+    /** @internal */
+    _offsetForRotation(options: RotationOptions): void {
         const point = options.point ?
             options.point.times($.pixelDensityRatio) :
             this._getCanvasCenter();
@@ -961,7 +1050,8 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
     }
 
     // private
-    _flip(options) {
+    /** @internal */
+    _flip(options?: FlipOptions): void {
         options = options || {};
         const point = options.point ?
         options.point.times($.pixelDensityRatio) :
@@ -974,13 +1064,15 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
     }
 
     // private
-    _restoreRotationChanges(useSketch) {
+    /** @internal */
+    _restoreRotationChanges(useSketch?: boolean): void {
         const context = this._getContext(useSketch);
         context.restore();
     }
 
     // private
-    _calculateCanvasSize() {
+    /** @internal */
+    override _calculateCanvasSize(): { x: number; y: number } {
         const pixelDensityRatio = $.pixelDensityRatio;
         const viewportSize = this.viewport.getContainerSize();
         return {
@@ -991,7 +1083,8 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
     }
 
     // private
-    _calculateSketchCanvasSize() {
+    /** @internal */
+    _calculateSketchCanvasSize(): { x: number; y: number } {
         const canvasSize = this._calculateCanvasSize();
         if (this.viewport.getRotation() === 0) {
             return canvasSize;
@@ -1007,6 +1100,9 @@ class CanvasDrawer extends OpenSeadragon.DrawerBase{
         };
     }
 }
+
+keepEs5PrototypeShape(CanvasDrawer);
+
 $.CanvasDrawer = CanvasDrawer;
 
 
@@ -1025,7 +1121,7 @@ const DEFAULT_SUBPIXEL_ROUNDING_RULE = $.SUBPIXEL_ROUNDING_OCCURRENCES.NEVER;
  * @returns {Boolean} Returns true if the input value is none of the expected
  * {@link SUBPIXEL_ROUNDING_OCCURRENCES.ALWAYS}, {@link SUBPIXEL_ROUNDING_OCCURRENCES.ONLY_AT_REST} or {@link SUBPIXEL_ROUNDING_OCCURRENCES.NEVER} value.
  */
-function isSubPixelRoundingRuleUnknown(value) {
+function isSubPixelRoundingRuleUnknown(value: unknown): boolean {
     return value !== $.SUBPIXEL_ROUNDING_OCCURRENCES.ALWAYS &&
         value !== $.SUBPIXEL_ROUNDING_OCCURRENCES.ONLY_AT_REST &&
         value !== $.SUBPIXEL_ROUNDING_OCCURRENCES.NEVER;
@@ -1038,11 +1134,11 @@ function isSubPixelRoundingRuleUnknown(value) {
  * @param {SUBPIXEL_ROUNDING_OCCURRENCES} value - The subpixel rounding enum value to normalize.
  * @returns {SUBPIXEL_ROUNDING_OCCURRENCES} Returns a valid subpixel rounding enum value.
  */
-function normalizeSubPixelRoundingRule(value) {
+function normalizeSubPixelRoundingRule(value: unknown): number {
     if (isSubPixelRoundingRuleUnknown(value)) {
         return DEFAULT_SUBPIXEL_ROUNDING_RULE;
     }
-    return value;
+    return value as number;
 }
 
 /**
@@ -1050,11 +1146,11 @@ function normalizeSubPixelRoundingRule(value) {
  * defaulting to 'NEVER' if input is missing or invalid.
  * @private
  *
- * @param {Object} subPixelRoundingRules - A subpixel rounding enum values dictionary [{@link BROWSERS}] --> {@link SUBPIXEL_ROUNDING_OCCURRENCES}.
+ * @param {SUBSeadPixelRoundingRules} subPixelRoundingRules - A subpixel rounding enum values dictionary [{@link BROWSERS}] --> {@link SUBPIXEL_ROUNDING_OCCURRENCES}.
  * @returns {SUBPIXEL_ROUNDING_OCCURRENCES} Returns the determined subpixel rounding enum value for the
  * current browser.
  */
-function determineSubPixelRoundingRule(subPixelRoundingRules) {
+function determineSubPixelRoundingRule(subPixelRoundingRules: number | { [key: string]: number }): number {
     if (typeof subPixelRoundingRules === 'number') {
         return normalizeSubPixelRoundingRule(subPixelRoundingRules);
     }
@@ -1071,5 +1167,3 @@ function determineSubPixelRoundingRule(subPixelRoundingRules) {
 
     return normalizeSubPixelRoundingRule(subPixelRoundingRule);
 }
-
-}( OpenSeadragon ));

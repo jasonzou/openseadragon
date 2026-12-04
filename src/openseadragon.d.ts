@@ -45,11 +45,31 @@ declare module "../types/index" {
         _zombieCache: boolean;
         /** Current opacity of the image (a getter). */
         opacity: number;
+        /** Composite operation of the image (a getter); null for the browser default. */
+        compositeOperation: string | null;
+        /** Whether debug information is drawn over the tiles. */
+        debugMode: boolean;
         /** Fill style drawn while no tile is available; a function receives (tiledImage, context). */
         placeholderFillStyle?: string | CanvasGradient | CanvasPattern | ((
             tiledImage: TiledImage,
             context: CanvasRenderingContext2D,
         ) => string | CanvasGradient | CanvasPattern);
+        /** Zoom above which tile edges are smoothed. */
+        smoothTileEdgesMinZoom: number;
+        /** Whether the host is an iOS device (edge smoothing is disabled there). */
+        iOSDevice: boolean;
+        /** Sub-pixel rounding rule for transparent tiles: a rule value, or per-browser rules. */
+        subPixelRoundingForTransparency: number | { [key: string]: number };
+        /** Image-space clip rectangle, or null. */
+        _clip: Rect | null;
+        /** Cropping polygons in image coordinates, or null. */
+        _croppingPolygons: Point[][] | null;
+        /** Whether an opaque tile has been seen; null before the first tile. */
+        _hasOpaqueTile: boolean | null;
+        /** Whether this image is the bottom one (nothing shows through it). */
+        _isBottomItem(): boolean;
+        /** The image point the viewport rotates the image around. */
+        _getRotationPoint(current?: boolean): Point;
     }
     interface Tile {
         /** False once the tile is known to be missing; it is not loaded again. */

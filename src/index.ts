@@ -48,7 +48,7 @@ import "./tile.js";
 import "./overlay";
 import "./drawerbase";
 import "./htmldrawer";
-import "./canvasdrawer.js";
+import "./canvasdrawer";
 import "./webgldrawer.js";
 import "./viewport.js";
 import "./tiledimage.js";

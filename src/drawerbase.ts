@@ -480,7 +480,7 @@ export class DrawerBase {
      * @returns {Point} {x, y} size of the canvas
      */
     /** @internal */
-    _calculateCanvasSize() {
+    _calculateCanvasSize(): { x: number; y: number } {
         const pixelDensityRatio = $.pixelDensityRatio;
         const viewportSize = this.viewport.getContainerSize();
         return new $.Point( Math.round(viewportSize.x * pixelDensityRatio), Math.round(viewportSize.y * pixelDensityRatio));
