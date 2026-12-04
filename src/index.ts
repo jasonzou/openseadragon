@@ -45,7 +45,7 @@ import "./displayrectangle";
 import "./spring";
 import "./imageloader";
 import "./tile.js";
-import "./overlay.js";
+import "./overlay";
 import "./drawerbase.js";
 import "./htmldrawer.js";
 import "./canvasdrawer.js";

@@ -1160,4 +1160,34 @@ describe("Overlays", function() {
         });
         await finished;
     });
+
+    test('keeps the ES5 runtime shape legacy code and plugins rely on', function() {
+        const Overlay = OpenSeadragon.Overlay;
+        expect(typeof Overlay, 'Overlay is a constructor function').toBe('function');
+        expect(Object.keys(Overlay.prototype).sort(), 'methods are own enumerable prototype members').toStrictEqual([
+            '_adjustBoundsForRotation', '_getBoundingBox', '_getOverlayPositionAndSize', '_getPlacementPoint',
+            '_getSizeInPixels', '_getTransformOrigin', '_init', 'adjust', 'destroy', 'drawHTML', 'getBounds', 'update']);
+        expect(Overlay.prototype.constructor, 'prototype.constructor (was Object, the prototype was a literal)')
+            .toBe(Overlay);
+
+        // Called without new, the way $.Base.apply(this, args) subclasses do.
+        const element = document.createElement('div');
+        element.id = 'shape-test';
+        const overlay = Object.create(Overlay.prototype);
+        expect(() => (Overlay as Function).apply(overlay, [element, new OpenSeadragon.Rect(0.1, 0.2, 0.3, 0.4)]),
+            'callable without new').not.toThrow();
+        expect(overlay.element, 'element kept').toBe(element);
+        expect(overlay.elementWrapper.id, 'wrapper id').toBe('overlay-wrapper-shape-test');
+        expect(overlay.location, 'a Rect location becomes its top left').toStrictEqual(new OpenSeadragon.Point(0.1, 0.2));
+        expect([overlay.width, overlay.height], 'and its size').toStrictEqual([0.3, 0.4]);
+        expect(overlay.placement, 'with placement TOP_LEFT').toBe(OpenSeadragon.Placement.TOP_LEFT);
+        expect(overlay.rotationMode, 'rotation mode defaults to EXACT').toBe(OpenSeadragon.OverlayRotationMode.EXACT);
+        expect(overlay.scales, 'deprecated scales').toBe(true);
+
+        // The two enums
+        expect(OpenSeadragon.OverlayPlacement, 'OverlayPlacement is Placement').toBe(OpenSeadragon.Placement);
+        expect(Object.isFrozen(OpenSeadragon.OverlayRotationMode), 'OverlayRotationMode frozen').toBe(true);
+        expect({ ...OpenSeadragon.OverlayRotationMode }, 'OverlayRotationMode values, no reverse keys')
+            .toStrictEqual({ NO_ROTATION: 1, EXACT: 2, BOUNDING_BOX: 3 });
+    });
 });

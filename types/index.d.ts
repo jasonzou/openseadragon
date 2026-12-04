@@ -24,6 +24,7 @@ import { LegacyTileSource as TS$LegacyTileSource, LegacyTileSourceLevel as TS$Le
 import { ImageJob as TS$ImageJob, TImageJobOptions as TS$TImageJobOptions, ImageJobOptions as TS$ImageJobOptions, BatchImageJob as TS$BatchImageJob, BatchImageJobOptions as TS$BatchImageJobOptions, ImageLoader as TS$ImageLoader, ImageLoaderOptions as TS$ImageLoaderOptions } from "../src/imageloader";
 import { TypeConverter as TS$TypeConverter, TypeDestructor as TS$TypeDestructor, ConversionStep as TS$ConversionStep, DataTypeConverter as TS$DataTypeConverter, converter as TS$converter } from "../src/datatypeconverter";
 import { CacheRecord as TS$CacheRecord, InternalCacheRecord as TS$InternalCacheRecord, TileCache as TS$TileCache, TileCacheOptions as TS$TileCacheOptions, CacheTileOptions as TS$CacheTileOptions } from "../src/tilecache";
+import { Overlay as TS$Overlay, OverlayOptions as TS$OverlayOptions, OnDrawCallback as TS$OnDrawCallback, OverlayPlacement as TS$OverlayPlacement, OverlayRotationMode as TS$OverlayRotationMode } from "../src/overlay";
 import { wasmStatus as TS$wasmStatus, WasmStatus as TS$WasmStatus, WasmModuleStatus as TS$WasmModuleStatus, WasmMode as TS$WasmMode } from "../src/wasm/loader";
 import { fullScreenApi as TS$fullScreenApi, FullScreenApi as TS$FullScreenApi, supportsFullScreen as TS$supportsFullScreen, isFullScreen as TS$isFullScreen, getFullScreenElement as TS$getFullScreenElement, requestFullScreen as TS$requestFullScreen, exitFullScreen as TS$exitFullScreen, cancelFullScreen as TS$cancelFullScreen, fullScreenEventName as TS$fullScreenEventName, fullScreenErrorEventName as TS$fullScreenErrorEventName } from "../src/fullscreen";
 
@@ -79,23 +80,10 @@ declare namespace OpenSeadragon {
     var fullScreenEventName: typeof TS$fullScreenEventName;
     var fullScreenErrorEventName: typeof TS$fullScreenErrorEventName;
 
-    enum OverlayPlacement {
-        CENTER,
-        TOP_LEFT,
-        TOP,
-        TOP_RIGHT,
-        RIGHT,
-        BOTTOM_RIGHT,
-        BOTTOM,
-        BOTTOM_LEFT,
-        LEFT,
-    }
-
-    enum OverlayRotationMode {
-        NO_ROTATION,
-        EXACT,
-        BOUNDING_BOX,
-    }
+    var OverlayPlacement: typeof TS$OverlayPlacement;
+    type OverlayPlacement = TS$OverlayPlacement;
+    var OverlayRotationMode: typeof TS$OverlayRotationMode;
+    type OverlayRotationMode = TS$OverlayRotationMode;
 
     const pixelDensityRatio: number;
 
@@ -908,45 +896,10 @@ declare namespace OpenSeadragon {
     type OsmTileSource = TS$OsmTileSource;
     type OsmTileSourceOptions = TS$OsmTileSourceOptions;
 
-    type OnDrawCallback = (
-        position: Point,
-        size: Point,
-        element: Element,
-    ) => void;
-
-    interface OverlayOptions {
-        element: Element;
-        location: Point | Rect;
-        placement?: Placement;
-        onDraw?: OnDrawCallback;
-        checkResize?: boolean;
-        width?: number;
-        height?: number;
-        rotationMode?: OverlayRotationMode;
-    }
-
-    class Overlay {
-        bounds: Rect;
-        element: Element;
-        height: number | null;
-        location: Point;
-        placement: Placement;
-        position: Point;
-        scales: boolean;
-        width: number | null;
-
-        constructor(options: OverlayOptions);
-        constructor(
-            element: Element,
-            location: Point | Rect,
-            placement?: Placement,
-        );
-        adjust(position: Point, size: Point): void;
-        destroy(): void;
-        drawHTML(container: Element, viewport: Viewport): void;
-        getBounds(viewport: Viewport): Rect;
-        update(location: Point | Rect | object, placement?: Placement): void;
-    }
+    type OnDrawCallback = TS$OnDrawCallback;
+    type OverlayOptions = TS$OverlayOptions;
+    var Overlay: typeof TS$Overlay;
+    type Overlay = TS$Overlay;
 
     var Point: typeof TS$Point;
     type Point = TS$Point;

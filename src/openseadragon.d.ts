@@ -52,6 +52,12 @@ declare module "../types/index" {
         removeCache(key: string, freeIfUnused?: boolean): CacheRecord | undefined;
         reflectCacheRenamed(oldKey: string, newKey: string): void;
     }
+    interface Viewport {
+        /** Whether the viewport is flipped horizontally (set from the options). */
+        flipped: boolean;
+        /** Whether overlays keep their content direction when flipped (set from the options). */
+        overlayPreserveContentDirection: boolean;
+    }
     interface DrawerBase {
         /** Time of the last setInternalCacheNeedsRefresh(); older internal caches are stale. */
         _dataNeedsRefresh: number;

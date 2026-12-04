@@ -1,4 +1,4 @@
-import { expectType, expectError, expectAssignable } from 'tsd';
+import { expectType, expectError, expectAssignable, expectNotAssignable } from 'tsd';
 import OpenSeadragon from '..';
 
 // Viewer
@@ -306,6 +306,20 @@ const overlay = new OpenSeadragon.Overlay({
     placement: OpenSeadragon.Placement.CENTER
 });
 overlay.destroy();
+const pointOverlay = new OpenSeadragon.Overlay(div, new OpenSeadragon.Point(0, 0), OpenSeadragon.OverlayPlacement.BOTTOM);
+expectType<OpenSeadragon.Point>(pointOverlay.location);
+expectType<number | null>(pointOverlay.width);
+expectType<OpenSeadragon.OverlayRotationMode>(pointOverlay.rotationMode);
+expectType<OpenSeadragon.Rect>(pointOverlay.getBounds(viewer.viewport));
+expectType<void>(pointOverlay.update({ placement: OpenSeadragon.Placement.CENTER, rotationMode: OpenSeadragon.OverlayRotationMode.BOUNDING_BOX }));
+expectType<void>(pointOverlay.update(new OpenSeadragon.Rect(0, 0, 1, 1)));
+expectAssignable<OpenSeadragon.OverlayOptions>({ element: div, location: new OpenSeadragon.Point(0, 0), onDraw: (position: OpenSeadragon.Point, size: OpenSeadragon.Point, element: Element) => undefined });
+expectError(new OpenSeadragon.Overlay({ location: new OpenSeadragon.Point(0, 0) }));
+expectType<2>(OpenSeadragon.OverlayRotationMode.EXACT);
+expectAssignable<OpenSeadragon.OverlayRotationMode>(3);
+expectNotAssignable<OpenSeadragon.OverlayRotationMode>(0);
+expectType<typeof OpenSeadragon.Placement>(OpenSeadragon.OverlayPlacement);
+expectAssignable<OpenSeadragon.OverlayPlacement>(OpenSeadragon.OverlayPlacement.LEFT);
 
 // Button
 const button = new OpenSeadragon.Button({
