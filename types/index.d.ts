@@ -28,6 +28,7 @@ import { Overlay as TS$Overlay, OverlayOptions as TS$OverlayOptions, OnDrawCallb
 import { DrawerBase as TS$DrawerBase, BaseDrawerOptions as TS$BaseDrawerOptions, DrawerConstructorParameters as TS$DrawerConstructorParameters } from "../src/drawerbase";
 import { HTMLDrawer as TS$HTMLDrawer } from "../src/htmldrawer";
 import { CanvasDrawer as TS$CanvasDrawer } from "../src/canvasdrawer";
+import { WebGLDrawer as TS$WebGLDrawer, WebGLDrawerOptions as TS$WebGLDrawerOptions } from "../src/webgldrawer";
 import { wasmStatus as TS$wasmStatus, WasmStatus as TS$WasmStatus, WasmModuleStatus as TS$WasmModuleStatus, WasmMode as TS$WasmMode } from "../src/wasm/loader";
 import { fullScreenApi as TS$fullScreenApi, FullScreenApi as TS$FullScreenApi, supportsFullScreen as TS$supportsFullScreen, isFullScreen as TS$isFullScreen, getFullScreenElement as TS$getFullScreenElement, requestFullScreen as TS$requestFullScreen, exitFullScreen as TS$exitFullScreen, cancelFullScreen as TS$cancelFullScreen, fullScreenEventName as TS$fullScreenEventName, fullScreenErrorEventName as TS$fullScreenErrorEventName } from "../src/fullscreen";
 
@@ -643,10 +644,7 @@ declare namespace OpenSeadragon {
 
     type BaseDrawerOptions = TS$BaseDrawerOptions;
     type DrawerConstructorParameters = TS$DrawerConstructorParameters;
-
-    interface WebGLDrawerOptions extends BaseDrawerOptions {
-        unpackWithPremultipliedAlpha?: boolean;
-    }
+    type WebGLDrawerOptions = TS$WebGLDrawerOptions;
 
     interface DrawerOptions {
         webgl?: WebGLDrawerOptions;
@@ -1200,12 +1198,12 @@ declare namespace OpenSeadragon {
         removeReferenceStrip(): void;
         requestDrawer(
             drawerCandidate: string | DrawerBase,
-            options: {
+            options?: {
                 mainDrawer?: boolean;
                 redrawImmediately?: boolean;
-                drawerOptions: object;
+                drawerOptions?: object | null;
             },
-        ): object | boolean;
+        ): DrawerBase | false;
         requestInvalidate(restoreTiles?: boolean): Promise<any>;
         setAjaxHeaders(ajaxHeaders: object, propagate?: boolean): void;
         setCooperativeGestures(enabled: boolean): Viewer;
@@ -1384,19 +1382,8 @@ declare namespace OpenSeadragon {
         setHomeBounds(bounds: Rect, contentFactor: number): void;
     }
 
-    class WebGLDrawer extends DrawerBase {
-        get canvas(): HTMLCanvasElement;
-        container: HTMLElement;
-        context: CanvasRenderingContext2D;
-
-        constructor(options: DrawerConstructorParameters);
-
-        draw(tiledImages: any[]): void;
-        setContextRecoveryEnabled(enabled: boolean): void;
-        isContextRecoveryEnabled(): boolean;
-        isWebGL2(): boolean;
-        setUnpackWithPremultipliedAlpha(enabled: boolean): void;
-    }
+    var WebGLDrawer: typeof TS$WebGLDrawer;
+    type WebGLDrawer = TS$WebGLDrawer;
 
     class World extends EventSource<WorldEventMap> {
         viewer: Viewer;

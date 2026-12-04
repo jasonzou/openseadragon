@@ -49,7 +49,7 @@ import "./overlay";
 import "./drawerbase";
 import "./htmldrawer";
 import "./canvasdrawer";
-import "./webgldrawer.js";
+import "./webgldrawer";
 import "./viewport.js";
 import "./tiledimage.js";
 import "./tilecache";

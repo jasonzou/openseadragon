@@ -70,6 +70,8 @@ declare module "../types/index" {
         _isBottomItem(): boolean;
         /** The image point the viewport rotates the image around. */
         _getRotationPoint(current?: boolean): Point;
+        /** Records an issue that disables a drawer for this image. */
+        setIssue(issueType: string, description?: string, error?: unknown): void;
     }
     interface Tile {
         /** False once the tile is known to be missing; it is not loaded again. */

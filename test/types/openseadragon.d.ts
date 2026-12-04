@@ -38,10 +38,6 @@ declare module "../../types/index" {
         let havePointerCapture: boolean;
     }
 
-    namespace WebGLDrawer {
-        let initShaderProgram: (gl: WebGLRenderingContext | WebGL2RenderingContext, vsSource: string, fsSource: string) => WebGLProgram;
-    }
-
     // ---- instance members ----
     interface Viewer {
         cooperativeGestures: boolean;
