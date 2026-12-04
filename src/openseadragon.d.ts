@@ -82,12 +82,6 @@ declare module "../types/index" {
         /** Cached cutoff level, see TiledImage#getFullyLoaded (src/tile.ts). */
         savedCutOffLevel: number;
     }
-    interface Viewport {
-        /** Whether the viewport is flipped horizontally (set from the options). */
-        flipped: boolean;
-        /** Whether overlays keep their content direction when flipped (set from the options). */
-        overlayPreserveContentDirection: boolean;
-    }
     interface Viewer {
         /** The viewer a navigator belongs to; null on a plain viewer. */
         viewer: Viewer | null;
@@ -99,6 +93,8 @@ declare module "../types/index" {
         drawerCandidates: string[] | null;
         /** Whether an animation is currently running. */
         isAnimating(): boolean;
+        /** Enables or disables the zoom buttons for the current zoom limits. */
+        _updateZoomButtons(): void;
         /** Registers a drawer to receive broadcast tile invalidations. */
         _registerDrawer(drawer: DrawerBase): void;
         /** Unregisters a drawer destroyed on this viewer. */

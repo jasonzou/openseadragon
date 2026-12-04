@@ -37,6 +37,7 @@ import { ControlDock as TS$ControlDock, ControlDockOptions as TS$ControlDockOpti
 import { Button as TS$Button, ButtonState as TS$ButtonState, ButtonOptions as TS$ButtonOptions } from "../src/button";
 import { ReferenceStrip as TS$ReferenceStrip, ReferenceStripOptions as TS$ReferenceStripOptions } from "../src/referencestrip";
 import { ButtonGroup as TS$ButtonGroup, ButtonGroupOptions as TS$ButtonGroupOptions } from "../src/buttongroup";
+import { Viewport as TS$Viewport, ViewportOptions as TS$ViewportOptions, ViewportMargins as TS$ViewportMargins, ConstrainedRect as TS$ConstrainedRect } from "../src/viewport";
 
 declare namespace OpenSeadragon {
     interface Browser {
@@ -1057,159 +1058,11 @@ declare namespace OpenSeadragon {
 
     interface Viewer extends ControlDock, EventSource<ViewerEventMap> {}
 
-    interface ViewportOptions {
-        animationTime?: number;
-        containerSize?: Point;
-        contentSize?: Point;
-        defaultZoomLevel?: number;
-        degrees?: number;
-        flipped?: boolean;
-        homeFillsViewer?: boolean;
-        margins?: {
-            left?: number;
-            top?: number;
-            right?: number;
-            bottom?: number;
-        };
-        maxZoomLevel?: number;
-        maxZoomPixelRatio?: number;
-        minZoomImageRatio?: number;
-        minZoomLevel?: number;
-        silenceMultiImageWarnings?: boolean;
-        springStiffness?: number;
-        visibilityRatio?: number;
-        wrapHorizontal?: boolean;
-        wrapVertical?: boolean;
-    }
-
-    class Viewport {
-        containerSize: Point;
-        viewer: Viewer | null;
-
-        constructor(options: ViewportOptions);
-
-        applyConstraints(immediately?: boolean): Viewport;
-        deltaPixelsFromPoints(deltaPoints: Point, current?: boolean): Point;
-        deltaPixelsFromPointsNoRotate(
-            deltaPoints: Point,
-            current?: boolean,
-        ): Point;
-        deltaPointsFromPixels(deltaPixels: Point, current?: boolean): Point;
-        deltaPointsFromPixelsNoRotate(
-            deltaPixels: Point,
-            current?: boolean,
-        ): Point;
-        ensureVisible(immediately?: boolean): Viewport;
-        fitBounds(bounds: Rect, immediately?: boolean): Viewport;
-        fitBoundsWithConstraints(bounds: Rect, immediately?: boolean): Viewport;
-        fitHorizontally(immediately?: boolean): Viewport;
-        fitVertically(immediately?: boolean): Viewport;
-        getAspectRatio(): number;
-        getBounds(current?: boolean): Rect;
-        getBoundsNoRotate(current?: boolean): Rect;
-        getBoundsNoRotateWithMargins(current?: boolean): Rect;
-        getBoundsWithMargins(current?: boolean): Rect;
-        getCenter(current?: boolean): Point;
-        getConstrainedBounds(current?: boolean): Rect;
-        getContainerSize(): Point;
-        getFlip(): boolean;
-        getHomeBounds(): Rect;
-        getHomeBoundsNoRotate(): Rect;
-        getHomeZoom(): number;
-        getMargins(): {
-            left: number;
-            top: number;
-            right: number;
-            bottom: number;
-        };
-        getMaxZoom(): number;
-        getMaxZoomPixelRatio(): number;
-        getMinZoom(): number;
-        getRotation(current?: boolean): number;
-        getZoom(current?: boolean): number;
-        goHome(immediately?: boolean): Viewport;
-        imageToViewerElementCoordinates(pixel: Point): Point;
-        imageToViewportCoordinates(imageX: number, imageY: number): Point;
-        imageToViewportCoordinates(position: Point): Point;
-        imageToViewportRectangle(
-            imageX: number,
-            imageY?: number,
-            pixelWidth?: number,
-            pixelHeight?: number,
-        ): Rect;
-        imageToViewportRectangle(position: Rect): Rect;
-        imageToViewportZoom(imageZoom: number): number;
-        imageToWindowCoordinates(pixel: Point): Point;
-        panBy(delta: Point, immediately?: boolean): Viewport;
-        panTo(center: Point, immediately?: boolean): Viewport;
-        pixelFromPoint(point: Point, current?: boolean): Point;
-        pixelFromPointNoRotate(point: Point, current?: boolean): Point;
-        pointFromPixel(pixel: Point, current?: boolean): Point;
-        pointFromPixelNoRotate(pixel: Point, current?: boolean): Point;
-        resetContentSize(contentSize: Point): Viewport;
-        resize(newContainerSize: Point, maintain?: boolean): Viewport;
-        rotateBy(
-            degrees: number,
-            pivot?: Point,
-            immediately?: boolean,
-        ): Viewport;
-        rotateTo(
-            degrees: number,
-            pivot?: Point,
-            immediately?: boolean,
-        ): Viewport;
-        setFlip(state: boolean): Viewport;
-        setMargins(margins: {
-            left?: number;
-            top?: number;
-            right?: number;
-            bottom?: number;
-        }): void;
-        setMaxZoomPixelRatio(
-            ratio: number,
-            applyConstraints?: boolean,
-            immediately?: boolean,
-        ): void;
-        setRotation(degrees: number, immediately?: boolean): Viewport;
-        setRotationWithPivot(
-            degrees: number,
-            pivot?: Point,
-            immediately?: boolean,
-        ): Viewport;
-        toggleFlip(): Viewport;
-        update(): boolean;
-        viewerElementToImageCoordinates(pixel: Point): Point;
-        viewerElementToViewportCoordinates(pixel: Point): Point;
-        viewerElementToViewportRectangle(rectangle: Rect): Rect;
-        viewportToImageCoordinates(viewerX: number, viewerY: number): Point;
-        viewportToImageCoordinates(position: Point): Point;
-        viewportToImageRectangle(
-            viewerX: number,
-            viewerY?: number,
-            pointWidth?: number,
-            pointHeight?: number,
-        ): Rect;
-        viewportToImageRectangle(position: Rect): Rect;
-        viewportToImageZoom(viewportZoom: number): number;
-        viewportToViewerElementCoordinates(point: Point): Point;
-        viewportToViewerElementRectangle(rectangle: Rect): Rect;
-        viewportToWindowCoordinates(point: Point): Point;
-        windowToImageCoordinates(pixel: Point): Point;
-        windowToViewportCoordinates(pixel: Point): Point;
-        zoomBy(
-            factor: number,
-            refPoint?: Point,
-            immediately?: boolean,
-        ): Viewport;
-        zoomTo(zoom: number, refPoint?: Point, immediately?: boolean): Viewport;
-
-        /** @deprecated */
-        get degrees(): number;
-        /** @deprecated */
-        set degrees(degrees: number);
-        /** @deprecated */
-        setHomeBounds(bounds: Rect, contentFactor: number): void;
-    }
+    var Viewport: typeof TS$Viewport;
+    type Viewport = TS$Viewport;
+    type ViewportOptions = TS$ViewportOptions;
+    type ViewportMargins = TS$ViewportMargins;
+    type ConstrainedRect = TS$ConstrainedRect;
 
     var WebGLDrawer: typeof TS$WebGLDrawer;
     type WebGLDrawer = TS$WebGLDrawer;

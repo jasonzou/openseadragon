@@ -658,3 +658,28 @@ expectType<boolean>(OpenSeadragon.converter.existsType("image"));
 expectType<string>(OpenSeadragon.converter.guessType(new Image()));
 const typedConverter: OpenSeadragon.TypeConverter<string, number> = (tile, data) => data.length;
 expectAssignable<OpenSeadragon.TypeDestructor<number>>((data: number) => data);
+
+// Viewport (src/viewport.ts)
+const standaloneViewport = new OpenSeadragon.Viewport({
+    containerSize: new OpenSeadragon.Point(800, 600),
+    margins: { left: 10 },
+    visibilityRatio: 0.5,
+    viewer: null
+});
+expectType<OpenSeadragon.Viewer | null>(standaloneViewport.viewer);
+expectType<OpenSeadragon.Point>(standaloneViewport.containerSize);
+expectType<OpenSeadragon.ViewportMargins>(standaloneViewport.getMargins());
+standaloneViewport.setMargins({ top: 5 });
+const constrained = standaloneViewport.getConstrainedBounds();
+expectAssignable<OpenSeadragon.Rect>(constrained);
+expectType<boolean>(constrained.constraintApplied);
+expectType<boolean>(constrained.xConstrained);
+expectType<OpenSeadragon.Viewport>(standaloneViewport.zoomTo(2, null, true));
+expectType<OpenSeadragon.Viewport>(standaloneViewport.rotateTo(90, null, true));
+expectType<OpenSeadragon.Rect>(standaloneViewport.imageToViewportRectangle(0, 0, 10, 10));
+expectType<OpenSeadragon.Point>(standaloneViewport.viewportToImageCoordinates(new OpenSeadragon.Point(0, 0)));
+expectType<number>(standaloneViewport.degrees);
+// The deprecated positional form.
+expectType<OpenSeadragon.Viewport>(new OpenSeadragon.Viewport(new OpenSeadragon.Point(800, 600), new OpenSeadragon.Point(1, 1)));
+expectError(standaloneViewport.zoomSpring);
+expectError(standaloneViewport._contentBounds);

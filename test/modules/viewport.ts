@@ -1383,4 +1383,70 @@ describe("viewport", function() {
       await finished;
     });
 
+    test('standalone: options, the deprecated positional form and degrees accessor', function() {
+        const viewport = new OpenSeadragon.Viewport({
+            containerSize: new OpenSeadragon.Point(400, 300),
+            margins: { left: 20, right: 30 },
+            config: { visibilityRatio: 0.25 },
+            degrees: 0
+        });
+        expect(viewport.viewer, 'no viewer').toBe(null);
+        expect(viewport.visibilityRatio, 'config merged').toBe(0.25);
+        expect(viewport.getMargins(), 'margins').toStrictEqual({ left: 20, top: 0, right: 30, bottom: 0 });
+        expect(viewport._containerInnerSize, 'inner size').toStrictEqual(new OpenSeadragon.Point(350, 300));
+        expect(viewport.getHomeZoom(), 'home zoom fits the square content').toBe(300 / 350);
+        expect(viewport.springStiffness, 'defaults').toBe(OpenSeadragon.DEFAULT_SETTINGS.springStiffness);
+
+        // The constraint flags are set on the returned Rect.
+        viewport.panTo(new OpenSeadragon.Point(10, 10), true);
+        const constrained = viewport.getConstrainedBounds();
+        expect([constrained.xConstrained, constrained.yConstrained, constrained.constraintApplied], 'flags')
+            .toStrictEqual([true, true, true]);
+        viewport.goHome(true);
+        expect(viewport.getConstrainedBounds().constraintApplied, 'at home').toBe(false);
+
+        // Rotation needs a viewer whose drawer can rotate; without one it is ignored.
+        expect(viewport.rotateTo(90, null, true), 'chainable').toBe(viewport);
+        testLog.reset();
+        expect(viewport.degrees, 'degrees reads getRotation').toBe(0);
+
+        const positional = new OpenSeadragon.Viewport(new OpenSeadragon.Point(200, 100), new OpenSeadragon.Point(1, 1),
+            { wrapHorizontal: true });
+        expect(positional.containerSize, 'containerSize').toStrictEqual(new OpenSeadragon.Point(200, 100));
+        expect(positional.wrapHorizontal, 'config').toBe(true);
+        expect(positional.getAspectRatio(), 'aspect').toBe(2);
+
+        // Pinned, not fixed: without a degrees option the rotation spring
+        // starts at Spring's fallback, 1 (the Viewer always passes degrees).
+        expect(positional.getRotation(), 'rotation without degrees').toBe(1);
+    });
+
+    test('keeps the ES5 runtime shape legacy code and plugins rely on', function() {
+        const Viewport = OpenSeadragon.Viewport;
+        const keys = Object.keys(Viewport.prototype);
+        expect(keys[0], 'the deprecated accessor first, as in the prototype literal').toBe('degrees');
+        expect(keys.length, 'every method enumerable').toBeGreaterThan(75);
+        for (const name of ['getZoom', 'zoomTo', '_fitBounds', '_applyBoundaryConstraints', 'viewportToImageZoom', 'setMaxZoomPixelRatio']) {
+            expect(keys, name).toContain(name);
+        }
+        const descriptor = Object.getOwnPropertyDescriptor(Viewport.prototype, 'degrees');
+        expect(descriptor.enumerable, 'degrees enumerable').toBe(true);
+        expect(typeof descriptor.get, 'getter').toBe('function');
+        expect(Viewport.prototype.constructor, 'prototype.constructor').toBe(Viewport);
+        expect(Object.getOwnPropertyDescriptor(Viewport.prototype, 'constructor').enumerable,
+            'constructor not enumerable').toBe(false);
+
+        // An apply + $.extend subclass (the plugin pattern) works, accessor included.
+        function MyViewport(this: OpenSeadragon.Viewport, options: OpenSeadragon.ViewportOptions) {
+            (Viewport as unknown as (this: OpenSeadragon.Viewport, options: OpenSeadragon.ViewportOptions) => void).call(this, options);
+        }
+        OpenSeadragon.extend(MyViewport.prototype, Viewport.prototype);
+        const mine = new (MyViewport as unknown as new (options: OpenSeadragon.ViewportOptions) => OpenSeadragon.Viewport)({
+            containerSize: new OpenSeadragon.Point(100, 100),
+            degrees: 0
+        });
+        expect(mine.getZoom(), 'constructed and at home').toBe(1);
+        expect(mine.degrees, 'the accessor was copied').toBe(0);
+    });
+
 });

@@ -50,7 +50,7 @@ import "./drawerbase";
 import "./htmldrawer";
 import "./canvasdrawer";
 import "./webgldrawer";
-import "./viewport.js";
+import "./viewport";
 import "./tiledimage.js";
 import "./tilecache";
 import "./world.js";
