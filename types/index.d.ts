@@ -35,6 +35,7 @@ import { Tile as TS$Tile } from "../src/tile";
 import { Control as TS$Control, ControlAnchor as TS$ControlAnchor, TControlOptions as TS$TControlOptions } from "../src/control";
 import { ControlDock as TS$ControlDock, ControlDockOptions as TS$ControlDockOptions, ControlDockControls as TS$ControlDockControls, ControlDockCorners as TS$ControlDockCorners } from "../src/controldock";
 import { Button as TS$Button, ButtonState as TS$ButtonState, ButtonOptions as TS$ButtonOptions } from "../src/button";
+import { ReferenceStrip as TS$ReferenceStrip, ReferenceStripOptions as TS$ReferenceStripOptions } from "../src/referencestrip";
 import { ButtonGroup as TS$ButtonGroup, ButtonGroupOptions as TS$ButtonGroupOptions } from "../src/buttongroup";
 
 declare namespace OpenSeadragon {
@@ -761,15 +762,9 @@ declare namespace OpenSeadragon {
     var Rect: typeof TS$Rect;
     type Rect = TS$Rect;
 
-    class ReferenceStrip {
-        element: HTMLElement;
-        viewer: Viewer;
-
-        constructor(options: object);
-        destroy(): void;
-        setFocus(page: number): void;
-        update(): boolean;
-    }
+    var ReferenceStrip: typeof TS$ReferenceStrip;
+    type ReferenceStrip = TS$ReferenceStrip;
+    type ReferenceStripOptions = TS$ReferenceStripOptions;
 
     var Spring: typeof TS$Spring;
     type Spring = TS$Spring;

@@ -40,7 +40,7 @@ import "./datatypeconverter";
 import "./button";
 import "./buttongroup";
 import "./rectangle";
-import "./referencestrip.js";
+import "./referencestrip";
 import "./displayrectangle";
 import "./spring";
 import "./imageloader";

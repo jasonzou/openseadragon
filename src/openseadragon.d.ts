@@ -103,6 +103,18 @@ declare module "../types/index" {
         _registerDrawer(drawer: DrawerBase): void;
         /** Unregisters a drawer destroyed on this viewer. */
         _unregisterDrawer(drawer: DrawerBase): void;
+        /** The tile sources of a sequence, as given (strings, options objects or TileSources). */
+        tileSources: unknown[];
+        /** The minPixelRatio option. */
+        minPixelRatio: number;
+        /** The loadTilesWithAjax option. */
+        loadTilesWithAjax: boolean;
+        /** The ajaxHeaders option. */
+        ajaxHeaders: object;
+        /** Tracks pointer events on the canvas. */
+        innerTracker: MouseTracker;
+        /** Tracks pointer events on the container. */
+        outerTracker: MouseTracker;
     }
 }
 

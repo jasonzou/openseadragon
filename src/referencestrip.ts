@@ -32,10 +32,35 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-(function ( $ ) {
+import $ from "./openseadragon.js";
 
 // dictionary from id to private properties
-const THIS = {};
+const THIS: Record<string, { animating: boolean }> = {};
+
+/** A panel of the strip; `activePanel` is set once its mini viewer exists. */
+type ReferenceStripPanel = HTMLElement & { activePanel: boolean };
+
+/** Options of a {@link OpenSeadragon.ReferenceStrip}; every option is copied onto the strip. */
+export interface ReferenceStripOptions {
+    /** The viewer whose tile sources the strip shows; the strip is added to its controls. */
+    viewer: $.Viewer;
+    /** Id of an existing element. Currently throws: the strip only creates its element without one. */
+    id?: string | null;
+    /** Size of a panel relative to the viewer (default from DEFAULT_SETTINGS). */
+    sizeRatio?: number;
+    /** Position option (default from DEFAULT_SETTINGS); not used by the layout. */
+    position?: string;
+    /** 'horizontal' (default from DEFAULT_SETTINGS) or 'vertical'. */
+    scroll?: string;
+    /** Click time threshold (default from DEFAULT_SETTINGS). */
+    clickTimeThreshold?: number;
+    /** Width of the strip in pixels; used with height instead of the computed size. */
+    width?: number | null;
+    /** Height of the strip in pixels; used with width instead of the computed size. */
+    height?: number | null;
+    /** Any other option (the viewer passes tileSources and prefixUrl) is copied onto the strip. */
+    [option: string]: unknown;
+}
 
 /**
  *  The CollectionDrawer is a reimplementation if the Drawer API that
@@ -61,161 +86,191 @@ const THIS = {};
  * @memberof OpenSeadragon
  * @param {Object} options
  */
-$.ReferenceStrip = function ( options ) {
+export class ReferenceStrip {
+    /** The strip element. */
+    declare element: HTMLElement;
+    /** The viewer the strip belongs to. */
+    declare viewer: $.Viewer;
+    /** @internal */
+    declare id: string;
+    /** @internal */
+    declare sizeRatio: number;
+    /** @internal */
+    declare position: string;
+    /** @internal */
+    declare scroll: string;
+    /** @internal */
+    declare clickTimeThreshold: number;
+    /** @internal */
+    declare minPixelRatio: number;
+    /** @internal */
+    declare tracker: $.MouseTracker;
+    /** @internal */
+    declare panelWidth: number;
+    /** @internal */
+    declare panelHeight: number;
+    /** @internal */
+    declare panels: ReferenceStripPanel[];
+    /** The mini viewer of each loaded panel, by panel id. @internal */
+    declare miniViewers: Record<string, $.Viewer>;
+    /** @internal */
+    declare currentSelected?: HTMLElement;
+    /** @internal */
+    declare currentPage?: number;
+    /** @internal */
+    declare dragging?: boolean;
 
-    const _this       = this;
-    const viewer      = options.viewer;
-    const viewerSize  = $.getElementSize( viewer.element );
-    let element;
-    let i;
+    constructor( options: ReferenceStripOptions ) {
+        const viewer      = options.viewer;
+        const viewerSize  = $.getElementSize( viewer.element );
 
-    //We may need to create a new element and id if they did not
-    //provide the id for the existing element
-    if ( !options.id ) {
-        options.id              = 'referencestrip-' + $.now();
-        this.element            = $.makeNeutralElement( "div" );
-        this.element.id         = options.id;
-        this.element.className  = 'referencestrip';
-    }
-
-    options = $.extend( true, {
-        sizeRatio:  $.DEFAULT_SETTINGS.referenceStripSizeRatio,
-        position:   $.DEFAULT_SETTINGS.referenceStripPosition,
-        scroll:     $.DEFAULT_SETTINGS.referenceStripScroll,
-        clickTimeThreshold:  $.DEFAULT_SETTINGS.clickTimeThreshold
-    }, options, {
-        element:                this.element
-    } );
-
-    $.extend( this, options );
-    //Private state properties
-    THIS[this.id] = {
-        animating:           false
-    };
-
-    this.minPixelRatio = this.viewer.minPixelRatio;
-
-    this.element.tabIndex = 0;
-
-    const style = this.element.style;
-    style.marginTop     = '0px';
-    style.marginRight   = '0px';
-    style.marginBottom  = '0px';
-    style.marginLeft    = '0px';
-    style.left          = '0px';
-    style.bottom        = '0px';
-    style.border        = '0px';
-    style.background    = '#000';
-    style.position      = 'relative';
-
-    $.setElementTouchActionNone( this.element );
-
-    $.setElementOpacity( this.element, 0.8 );
-
-    this.viewer = viewer;
-    this.tracker = new $.MouseTracker( {
-        userData:       'ReferenceStrip.tracker',
-        element:        this.element,
-        clickHandler:   $.delegate( this, onStripClick ),
-        dragHandler:    $.delegate( this, onStripDrag ),
-        scrollHandler:  $.delegate( this, onStripScroll ),
-        enterHandler:   $.delegate( this, onStripEnter ),
-        leaveHandler:   $.delegate( this, onStripLeave ),
-        keyDownHandler: $.delegate( this, onKeyDown ),
-        keyHandler:     $.delegate( this, onKeyPress ),
-        preProcessEventHandler: function (eventInfo) {
-            if (eventInfo.eventType === 'wheel') {
-                eventInfo.preventDefault = true;
-            }
+        //We may need to create a new element and id if they did not
+        //provide the id for the existing element
+        if ( !options.id ) {
+            options.id              = 'referencestrip-' + $.now();
+            this.element            = $.makeNeutralElement( "div" ) as HTMLElement;
+            this.element.id         = options.id;
+            this.element.className  = 'referencestrip';
         }
-    } );
 
-    //Controls the position and orientation of the reference strip and sets the
-    //appropriate width and height
-    if ( options.width && options.height ) {
-        this.element.style.width  = options.width + 'px';
-        this.element.style.height = options.height + 'px';
-        viewer.addControl(
-            this.element,
-            { anchor: $.ControlAnchor.BOTTOM_LEFT }
-        );
-    } else {
-        if ( "horizontal" === options.scroll ) {
-            this.element.style.width = (
-                viewerSize.x *
-                options.sizeRatio *
-                viewer.tileSources.length
-            ) + ( 12 * viewer.tileSources.length ) + 'px';
+        // With an id, no element is created here: the tabIndex below then throws
+        // (pinned by a test; the referenceStripElement path).
+        const settings: ReferenceStripOptions = $.extend( true, {
+            sizeRatio:  $.DEFAULT_SETTINGS.referenceStripSizeRatio,
+            position:   $.DEFAULT_SETTINGS.referenceStripPosition,
+            scroll:     $.DEFAULT_SETTINGS.referenceStripScroll,
+            clickTimeThreshold:  $.DEFAULT_SETTINGS.clickTimeThreshold
+        }, options, {
+            element:                this.element
+        } );
 
-            this.element.style.height = (
-                viewerSize.y *
-                options.sizeRatio
-            ) + 'px';
+        $.extend( this, settings );
+        //Private state properties
+        THIS[this.id] = {
+            animating:           false
+        };
 
+        this.minPixelRatio = this.viewer.minPixelRatio;
+
+        this.element.tabIndex = 0;
+
+        const style = this.element.style;
+        style.marginTop     = '0px';
+        style.marginRight   = '0px';
+        style.marginBottom  = '0px';
+        style.marginLeft    = '0px';
+        style.left          = '0px';
+        style.bottom        = '0px';
+        style.border        = '0px';
+        style.background    = '#000';
+        style.position      = 'relative';
+
+        $.setElementTouchActionNone( this.element );
+
+        $.setElementOpacity( this.element, 0.8 );
+
+        this.viewer = viewer;
+        this.tracker = new $.MouseTracker( {
+            userData:       'ReferenceStrip.tracker',
+            element:        this.element,
+            clickHandler:   ( event: $.ClickMouseTrackerEvent ) => onStripClick.call( this, event ),
+            dragHandler:    ( event: $.DragMouseTrackerEvent ) => onStripDrag.call( this, event ),
+            scrollHandler:  ( event: $.ScrollMouseTrackerEvent ) => onStripScroll.call( this, event ),
+            enterHandler:   ( event: $.EnterLeaveMouseTrackerEvent ) => onStripEnter.call( this, event ),
+            leaveHandler:   ( event: $.EnterLeaveMouseTrackerEvent ) => onStripLeave.call( this, event ),
+            keyDownHandler: ( event: $.KeyMouseTrackerEvent ) => onKeyDown.call( this, event ),
+            keyHandler:     ( event: $.KeyMouseTrackerEvent ) => onKeyPress.call( this, event ),
+            preProcessEventHandler: function (eventInfo: $.PreProcessMouseTrackerEvent) {
+                if (eventInfo.eventType === 'wheel') {
+                    eventInfo.preventDefault = true;
+                }
+            }
+        } );
+
+        //Controls the position and orientation of the reference strip and sets the
+        //appropriate width and height
+        if ( settings.width && settings.height ) {
+            this.element.style.width  = settings.width + 'px';
+            this.element.style.height = settings.height + 'px';
             viewer.addControl(
                 this.element,
                 { anchor: $.ControlAnchor.BOTTOM_LEFT }
             );
         } else {
-            this.element.style.height = (
-                viewerSize.y *
-                options.sizeRatio *
-                viewer.tileSources.length
-            ) + ( 12 * viewer.tileSources.length ) + 'px';
+            if ( "horizontal" === settings.scroll ) {
+                this.element.style.width = (
+                    viewerSize.x *
+                    (settings.sizeRatio as number) *
+                    viewer.tileSources.length
+                ) + ( 12 * viewer.tileSources.length ) + 'px';
 
-            this.element.style.width = (
-                viewerSize.x *
-                options.sizeRatio
-            ) + 'px';
+                this.element.style.height = (
+                    viewerSize.y *
+                    (settings.sizeRatio as number)
+                ) + 'px';
 
-            viewer.addControl(
-                this.element,
-                { anchor: $.ControlAnchor.TOP_LEFT }
-            );
+                viewer.addControl(
+                    this.element,
+                    { anchor: $.ControlAnchor.BOTTOM_LEFT }
+                );
+            } else {
+                this.element.style.height = (
+                    viewerSize.y *
+                    (settings.sizeRatio as number) *
+                    viewer.tileSources.length
+                ) + ( 12 * viewer.tileSources.length ) + 'px';
+
+                this.element.style.width = (
+                    viewerSize.x *
+                    (settings.sizeRatio as number)
+                ) + 'px';
+
+                viewer.addControl(
+                    this.element,
+                    { anchor: $.ControlAnchor.TOP_LEFT }
+                );
+
+            }
+        }
+
+        this.panelWidth = ( viewerSize.x * this.sizeRatio ) + 8;
+        this.panelHeight = ( viewerSize.y * this.sizeRatio ) + 8;
+        this.panels = [];
+        this.miniViewers = {};
+
+        for ( let i = 0; i < viewer.tileSources.length; i++ ) {
+
+            const element = $.makeNeutralElement( 'div' ) as ReferenceStripPanel;
+            element.id = this.element.id + "-" + i;
+
+            element.style.width         = this.panelWidth + 'px';
+            element.style.height        = this.panelHeight + 'px';
+            element.style.display       = 'inline';
+            (element.style as unknown as Record<string, string>)['float'] = 'left'; //Webkit
+            element.style.cssFloat      = 'left'; //Firefox
+            element.style.padding       = '2px';
+            $.setElementTouchActionNone( element );
+            $.setElementPointerEventsNone( element );
+
+            this.element.appendChild( element );
+
+            element.activePanel = false;
+
+            this.panels.push( element );
 
         }
-    }
-
-    this.panelWidth = ( viewerSize.x * this.sizeRatio ) + 8;
-    this.panelHeight = ( viewerSize.y * this.sizeRatio ) + 8;
-    this.panels = [];
-    this.miniViewers = {};
-
-    /*jshint loopfunc:true*/
-    for ( i = 0; i < viewer.tileSources.length; i++ ) {
-
-        element = $.makeNeutralElement( 'div' );
-        element.id = this.element.id + "-" + i;
-
-        element.style.width         = _this.panelWidth + 'px';
-        element.style.height        = _this.panelHeight + 'px';
-        element.style.display       = 'inline';
-        element.style['float']      = 'left'; //Webkit
-        element.style.cssFloat      = 'left'; //Firefox
-        element.style.padding       = '2px';
-        $.setElementTouchActionNone( element );
-        $.setElementPointerEventsNone( element );
-
-        this.element.appendChild( element );
-
-        element.activePanel = false;
-
-        this.panels.push( element );
+        loadPanels( this, this.scroll === 'vertical' ? viewerSize.y : viewerSize.x, 0 );
+        this.setFocus( 0 );
 
     }
-    loadPanels( this, this.scroll === 'vertical' ? viewerSize.y : viewerSize.x, 0 );
-    this.setFocus( 0 );
-
-};
-
-/** @lends OpenSeadragon.ReferenceStrip.prototype */
-$.ReferenceStrip.prototype = {
 
     /**
+     * Highlights the page's panel and scrolls the strip to show it.
      * @function
+     * @param {Number} page
      */
-    setFocus: function ( page ) {
-        const element      = this.element.querySelector('#' + this.element.id + '-' + page );
+    setFocus( page: number ): void {
+        const element      = this.element.querySelector('#' + this.element.id + '-' + page ) as HTMLElement;
         const viewerSize   = $.getElementSize( this.viewer.canvas );
         const scrollWidth  = Number( this.element.style.width.replace( 'px', '' ) );
         const scrollHeight = Number( this.element.style.height.replace( 'px', '' ) );
@@ -256,26 +311,32 @@ $.ReferenceStrip.prototype = {
             }
 
             this.currentPage = page;
-            onStripEnter.call( this, { eventSource: this.tracker } );
+            onStripEnter.call( this, { eventSource: this.tracker } as $.EnterLeaveMouseTrackerEvent );
         }
-    },
+    }
 
     /**
      * @function
+     * @returns {Boolean} whether the strip is animating (it never is)
      */
-    update: function () {
+    update(): boolean {
         if ( THIS[this.id].animating ) {
             // $.console.log( 'image reference strip update' );
             return true;
         }
         return false;
-    },
+    }
 
-    destroy: function() {
+    /**
+     * Destroys the mini viewers and the tracker, and removes the strip from
+     * the viewer's controls.
+     * @function
+     */
+    destroy(): void {
         if (this.miniViewers) {
-          for (const key in this.miniViewers) {
-            this.miniViewers[key].destroy();
-          }
+            for (const key in this.miniViewers) {
+                this.miniViewers[key].destroy();
+            }
         }
 
         this.tracker.destroy();
@@ -284,8 +345,9 @@ $.ReferenceStrip.prototype = {
             this.viewer.removeControl( this.element );
         }
     }
+}
 
-};
+$.ReferenceStrip = ReferenceStrip;
 
 
 /**
@@ -293,7 +355,7 @@ $.ReferenceStrip.prototype = {
  * @inner
  * @function
  */
-function onStripClick( event ) {
+function onStripClick( this: ReferenceStrip, event: $.ClickMouseTrackerEvent ): void {
     if ( event.quick ) {
         let page;
 
@@ -316,7 +378,7 @@ function onStripClick( event ) {
  * @inner
  * @function
  */
-function onStripDrag( event ) {
+function onStripDrag( this: ReferenceStrip, event: $.DragMouseTrackerEvent ): void {
 
     this.dragging = true;
     if ( this.element ) {
@@ -366,7 +428,7 @@ function onStripDrag( event ) {
  * @inner
  * @function
  */
-function onStripScroll( event ) {
+function onStripScroll( this: ReferenceStrip, event: $.ScrollMouseTrackerEvent ): void {
     if ( this.element ) {
         const offsetLeft   = Number( this.element.style.marginLeft.replace( 'px', '' ) );
         const offsetTop    = Number( this.element.style.marginTop.replace( 'px', '' ) );
@@ -409,13 +471,9 @@ function onStripScroll( event ) {
 }
 
 
-function loadPanels( strip, viewerSize, scroll ) {
-    let panelSize;
-    let activePanelsStart;
-    let activePanelsEnd;
-    let miniViewer;
-    let i;
-    let element;
+function loadPanels( strip: ReferenceStrip, viewerSize: number, scroll: number ): void {
+    let panelSize: number;
+    let activePanelsStart: number;
 
     if ( 'horizontal' === strip.scroll ) {
         panelSize = strip.panelWidth;
@@ -423,15 +481,15 @@ function loadPanels( strip, viewerSize, scroll ) {
         panelSize = strip.panelHeight;
     }
     activePanelsStart = Math.ceil( viewerSize / panelSize ) + 5;
-    activePanelsEnd = Math.ceil( ( Math.abs( scroll ) + viewerSize ) / panelSize ) + 1;
+    const activePanelsEnd = Math.ceil( ( Math.abs( scroll ) + viewerSize ) / panelSize ) + 1;
     activePanelsStart = activePanelsEnd - activePanelsStart;
     activePanelsStart = activePanelsStart < 0 ? 0 : activePanelsStart;
 
-    for ( i = activePanelsStart; i < activePanelsEnd && i < strip.panels.length; i++ ) {
-        element = strip.panels[i];
+    for ( let i = activePanelsStart; i < activePanelsEnd && i < strip.panels.length; i++ ) {
+        const element = strip.panels[i];
         if ( !element.activePanel ) {
-            let miniTileSource;
-            const originalTileSource = strip.viewer.tileSources[i];
+            let miniTileSource: unknown;
+            const originalTileSource = strip.viewer.tileSources[i] as { referenceStripThumbnailUrl?: string };
             if (originalTileSource.referenceStripThumbnailUrl) {
                 miniTileSource = {
                     type: 'image',
@@ -440,9 +498,9 @@ function loadPanels( strip, viewerSize, scroll ) {
             } else {
                 miniTileSource = originalTileSource;
             }
-            miniViewer = new $.Viewer( {
+            const miniViewer = new $.Viewer( {
                 id:                     element.id,
-                tileSources:            [miniTileSource],
+                tileSources:            [miniTileSource] as $.Options["tileSources"],
                 element:                element,
                 navigatorSizeRatio:     strip.sizeRatio,
                 showNavigator:          false,
@@ -457,7 +515,7 @@ function loadPanels( strip, viewerSize, scroll ) {
                 viewer:                 strip.viewer,
                 // TODO: make possible for users to ensure the sub-drawer is the same type as the base parent drawer
                 drawer:                 'canvas', //always use canvas for the reference strip
-            } );
+            } as $.Options );
             // Allow pointer events to pass through miniViewer's canvas/container
             //   elements so implicit pointer capture works on touch devices
             $.setElementPointerEventsNone( miniViewer.canvas );
@@ -480,8 +538,8 @@ function loadPanels( strip, viewerSize, scroll ) {
  * @inner
  * @function
  */
-function onStripEnter( event ) {
-    const element = event.eventSource.element;
+function onStripEnter( this: ReferenceStrip, event: $.EnterLeaveMouseTrackerEvent ): void {
+    const element = event.eventSource.element as HTMLElement;
 
     //$.setElementOpacity(element, 0.8);
 
@@ -507,8 +565,8 @@ function onStripEnter( event ) {
  * @inner
  * @function
  */
-function onStripLeave( event ) {
-    const element = event.eventSource.element;
+function onStripLeave( this: ReferenceStrip, event: $.EnterLeaveMouseTrackerEvent ): void {
+    const element = event.eventSource.element as HTMLElement;
 
     if ( 'horizontal' === this.scroll ) {
 
@@ -529,25 +587,25 @@ function onStripLeave( event ) {
  * @inner
  * @function
  */
-function onKeyDown( event ) {
+function onKeyDown( this: ReferenceStrip, event: $.KeyMouseTrackerEvent ): void {
     //console.log( event.keyCode );
 
     if ( !event.ctrl && !event.alt && !event.meta ) {
         switch ( event.keyCode ) {
             case 38: //up arrow
-                onStripScroll.call( this, { eventSource: this.tracker, position: null, scroll: 1, shift: null } );
+                onStripScroll.call( this, { eventSource: this.tracker, position: null, scroll: 1, shift: null } as unknown as $.ScrollMouseTrackerEvent );
                 event.preventDefault = true;
                 break;
             case 40: //down arrow
-                onStripScroll.call( this, { eventSource: this.tracker, position: null, scroll: -1, shift: null } );
+                onStripScroll.call( this, { eventSource: this.tracker, position: null, scroll: -1, shift: null } as unknown as $.ScrollMouseTrackerEvent );
                 event.preventDefault = true;
                 break;
             case 37: //left arrow
-                onStripScroll.call( this, { eventSource: this.tracker, position: null, scroll: -1, shift: null } );
+                onStripScroll.call( this, { eventSource: this.tracker, position: null, scroll: -1, shift: null } as unknown as $.ScrollMouseTrackerEvent );
                 event.preventDefault = true;
                 break;
             case 39: //right arrow
-                onStripScroll.call( this, { eventSource: this.tracker, position: null, scroll: 1, shift: null } );
+                onStripScroll.call( this, { eventSource: this.tracker, position: null, scroll: 1, shift: null } as unknown as $.ScrollMouseTrackerEvent );
                 event.preventDefault = true;
                 break;
             default:
@@ -566,36 +624,36 @@ function onKeyDown( event ) {
  * @inner
  * @function
  */
-function onKeyPress( event ) {
+function onKeyPress( this: ReferenceStrip, event: $.KeyMouseTrackerEvent ): void {
     //console.log( event.keyCode );
 
     if ( !event.ctrl && !event.alt && !event.meta ) {
         switch ( event.keyCode ) {
             case 61: //=|+
-                onStripScroll.call( this, { eventSource: this.tracker, position: null, scroll: 1, shift: null } );
+                onStripScroll.call( this, { eventSource: this.tracker, position: null, scroll: 1, shift: null } as unknown as $.ScrollMouseTrackerEvent );
                 event.preventDefault = true;
                 break;
             case 45: //-|_
-                onStripScroll.call( this, { eventSource: this.tracker, position: null, scroll: -1, shift: null } );
+                onStripScroll.call( this, { eventSource: this.tracker, position: null, scroll: -1, shift: null } as unknown as $.ScrollMouseTrackerEvent );
                 event.preventDefault = true;
                 break;
             case 48: //0|)
             case 119: //w
             case 87: //W
-                onStripScroll.call( this, { eventSource: this.tracker, position: null, scroll: 1, shift: null } );
+                onStripScroll.call( this, { eventSource: this.tracker, position: null, scroll: 1, shift: null } as unknown as $.ScrollMouseTrackerEvent );
                 event.preventDefault = true;
                 break;
             case 115: //s
             case 83: //S
-                onStripScroll.call( this, { eventSource: this.tracker, position: null, scroll: -1, shift: null } );
+                onStripScroll.call( this, { eventSource: this.tracker, position: null, scroll: -1, shift: null } as unknown as $.ScrollMouseTrackerEvent );
                 event.preventDefault = true;
                 break;
             case 97: //a
-                onStripScroll.call( this, { eventSource: this.tracker, position: null, scroll: -1, shift: null } );
+                onStripScroll.call( this, { eventSource: this.tracker, position: null, scroll: -1, shift: null } as unknown as $.ScrollMouseTrackerEvent );
                 event.preventDefault = true;
                 break;
             case 100: //d
-                onStripScroll.call( this, { eventSource: this.tracker, position: null, scroll: 1, shift: null } );
+                onStripScroll.call( this, { eventSource: this.tracker, position: null, scroll: 1, shift: null } as unknown as $.ScrollMouseTrackerEvent );
                 event.preventDefault = true;
                 break;
             default:
@@ -607,5 +665,3 @@ function onKeyPress( event ) {
         event.preventDefault = false;
     }
 }
-
-}(OpenSeadragon));

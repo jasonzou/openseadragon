@@ -378,6 +378,16 @@ expectType<OpenSeadragon.MouseTracker>(buttonGroup.tracker);
 expectType<void>(buttonGroup.addButton(button));
 expectType<void>(buttonGroup.destroy());
 
+// ReferenceStrip: the viewer is required, every other option is copied onto the strip
+const strip = new OpenSeadragon.ReferenceStrip({ viewer, scroll: "vertical", sizeRatio: 0.1, width: 300, height: 70, tileSources: [] });
+expectType<HTMLElement>(strip.element);
+expectType<OpenSeadragon.Viewer>(strip.viewer);
+expectType<void>(strip.setFocus(2));
+expectType<boolean>(strip.update());
+expectType<void>(strip.destroy());
+expectError(new OpenSeadragon.ReferenceStrip({ scroll: "vertical" }));
+expectAssignable<OpenSeadragon.ReferenceStripOptions>({ viewer, id: null, width: null });
+
 // MouseTracker
 const tracker = new OpenSeadragon.MouseTracker({
     element: document.createElement("div"),

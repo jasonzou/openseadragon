@@ -76,23 +76,7 @@ describe('ReferenceStrip', function() {
 
     // ---------- direct tests of the strip (it had only the two above) ----------
 
-    // types/index.d.ts declares only element, viewer, setFocus, update and
-    // destroy; the rest is reached through this local type.
-    type Strip = OpenSeadragon.ReferenceStrip & {
-        id: string;
-        scroll: string;
-        sizeRatio: number;
-        position: string;
-        panelWidth: number;
-        panelHeight: number;
-        panels: (HTMLElement & { activePanel: boolean })[];
-        miniViewers: Record<string, OpenSeadragon.Viewer>;
-        currentSelected: HTMLElement;
-        currentPage: number;
-        dragging?: boolean;
-        minPixelRatio: number;
-        tracker: OpenSeadragon.MouseTracker;
-    };
+    type Strip = OpenSeadragon.ReferenceStrip;
     type Handler = (event: object) => void;
 
     const SOURCES = 10;
@@ -132,7 +116,7 @@ describe('ReferenceStrip', function() {
         expect(px(strip.element.style.height), 'height').toBe(size.y * strip.sizeRatio);
         expect(strip.panelWidth, 'panelWidth').toBe(size.x * strip.sizeRatio + 8);
         expect(strip.panelHeight, 'panelHeight').toBe(size.y * strip.sizeRatio + 8);
-        expect(strip.element.parentNode.parentNode, 'anchored bottom left').toBe((viewer as unknown as Strip & { controls: { bottomleft: HTMLElement } }).controls.bottomleft);
+        expect(strip.element.parentNode.parentNode, 'anchored bottom left').toBe(viewer.controls.bottomleft);
 
         expect(strip.panels.length, 'a panel per source').toBe(SOURCES);
         strip.panels.forEach((panel, i) => {
@@ -163,8 +147,7 @@ describe('ReferenceStrip', function() {
         let size = OpenSeadragon.getElementSize(viewer.element);
         expect(px(strip.element.style.height), 'height: one panel per source').toBe(size.y * strip.sizeRatio * SOURCES + 12 * SOURCES);
         expect(px(strip.element.style.width), 'width').toBe(size.x * strip.sizeRatio);
-        const controls = (viewer as unknown as { controls: { topleft: HTMLElement; bottomleft: HTMLElement } }).controls;
-        expect(strip.element.parentNode.parentNode, 'anchored top left').toBe(controls.topleft);
+        expect(strip.element.parentNode.parentNode, 'anchored top left').toBe(viewer.controls.topleft);
         expect(Object.keys(strip.miniViewers).length, 'mini viewers by height')
             .toBe(Math.ceil(size.y / strip.panelHeight) + 1);
         viewer.destroy();
@@ -177,7 +160,7 @@ describe('ReferenceStrip', function() {
         expect(strip.element.style.height, 'given height').toBe('70px');
         expect(strip.panelWidth, 'panels still from the ratio').toBe(size.x * 0.1 + 8);
         expect(strip.element.parentNode.parentNode, 'anchored bottom left')
-            .toBe((viewer as unknown as { controls: { bottomleft: HTMLElement } }).controls.bottomleft);
+            .toBe(viewer.controls.bottomleft);
     });
 
     test('setFocus highlights the page and scrolls the strip to it', function() {
@@ -323,8 +306,8 @@ describe('ReferenceStrip', function() {
         });
         const minis = Object.keys(strip.miniViewers).map(key => strip.miniViewers[key]);
         expect(minis.length, 'both panels').toBe(2);
-        expect((minis[0] as unknown as { tileSources: unknown }).tileSources, 'the thumbnail').toStrictEqual([{ type: 'image', url: thumb }]);
-        expect((minis[1] as unknown as { tileSources: unknown }).tileSources, 'the source itself').toStrictEqual(['/test/data/testpattern.dzi']);
+        expect(minis[0].tileSources, 'the thumbnail').toStrictEqual([{ type: 'image', url: thumb }]);
+        expect(minis[1].tileSources, 'the source itself').toStrictEqual(['/test/data/testpattern.dzi']);
     });
 
     test('destroy destroys the mini viewers and removes the strip; the viewer can add it again', function() {
@@ -351,5 +334,19 @@ describe('ReferenceStrip', function() {
         // The constructor only creates the element when no id is given, then
         // sets its tabIndex: with an id it has none.
         expect(() => new OpenSeadragon.ReferenceStrip({ id: 'given', viewer }), 'throws').toThrow(TypeError);
+    });
+
+    test('keeps the ES5 runtime shape legacy code and plugins rely on', function() {
+        makeStrip();
+        const Ctor = OpenSeadragon.ReferenceStrip;
+        expect(Object.keys(Ctor.prototype), 'enumerable methods').toStrictEqual(['setFocus', 'update', 'destroy']);
+        expect(Ctor.prototype.constructor, 'prototype.constructor (was Object)').toBe(Ctor);
+        expect(Object.getOwnPropertyDescriptor(Ctor.prototype, 'constructor').enumerable, 'not enumerable').toBe(false);
+
+        // Callable without `new`, on an object of the caller's.
+        const target = Object.create(Ctor.prototype) as Strip;
+        Ctor.call(target, { viewer });
+        expect(target.panels.length, 'built').toBe(SOURCES);
+        target.destroy();
     });
 });

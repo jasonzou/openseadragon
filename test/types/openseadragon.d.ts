@@ -40,7 +40,6 @@ declare module "../../types/index" {
     // ---- instance members ----
     interface Viewer {
         cooperativeGestures: boolean;
-        innerTracker: MouseTracker;
         _isCooperative: boolean;
         /** Defined by test/helpers/test.ts. */
         waitForFinishedJobsForTest(): Promise<void>;
