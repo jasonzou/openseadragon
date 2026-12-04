@@ -20,7 +20,7 @@ import "./mousetracker";
 import "./control";
 import "./controldock";
 import "./placement";
-import "./viewer.js";
+import "./viewer";
 import "./navigator.js";
 import "./strings";
 import "./point";

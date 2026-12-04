@@ -9,11 +9,10 @@ import "../../types/index";
 declare module "../../types/index" {
     // ---- namespace members ----
     // `var` rather than `function`: several of these are replaced by tests.
-    // `console`, `Promise`, `type`, `isFunction`, `isArray`, `isCanvasTainted`
-    // and `requestAnimationFrame` are declared in src/openseadragon.d.ts.
+    // `console`, `Promise`, `type`, `isFunction`, `isArray`, `isCanvasTainted`,
+    // `requestAnimationFrame`, `cancelAnimationFrame` and `_viewers` are
+    // declared in src/openseadragon.d.ts.
     var getUrlProtocol: (url: string) => string;
-    var cancelAnimationFrame: (requestId: number) => void;
-    var _viewers: Map<Element, Viewer>;
 
     // Defined by test/helpers/test.ts.
     var getBuiltInDrawersForTest: () => string[];
@@ -39,11 +38,12 @@ declare module "../../types/index" {
         wrapHorizontal: boolean;
         tileBounds: (x: number, y: number) => Rect;
     }
+}
 
-    // ---- instance members ----
+// Viewer is a TypeScript class now: test-only members are merged into the
+// class where it is defined.
+declare module "../../src/viewer" {
     interface Viewer {
-        cooperativeGestures: boolean;
-        _isCooperative: boolean;
         /** Defined by test/helpers/test.ts. */
         waitForFinishedJobsForTest(): Promise<void>;
     }

@@ -41,6 +41,7 @@ import { Viewport as TS$Viewport, ViewportOptions as TS$ViewportOptions, Viewpor
 import { World as TS$World, WorldArrangeOptions as TS$WorldArrangeOptions } from "../src/world";
 import { TiledImage as TS$TiledImage, TiledImageInitOptions as TS$TiledImageInitOptions, DrawTileInfo as TS$DrawTileInfo } from "../src/tiledimage";
 import { MouseTracker as TS$MouseTracker, GesturePoint as TS$GesturePoint, GesturePointList as TS$GesturePointList } from "../src/mousetracker";
+import { Viewer as TS$Viewer, RequestDrawerOptions as TS$RequestDrawerOptions } from "../src/viewer";
 
 declare namespace OpenSeadragon {
     interface Browser {
@@ -115,7 +116,7 @@ declare namespace OpenSeadragon {
     function addClass(element: Element | string, className: string): void;
 
     function addEvent(
-        element: Element | string,
+        element: EventTarget | string,
         eventName: string,
         handler: (event: Event) => void,
         useCapture?:
@@ -201,9 +202,9 @@ declare namespace OpenSeadragon {
         scriptCharset?: string;
     }): void;
 
-    function makeCenteredNode(element: Element | string): Element;
+    function makeCenteredNode(element: Element | string): HTMLElement;
 
-    function makeNeutralElement(tagName: string): Element;
+    function makeNeutralElement(tagName: string): HTMLElement;
 
     function makeTransparentImage(src: string): Element;
 
@@ -226,7 +227,7 @@ declare namespace OpenSeadragon {
     function removeClass(element: Element | string, className: string): void;
 
     function removeEvent(
-        element: Element | string,
+        element: EventTarget | string,
         eventName: string,
         handler: EventHandler<any>,
         useCapture?: boolean | { capture?: boolean },
@@ -753,103 +754,10 @@ declare namespace OpenSeadragon {
         url: string;
     }
 
-    class Viewer {
-        canvas: HTMLElement;
-        container: HTMLElement;
-        overlaysContainer: HTMLElement;
-        drawer: DrawerBase;
-        element: HTMLElement;
-        initialPage: number;
-        navigator: Navigator;
-        viewport: Viewport;
-        world: World;
-        referenceStrip: ReferenceStrip;
-        source: TileSource | null;
-        imageLoader: ImageLoader;
-        tileCache: TileCache;
+    var Viewer: typeof TS$Viewer;
+    type Viewer = TS$Viewer;
+    type RequestDrawerOptions = TS$RequestDrawerOptions;
 
-        constructor(options: Options);
-        _cancelPendingImages(): void;
-        addButton(button: Button): void;
-        addOverlay(
-            element: Element | string | OverlayOptions,
-            location?: Point | Rect,
-            placement?: Placement,
-            onDraw?: (
-                element: HTMLElement,
-                location: Location,
-                placement: Placement,
-            ) => void,
-        ): Viewer;
-        addReferenceStrip(): void;
-        addSimpleImage(options: SimpleImageOptions): void;
-        addTiledImage(options: TileSourceSpecifier): void;
-        bindSequenceControls(): Viewer;
-        bindStandardControls(): Viewer;
-        clearOverlays(): Viewer;
-        close(): Viewer;
-        currentPage(): number;
-        destroy(): void;
-        endZoomAction(): void;
-        forceRedraw(): Viewer;
-        forceResize(): void;
-        gestureSettingsByDeviceType(type: string): GestureSettings;
-        getFullyLoaded(): boolean;
-        getOverlayById(element: Element | string): Overlay;
-        rejectEventHandler(eventName: string, message: string): void;
-        goToNextPage(): void;
-        goToPage(page: number): Viewer;
-        goToPreviousPage(): void;
-        instantiateTiledImageClass(
-            options: TileSourceSpecifier,
-        ): Promise<TiledImage | object>;
-        instantiateTileSourceClass(
-            options: TileSourceSpecifier,
-        ): Promise<object>;
-        isDestroyed(): boolean;
-        isFullPage(): boolean;
-        isFullScreen(): boolean;
-        isKeyboardNavEnabled(): boolean;
-        isMouseNavEnabled(): boolean;
-        isOpen(): boolean;
-        isVisible(): boolean;
-        open(
-            tileSources: TileSourceSpecifier | TileSourceSpecifier[],
-            initialPage?: number,
-        ): Viewer;
-        removeOverlay(overlay: Element | string): Viewer;
-        removeReferenceStrip(): void;
-        requestDrawer(
-            drawerCandidate: string | DrawerBase,
-            options?: {
-                mainDrawer?: boolean;
-                redrawImmediately?: boolean;
-                drawerOptions?: object | null;
-            },
-        ): DrawerBase | false;
-        requestInvalidate(restoreTiles?: boolean): Promise<any>;
-        setAjaxHeaders(ajaxHeaders: object, propagate?: boolean): void;
-        setCooperativeGestures(enabled: boolean): Viewer;
-        setDebugMode(debug: boolean): Viewer;
-        setButtonColors(colors: { background?: string; icon?: string }): Viewer;
-        setFullPage(fullScreen: boolean): Viewer;
-        setFullScreen(fullScreen: boolean): Viewer;
-        setKeyboardNavEnabled(enabled: boolean): Viewer;
-        setMouseNavEnabled(enabled: boolean): Viewer;
-        setVisible(visible: boolean): Viewer;
-        singleZoomInAction(): void;
-        singleZoomOutAction(): void;
-        startZoomInAction(): void;
-        startZoomOutAction(): void;
-        updateOverlay(
-            element: Element | string,
-            location: Point | Rect,
-            placement?: Placement,
-        ): Viewer;
-        whenFullyLoaded(callback: () => void): void;
-    }
-
-    interface Viewer extends ControlDock, EventSource<ViewerEventMap> {}
 
     var Viewport: typeof TS$Viewport;
     type Viewport = TS$Viewport;

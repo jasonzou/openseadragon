@@ -32,11 +32,121 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-(function( $ ){
+// Viewer: the facade. Its private state is in src/viewer/state.ts, the
+// render loop and the controls fade in src/viewer/update.ts, user input in
+// src/viewer/input.ts, the navigation controls in src/viewer/controls.ts,
+// overlay lookup in src/viewer/overlays.ts and drawer selection in
+// src/viewer/drawers.ts; this module, at Viewer's place in src/index.ts,
+// holds the class.
 
-// dictionary from hash to private properties
-const THIS = {};
+import $ from "./openseadragon.js";
+import { EventSource } from "./eventsource";
+import { callAsFunction, keepAccessorsEnumerable, keepEs5PrototypeShape, mixInMissing } from "./internal/inherit";
+import { THIS, _getSafeElemSize } from "./viewer/state";
+import { determineDrawer, getAutoDrawerCandidates, getDrawerTypeString, type DrawerCandidate } from "./viewer/drawers";
+import { type OverlayInput, getOverlayIndex, getOverlayObject } from "./viewer/overlays";
+import { abortControlsAutoHide, beginControlsAutoHide, scheduleUpdate, updateMulti } from "./viewer/update";
+import {
+    isAtZoomLimit, lightUp, makeNavImages, onFlip, onFullScreen, onHome, onRotateLeft,
+    onRotateRight, resolveUrl, scheduleZoom, setButtonAtZoomLimit
+} from "./viewer/controls";
+import {
+    onBlur, onCanvasBlur, onCanvasClick, onCanvasContextMenu, onCanvasDblClick, onCanvasDrag, onCanvasDragEnd,
+    onCanvasEnter, onCanvasFocus, onCanvasKeyDown, onCanvasKeyPress, onCanvasKeyUp, onCanvasLeave,
+    onCanvasNonPrimaryPress, onCanvasNonPrimaryRelease, onCanvasPinch, onCanvasPress, onCanvasRelease,
+    onCanvasScroll, onContainerEnter, onContainerLeave, onFocus
+} from "./viewer/input";
+
 let nextHash = 1;
+
+// Clears a reference the public type promises as set: destroy() and the
+// reference strip's removal drop them.
+function releaseReference( viewer: Viewer, key: "referenceStrip" | "navigator" | "canvas" | "container" | "element" ): void {
+    ( viewer as unknown as Record<string, null> )[ key ] = null;
+}
+
+/** The options of requestDrawer. */
+export interface RequestDrawerOptions {
+    mainDrawer?: boolean;
+    redrawImmediately?: boolean;
+    drawerOptions?: object | null;
+}
+
+/** The pointer event a cooperative gesture hint is raised for. */
+interface CooperativeGestureSource {
+    eventSource: $.MouseTracker;
+    pointerType: string;
+    position: $.Point;
+    originalEvent: Event;
+}
+
+/** The canvas-cooperative-gesture event's payload, also returned to the caller. */
+interface CooperativeGestureArgs extends Omit<CooperativeGestureSource, "eventSource"> {
+    eventSource: Viewer;
+    tracker: $.MouseTracker;
+    gesture: string;
+    message: string;
+    preventDefaultAction: boolean;
+}
+
+/** A tileSource configuration (or a parsed document) while it is resolved. */
+interface TileSourceConfig {
+    crossOriginPolicy?: string | false;
+    ajaxWithCredentials?: boolean;
+    getTileUrl?: ( level: number, x: number, y: number ) => string;
+    ready?: boolean;
+    nodeType?: number;
+    overlays?: OverlayInput[];
+    [ option: string ]: unknown;
+}
+
+/** A tileSource option: a URL or markup, a configuration or a TileSource. */
+type TileSourceInput = string | TileSourceConfig | $.TileSource;
+
+/** The payload of add-item-failed and open-failed (and of the error callbacks). */
+interface ItemFailedEvent {
+    message: string;
+    source: unknown;
+    options?: ItemOptions;
+    status?: number;
+    error?: boolean;
+}
+
+/** The options addTiledImage reads: the public ones and those the viewer and the navigator add. */
+interface ItemOptions extends Omit<$.TileSourceSpecifier, "tileSource" | "success" | "error"> {
+    tileSource: TileSourceInput;
+    success?: ( event: { item: $.TiledImage } ) => void;
+    error?: ( event: ItemFailedEvent ) => void;
+    replaceItem?: $.TiledImage;
+    originalTiledImage?: $.TiledImage;
+    originalDataType?: string;
+    [ option: string ]: unknown;
+}
+
+/** An entry of the load queue of addTiledImage. */
+interface QueueItem {
+    options: ItemOptions;
+    tiledImage?: $.TiledImage;
+    originalSuccess?: ItemOptions["success"];
+}
+
+/** A world item, with the fully-loaded-change handler the viewer added to it. */
+type TrackedTiledImage = $.TiledImage & { _fullyLoadedHandlerForViewer?: () => void };
+
+/** A drawer class, with the static support test every drawer has. */
+type DrawerClass = $.DrawerConstructor & { isSupported( options?: unknown ): boolean };
+
+/** The toolbar dock, which remembers its place while in full page. */
+type ToolbarDock = $.ControlDock & { parentNode?: Node | null; nextSibling?: Node | null };
+
+/** The constructor's options, as it reads them (including the deprecated ones). */
+type ViewerOptions = $.Options & {
+    hash?: string | number;
+    config?: object;
+    controls?: unknown[];
+    drawerOptions?: Record<string, unknown>;
+    [ option: string ]: unknown;
+};
 
 /**
  *
@@ -62,649 +172,863 @@ let nextHash = 1;
  * @param {OpenSeadragon.Options} options - Viewer options.
  *
  **/
-$.Viewer = function( options ) {
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- typed mixin, see after the class
+export class Viewer extends EventSource<$.ViewerEventMap> {
+    /** @internal The key of the viewer's private state (the hash or id option). */
+    declare hash: string | number;
+    /**
+     * Parent viewer reference. Base Viewer has null reference, child viewers (such as navigator
+     * or reference strip) must reference the parent viewer they were spawned from.
+     * @member {OpenSeadragon.Viewer} viewer
+     * @memberof OpenSeadragon.Viewer#
+     */
+    declare viewer: Viewer | null;
+    /**
+     * Index for page to be shown first next time open() is called (only used in sequenceMode).
+     * @member {Number} initialPage
+     * @memberof OpenSeadragon.Viewer#
+     */
+    declare initialPage: number;
+    /**
+     * The parent element of this Viewer instance, passed in when the Viewer was created.
+     * @member {Element} element
+     * @memberof OpenSeadragon.Viewer#
+     */
+    declare element: HTMLElement;
+    /**
+     * A &lt;div&gt; element, the element where user-input events are handled for panning and zooming.
+     * @member {Element} canvas
+     * @memberof OpenSeadragon.Viewer#
+     */
+    declare canvas: HTMLElement;
+    /** @internal The overlays option: the overlays to add to every image opened. */
+    declare overlays: OverlayInput[];
+    /** Container inside the canvas where overlays are drawn. */
+    declare overlaysContainer: HTMLElement;
+    /** @internal The overlays added to the current images. */
+    declare currentOverlays: $.Overlay[];
+    /** @internal The display values of the body's children, saved while in full page. */
+    declare previousDisplayValuesOfBodyChildren: { element: HTMLElement; display: string }[];
+    /** @internal The controls option. */
+    declare customControls: { id: string; anchor: $.ControlAnchor }[];
+    /** @internal Buttons added with addButton. */
+    declare customButtons: $.Button[];
+    /** The TileSource of the first image; for backwards compatibility. */
+    declare source: $.TileSource | null;
+    /**
+     * Handles rendering of tiles in the viewer. Created for each TileSource opened.
+     * @member {OpenSeadragon.Drawer} drawer
+     * @memberof OpenSeadragon.Viewer#
+     */
+    declare drawer: $.DrawerBase;
+    /**
+     * Resolved list of drawer type strings (after expanding 'auto', de-duplicating, and
+     * normalizing: constructors are replaced by their getType() result).
+     * @member {string[]} drawerCandidates
+     * @memberof OpenSeadragon.Viewer#
+     */
+    declare drawerCandidates: string[] | null;
+    /** @internal The drawerOptions option, by drawer type. */
+    declare drawerOptions: Record<string, unknown>;
+    /** @internal The drawers (main and requested) that receive tile invalidations. */
+    declare _drawerList: $.DrawerBase[];
+    /**
+     * Keeps track of all of the tiled images in the scene.
+     * @member {OpenSeadragon.World} world
+     * @memberof OpenSeadragon.Viewer#
+     */
+    declare world: $.World;
+    /**
+     * Handles coordinate-related functionality - zoom, pan, rotation, etc. Created for each TileSource opened.
+     * @member {OpenSeadragon.Viewport} viewport
+     * @memberof OpenSeadragon.Viewer#
+     */
+    declare viewport: $.Viewport;
+    /**
+     * @member {OpenSeadragon.Navigator} navigator
+     * @memberof OpenSeadragon.Viewer#
+     */
+    declare navigator: $.Navigator;
+    /** The reference strip (sequence mode with showReferenceStrip). */
+    declare referenceStrip: $.ReferenceStrip;
+    /** The shared image loader. */
+    declare imageLoader: $.ImageLoader;
+    /** The shared tile cache. */
+    declare tileCache: $.TileCache;
+    /** @internal Defunct. */
+    declare collectionViewport: unknown;
+    /** @internal Defunct. */
+    declare collectionDrawer: unknown;
+    /** @internal Defunct. */
+    declare profiler: unknown;
+    /** @internal The images of the default buttons. */
+    declare navImages: $.NavImages;
+    /** The navigation buttons (zoom, home, full page, rotate, flip). */
+    declare buttonGroup: $.ButtonGroup | null;
+    /** @internal The toolbar option, as a ControlDock. */
+    declare toolbar: ToolbarDock | undefined;
+    /** @internal The navigation and sequence controls (the option, then the Button). */
+    declare zoomInButton: $.Button;
+    /** @internal */
+    declare zoomOutButton: $.Button;
+    /** @internal */
+    declare homeButton: $.Button;
+    /** @internal */
+    declare fullPageButton: $.Button;
+    /** @internal */
+    declare rotateLeftButton: $.Button;
+    /** @internal */
+    declare rotateRightButton: $.Button;
+    /** @internal */
+    declare previousButton: $.Button;
+    /** @internal */
+    declare nextButton: $.Button;
+    /** @internal */
+    declare rotateLeft: $.Button;
+    /** @internal */
+    declare rotateRight: $.Button;
+    /** @internal */
+    declare flipButton: $.Button;
+    /** @internal */
+    declare navControl: HTMLElement;
+    /** @internal */
+    declare paging: $.ButtonGroup;
+    /** @internal */
+    declare pagingControl: HTMLElement;
+    /** @internal The tile sources option (an array in sequence mode). */
+    declare tileSources: $.TileSourceSpecifier[];
+    /** Tracks pointer events on the canvas. */
+    declare innerTracker: $.MouseTracker;
+    /** Tracks pointer events on the container. */
+    declare outerTracker: $.MouseTracker;
+    /** @internal */
+    declare messageDiv: HTMLElement | undefined;
+    /** @internal */
+    declare cooperativeOverlay: HTMLElement | null;
+    /** @internal */
+    declare _cooperativeOverlayTimeout: ReturnType<typeof setTimeout> | null;
+    /** @internal */
+    declare controlsShouldFade: boolean;
+    /** @internal */
+    declare controlsFadeBeginTime: number;
+    /** @internal */
+    declare _controlsFadeId: number;
+    /** @internal */
+    declare _controlsOpacity: number;
+    /** @internal */
+    declare _sequenceIndex: number;
+    /** @internal */
+    declare _firstOpen: boolean;
+    /** @internal */
+    declare _opening: boolean;
+    /** @internal */
+    declare _updateRequestId: number | false | null;
+    /** @internal */
+    declare _loadQueue: QueueItem[];
+    /** @internal */
+    declare _updatePixelDensityRatioBind: ( () => void ) | null;
+    /** @internal */
+    declare _lastScrollTime: number;
+    /** @internal */
+    declare _fullyLoaded: boolean;
+    /** @internal */
+    declare _navActionFrames: Record<string, number>;
+    /** @internal */
+    declare _navActionVirtuallyHeld: Record<string, boolean>;
+    /** @internal */
+    declare _minNavActionFrames: number;
+    /** @internal */
+    declare _activeActions: Record<string, boolean>;
+    /** @internal */
+    declare _autoResizePolling: boolean;
+    /** @internal */
+    declare _resizeObserver: ResizeObserver | undefined;
+    /** @internal */
+    declare preventHorizontalPan: boolean;
+    /** @internal */
+    declare preventVerticalPan: boolean;
+    // Page and element styles saved while in full page.
+    /** @internal */
+    declare bodyWidth: string;
+    /** @internal */
+    declare bodyHeight: string;
+    /** @internal */
+    declare bodyOverflow: string;
+    /** @internal */
+    declare docOverflow: string;
+    /** @internal */
+    declare bodyDisplay: string;
+    /** @internal */
+    declare bodyMargin: string;
+    /** @internal */
+    declare bodyPadding: string;
+    /** @internal */
+    declare docWidth: string;
+    /** @internal */
+    declare docHeight: string;
+    /** @internal */
+    declare docMargin: string;
+    /** @internal */
+    declare docPadding: string;
+    /** @internal */
+    declare elementMargin: string;
+    /** @internal */
+    declare elementPadding: string;
+    /** @internal */
+    declare elementSize: $.Point;
+    /** @internal */
+    declare fullPageStyleWidth: string;
+    /** @internal */
+    declare fullPageStyleHeight: string;
+    /** @internal */
+    declare pageScroll: $.Point;
 
-    const args  = arguments;
-    const _this = this;
-    let i;
+    constructor( options: $.Options );
+    /** @deprecated Pass an options object. */
+    constructor( id: string, xmlPath?: string, prefixUrl?: string, controls?: unknown[], overlays?: unknown[] );
+    constructor( options: $.Options | string, xmlPath?: string, prefixUrl?: string, controls?: unknown[], overlays?: unknown[] ) {
+        super();
+
+        let i: number;
 
 
-    //backward compatibility for positional args while preferring more
-    //idiomatic javascript options object as the only argument
-    if( !$.isPlainObject( options ) ){
-        options = {
-            id:                 args[ 0 ],
-            xmlPath:            args.length > 1 ? args[ 1 ] : undefined,
-            prefixUrl:          args.length > 2 ? args[ 2 ] : undefined,
-            controls:           args.length > 3 ? args[ 3 ] : undefined,
-            overlays:           args.length > 4 ? args[ 4 ] : undefined
+        //backward compatibility for positional args while preferring more
+        //idiomatic javascript options object as the only argument
+        if( !$.isPlainObject( options ) ){
+            options = {
+                id:                 options as string,
+                xmlPath:            xmlPath,
+                prefixUrl:          prefixUrl,
+                controls:           controls,
+                overlays:           overlays
+            } as ViewerOptions;
+        }
+        const opts = options as ViewerOptions;
+
+        //opts.config and the general config argument are deprecated
+        //in favor of the more direct specification of optional settings
+        //being pass directly on the opts object
+        if ( opts.config ){
+            $.extend( true, opts, opts.config );
+            delete opts.config;
+        }
+
+        // Move deprecated drawer opts from the base opts object into a sub-object
+        // This is an array to make it easy to add additional properties to convert to
+        // drawer opts later if it makes sense to set at the drawer level rather than
+        // per tiled image (for example, subPixelRoundingForTransparency).
+        const drawerOptionList = [
+                'useCanvas', // deprecated
+            ];
+        opts.drawerOptions = Object.assign({},
+            drawerOptionList.reduce((drawerOptions: Record<string, unknown>, option) => {
+                drawerOptions[option] = opts[option];
+                delete opts[option];
+                return drawerOptions;
+            }, {}),
+            opts.drawerOptions);
+
+        //Public properties
+        //Allow the opts object to override global defaults
+        $.extend( true, this, {
+
+            //internal state and dom identifiers
+            id:             opts.id,
+            hash:           opts.hash || nextHash++,
+            /**
+             * Parent viewer reference. Base Viewer has null reference, child viewers (such as navigator
+             * or reference strip) must reference the parent viewer they were spawned from.
+             * @member {OpenSeadragon.Viewer} viewer
+             * @memberof OpenSeadragon.Viewer#
+             */
+            viewer:         null,
+            /**
+             * Index for page to be shown first next time open() is called (only used in sequenceMode).
+             * @member {Number} initialPage
+             * @memberof OpenSeadragon.Viewer#
+             */
+            initialPage:    0,
+
+            //dom nodes
+            /**
+             * The parent element of this Viewer instance, passed in when the Viewer was created.
+             * @member {Element} element
+             * @memberof OpenSeadragon.Viewer#
+             */
+            element:        null,
+            /**
+             * A &lt;div&gt; element (provided by {@link OpenSeadragon.ControlDock}), the base element of this Viewer instance.<br><br>
+             * Child element of {@link OpenSeadragon.Viewer#element}.
+             * @member {Element} container
+             * @memberof OpenSeadragon.Viewer#
+             */
+            container:      null,
+            /**
+             * A &lt;div&gt; element, the element where user-input events are handled for panning and zooming.<br><br>
+             * Child element of {@link OpenSeadragon.Viewer#container},
+             * positioned on top of {@link OpenSeadragon.Viewer#keyboardCommandArea}.<br><br>
+             * The parent of {@link OpenSeadragon.Drawer#canvas} instances.
+             * @member {Element} canvas
+             * @memberof OpenSeadragon.Viewer#
+             */
+            canvas:         null,
+
+            // Overlays list. An overlay allows to add html on top of the viewer.
+            overlays:           [],
+            // Container inside the canvas where overlays are drawn.
+            overlaysContainer:  null,
+
+            //private state properties
+
+            // When we go full-screen we insert ourselves into the body and make
+            // everything else hidden. This is basically the same as
+            // `requestFullScreen` but works in all browsers: iPhone is known to not
+            // allow full-screen with the requestFullScreen API.  This holds the
+            // children of the body and their display values, so we can undo our
+            // changes when we go out of full-screen
+            previousDisplayValuesOfBodyChildren:   [],
+
+            //This was originally initialized in the constructor and so could never
+            //have anything in it.  now it can because we allow it to be specified
+            //in the opts and is only empty by default if not specified. Also
+            //this array was returned from get_controls which I find confusing
+            //since this object has a controls property which is treated in other
+            //functions like clearControls.  I'm removing the accessors.
+            customControls: [],
+
+            //These are originally not part opts but declared as members
+            //in initialize.  It's still considered idiomatic to put them here
+            //source is here for backwards compatibility. It is not an official
+            //part of the API and should not be relied upon.
+            source:         null,
+            /**
+             * Handles rendering of tiles in the viewer. Created for each TileSource opened.
+             * @member {OpenSeadragon.Drawer} drawer
+             * @memberof OpenSeadragon.Viewer#
+             */
+            drawer:             null,
+            /**
+             * Resolved list of drawer type strings (after expanding 'auto', de-duplicating, and
+             * normalizing: constructors are replaced by their getType() result). Used to decide
+             * allowed fallbacks: WebGL drawer only falls back to canvas when the string 'canvas' is
+             * in this list (see per-tile and context-loss fallback). Normalized so includes('canvas')
+             * is reliable even when custom drawer constructors were passed in opts.
+             * @member {string[]} drawerCandidates
+             * @memberof OpenSeadragon.Viewer#
+             */
+            drawerCandidates:   null,
+            /**
+             * Keeps track of all of the tiled images in the scene.
+             * @member {OpenSeadragon.World} world
+             * @memberof OpenSeadragon.Viewer#
+             */
+            world:              null,
+            /**
+             * Handles coordinate-related functionality - zoom, pan, rotation, etc. Created for each TileSource opened.
+             * @member {OpenSeadragon.Viewport} viewport
+             * @memberof OpenSeadragon.Viewer#
+             */
+            viewport:       null,
+            /**
+             * @member {OpenSeadragon.Navigator} navigator
+             * @memberof OpenSeadragon.Viewer#
+             */
+            navigator:      null,
+
+            //A collection viewport is a separate viewport used to provide
+            //simultaneous rendering of sets of tiles
+            collectionViewport:     null,
+            collectionDrawer:       null,
+
+            //UI image resources
+            //TODO: rename navImages to uiImages
+            navImages:      opts.showNavigationControl === false && opts.showSequenceControl === false ?
+                null :
+                makeNavImages( $.extend( {}, $.DEFAULT_SETTINGS.buttonColors, opts.buttonColors ) ),
+
+            //interface button controls
+            buttonGroup:        null,
+
+            //TODO: this is defunct so safely remove it
+            profiler:       null
+
+        }, $.DEFAULT_SETTINGS, opts );
+
+        if ( typeof ( this.hash) === "undefined" ) {
+            throw new Error("A hash must be defined, either by specifying opts.id or opts.hash.");
+        }
+        if ( typeof ( THIS[ this.hash ] ) !== "undefined" ) {
+            // We don't want to throw an error here, as the user might have discarded
+            // the previous viewer with the same hash and now want to recreate it.
+            $.console.warn("Hash " + this.hash + " has already been used.");
+        }
+
+        //Private state properties
+        THIS[ this.hash ] = {
+            fsBoundsDelta:     new $.Point( 1, 1 ),
+            prevContainerSize: null as unknown as $.Point, // set by the first update
+            animating:         false,
+            forceRedraw:       false,
+            needsResize:       false,
+            forceResize:       false,
+            mouseInside:       false,
+            group:             null,
+            // whether we should be continuously zooming
+            zooming:           false,
+            // how much we should be continuously zooming by
+            zoomFactor:        null,
+            lastZoomTime:      null,
+            fullPage:          false,
+            onfullscreenchange: null,
+            lastClickTime: null,
+            draggingToZoom: false,
         };
-    }
 
-    //options.config and the general config argument are deprecated
-    //in favor of the more direct specification of optional settings
-    //being pass directly on the options object
-    if ( options.config ){
-        $.extend( true, options, options.config );
-        delete options.config;
-    }
+        this._sequenceIndex = 0;
+        this._firstOpen = true;
+        this._updateRequestId = null;
+        this._loadQueue = [];
+        this.currentOverlays = [];
+        this._updatePixelDensityRatioBind = null;
 
-    // Move deprecated drawer options from the base options object into a sub-object
-    // This is an array to make it easy to add additional properties to convert to
-    // drawer options later if it makes sense to set at the drawer level rather than
-    // per tiled image (for example, subPixelRoundingForTransparency).
-    const drawerOptionList = [
-            'useCanvas', // deprecated
-        ];
-    options.drawerOptions = Object.assign({},
-        drawerOptionList.reduce((drawerOptions, option) => {
-            drawerOptions[option] = options[option];
-            delete options[option];
-            return drawerOptions;
-        }, {}),
-        options.drawerOptions);
+        this._lastScrollTime = $.now(); // variable used to help normalize the scroll event speed of different devices
 
-    //Public properties
-    //Allow the options object to override global defaults
-    $.extend( true, this, {
+        this._fullyLoaded = false; // variable used to track the viewer's aggregate loading state.
 
-        //internal state and dom identifiers
-        id:             options.id,
-        hash:           options.hash || nextHash++,
-        /**
-         * Parent viewer reference. Base Viewer has null reference, child viewers (such as navigator
-         * or reference strip) must reference the parent viewer they were spawned from.
-         * @member {OpenSeadragon.Viewer} viewer
-         * @memberof OpenSeadragon.Viewer#
-         */
-        viewer:         null,
-        /**
-         * Index for page to be shown first next time open() is called (only used in sequenceMode).
-         * @member {Number} initialPage
-         * @memberof OpenSeadragon.Viewer#
-         */
-        initialPage:    0,
+        this._navActionFrames = {};     // tracks cumulative pan distance per key press
+        this._navActionVirtuallyHeld = {};   // marks keys virtually held after early release
+        this._minNavActionFrames = 10;      // minimum pan distance per tap or key press
 
-        //dom nodes
-        /**
-         * The parent element of this Viewer instance, passed in when the Viewer was created.
-         * @member {Element} element
-         * @memberof OpenSeadragon.Viewer#
-         */
-        element:        null,
-        /**
-         * A &lt;div&gt; element (provided by {@link OpenSeadragon.ControlDock}), the base element of this Viewer instance.<br><br>
-         * Child element of {@link OpenSeadragon.Viewer#element}.
-         * @member {Element} container
-         * @memberof OpenSeadragon.Viewer#
-         */
-        container:      null,
-        /**
-         * A &lt;div&gt; element, the element where user-input events are handled for panning and zooming.<br><br>
-         * Child element of {@link OpenSeadragon.Viewer#container},
-         * positioned on top of {@link OpenSeadragon.Viewer#keyboardCommandArea}.<br><br>
-         * The parent of {@link OpenSeadragon.Drawer#canvas} instances.
-         * @member {Element} canvas
-         * @memberof OpenSeadragon.Viewer#
-         */
-        canvas:         null,
+        this._activeActions = { // variable to keep track of currently pressed action
+            // Basic arrow key panning (no modifiers)
+            panUp: false,
+            panDown: false,
+            panLeft: false,
+            panRight: false,
 
-        // Overlays list. An overlay allows to add html on top of the viewer.
-        overlays:           [],
-        // Container inside the canvas where overlays are drawn.
-        overlaysContainer:  null,
-
-        //private state properties
-
-        // When we go full-screen we insert ourselves into the body and make
-        // everything else hidden. This is basically the same as
-        // `requestFullScreen` but works in all browsers: iPhone is known to not
-        // allow full-screen with the requestFullScreen API.  This holds the
-        // children of the body and their display values, so we can undo our
-        // changes when we go out of full-screen
-        previousDisplayValuesOfBodyChildren:   [],
-
-        //This was originally initialized in the constructor and so could never
-        //have anything in it.  now it can because we allow it to be specified
-        //in the options and is only empty by default if not specified. Also
-        //this array was returned from get_controls which I find confusing
-        //since this object has a controls property which is treated in other
-        //functions like clearControls.  I'm removing the accessors.
-        customControls: [],
-
-        //These are originally not part options but declared as members
-        //in initialize.  It's still considered idiomatic to put them here
-        //source is here for backwards compatibility. It is not an official
-        //part of the API and should not be relied upon.
-        source:         null,
-        /**
-         * Handles rendering of tiles in the viewer. Created for each TileSource opened.
-         * @member {OpenSeadragon.Drawer} drawer
-         * @memberof OpenSeadragon.Viewer#
-         */
-        drawer:             null,
-        /**
-         * Resolved list of drawer type strings (after expanding 'auto', de-duplicating, and
-         * normalizing: constructors are replaced by their getType() result). Used to decide
-         * allowed fallbacks: WebGL drawer only falls back to canvas when the string 'canvas' is
-         * in this list (see per-tile and context-loss fallback). Normalized so includes('canvas')
-         * is reliable even when custom drawer constructors were passed in options.
-         * @member {string[]} drawerCandidates
-         * @memberof OpenSeadragon.Viewer#
-         */
-        drawerCandidates:   null,
-        /**
-         * Keeps track of all of the tiled images in the scene.
-         * @member {OpenSeadragon.World} world
-         * @memberof OpenSeadragon.Viewer#
-         */
-        world:              null,
-        /**
-         * Handles coordinate-related functionality - zoom, pan, rotation, etc. Created for each TileSource opened.
-         * @member {OpenSeadragon.Viewport} viewport
-         * @memberof OpenSeadragon.Viewer#
-         */
-        viewport:       null,
-        /**
-         * @member {OpenSeadragon.Navigator} navigator
-         * @memberof OpenSeadragon.Viewer#
-         */
-        navigator:      null,
-
-        //A collection viewport is a separate viewport used to provide
-        //simultaneous rendering of sets of tiles
-        collectionViewport:     null,
-        collectionDrawer:       null,
-
-        //UI image resources
-        //TODO: rename navImages to uiImages
-        navImages:      options.showNavigationControl === false && options.showSequenceControl === false ?
-            null :
-            makeNavImages( $.extend( {}, $.DEFAULT_SETTINGS.buttonColors, options.buttonColors ) ),
-
-        //interface button controls
-        buttonGroup:        null,
-
-        //TODO: this is defunct so safely remove it
-        profiler:       null
-
-    }, $.DEFAULT_SETTINGS, options );
-
-    if ( typeof ( this.hash) === "undefined" ) {
-        throw new Error("A hash must be defined, either by specifying options.id or options.hash.");
-    }
-    if ( typeof ( THIS[ this.hash ] ) !== "undefined" ) {
-        // We don't want to throw an error here, as the user might have discarded
-        // the previous viewer with the same hash and now want to recreate it.
-        $.console.warn("Hash " + this.hash + " has already been used.");
-    }
-
-    //Private state properties
-    THIS[ this.hash ] = {
-        fsBoundsDelta:     new $.Point( 1, 1 ),
-        prevContainerSize: null,
-        animating:         false,
-        forceRedraw:       false,
-        needsResize:       false,
-        forceResize:       false,
-        mouseInside:       false,
-        group:             null,
-        // whether we should be continuously zooming
-        zooming:           false,
-        // how much we should be continuously zooming by
-        zoomFactor:        null,
-        lastZoomTime:      null,
-        fullPage:          false,
-        onfullscreenchange: null,
-        lastClickTime: null,
-        draggingToZoom: false,
-    };
-
-    this._sequenceIndex = 0;
-    this._firstOpen = true;
-    this._updateRequestId = null;
-    this._loadQueue = [];
-    this.currentOverlays = [];
-    this._updatePixelDensityRatioBind = null;
-
-    this._lastScrollTime = $.now(); // variable used to help normalize the scroll event speed of different devices
-
-    this._fullyLoaded = false; // variable used to track the viewer's aggregate loading state.
-
-    this._navActionFrames = {};     // tracks cumulative pan distance per key press
-    this._navActionVirtuallyHeld = {};   // marks keys virtually held after early release
-    this._minNavActionFrames = 10;      // minimum pan distance per tap or key press
-
-    this._activeActions = { // variable to keep track of currently pressed action
-        // Basic arrow key panning (no modifiers)
-        panUp: false,
-        panDown: false,
-        panLeft: false,
-        panRight: false,
-
-        // Modifier-based actions
-        zoomIn: false,    // Shift + Up
-        zoomOut: false    // Shift + Down
-    };
+            // Modifier-based actions
+            zoomIn: false,    // Shift + Up
+            zoomOut: false    // Shift + Down
+        };
 
 
-    //Inherit some behaviors and properties
-    $.EventSource.call( this );
+        // (EventSource ran first, in super().)
 
-    this.addHandler( 'open-failed', function ( event ) {
-        const msg = $.getString( "Errors.OpenFailed", event.eventSource, event.message);
-        _this._showMessage( msg );
-    });
-
-    // Cooperative gesture handling is suspended in full-page/fullscreen, so re-apply the touch-action
-    // and tracker config whenever full-page mode changes.
-    this.addHandler( 'full-page', function () {
-        _this._updateCooperativeGestureHandling();
-    });
-
-    $.ControlDock.call( this, options );
-
-    //Deal with tile sources
-    if (this.xmlPath) {
-        //Deprecated option.  Now it is preferred to use the tileSources option
-        this.tileSources = [ this.xmlPath ];
-    }
-
-    this.element              = this.element || document.getElementById( this.id );
-    this.canvas               = $.makeNeutralElement( "div" );
-    this.canvas.className = "openseadragon-canvas";
-
-    // Injecting mobile-only CSS to remove focus outline
-    if (!document.querySelector('style[data-openseadragon-mobile-css]')) {
-        const style = document.createElement('style');
-        style.setAttribute('data-openseadragon-mobile-css', 'true');
-        style.textContent =
-            '@media (hover: none) {' +
-            '    .openseadragon-canvas:focus {' +
-            '        outline: none !important;' +
-            '    }' +
-            '}';
-        document.head.appendChild(style);
-    }
-
-    (function( style ){
-        style.width    = "100%";
-        style.height   = "100%";
-        style.overflow = "hidden";
-        style.position = "absolute";
-        style.top      = "0px";
-        style.left     = "0px";
-    }(this.canvas.style));
-    // touch-action on the canvas (and container below) is applied by
-    // _updateCooperativeGestureHandling() once the inner tracker exists.
-    if (options.tabIndex !== "") {
-        this.canvas.tabIndex = (options.tabIndex === undefined ? 0 : options.tabIndex);
-    }
-
-    //the container is created through applying the ControlDock constructor above
-    this.container.className = "openseadragon-container";
-    (function( style ){
-        style.width     = "100%";
-        style.height    = "100%";
-        style.position  = "relative";
-        style.overflow  = "hidden";
-        style.left      = "0px";
-        style.top       = "0px";
-        style.textAlign = "left";  // needed to protect against
-    }( this.container.style ));
-
-    this.container.insertBefore( this.canvas, this.container.firstChild );
-    this.element.appendChild( this.container );
-    //Used for toggling between fullscreen and default container size
-    //TODO: these can be closure private and shared across Viewer
-    //      instances.
-    this.bodyWidth      = document.body.style.width;
-    this.bodyHeight     = document.body.style.height;
-    this.bodyOverflow   = document.body.style.overflow;
-    this.docOverflow    = document.documentElement.style.overflow;
-
-    this.innerTracker = new $.MouseTracker({
-        userData:                 'Viewer.innerTracker',
-        element:                  this.canvas,
-        cooperativeGestureHandling: this._isCooperative,
-        startDisabled:            !this.mouseNavEnabled,
-        clickTimeThreshold:       this.clickTimeThreshold,
-        clickDistThreshold:       this.clickDistThreshold,
-        dblClickTimeThreshold:    this.dblClickTimeThreshold,
-        dblClickDistThreshold:    this.dblClickDistThreshold,
-        contextMenuHandler:       $.delegate( this, onCanvasContextMenu ),
-        keyDownHandler:           $.delegate( this, onCanvasKeyDown ),
-        keyUpHandler:             $.delegate(this, onCanvasKeyUp),
-        keyHandler:               $.delegate( this, onCanvasKeyPress ),
-        clickHandler:             $.delegate( this, onCanvasClick ),
-        dblClickHandler:          $.delegate( this, onCanvasDblClick ),
-        dragHandler:              $.delegate( this, onCanvasDrag ),
-        dragEndHandler:           $.delegate( this, onCanvasDragEnd ),
-        enterHandler:             $.delegate( this, onCanvasEnter ),
-        leaveHandler:             $.delegate( this, onCanvasLeave ),
-        pressHandler:             $.delegate( this, onCanvasPress ),
-        releaseHandler:           $.delegate( this, onCanvasRelease ),
-        nonPrimaryPressHandler:   $.delegate( this, onCanvasNonPrimaryPress ),
-        nonPrimaryReleaseHandler: $.delegate( this, onCanvasNonPrimaryRelease ),
-        scrollHandler:            $.delegate( this, onCanvasScroll ),
-        pinchHandler:             $.delegate( this, onCanvasPinch ),
-        focusHandler:             $.delegate( this, onCanvasFocus ),
-        blurHandler:              $.delegate( this, onCanvasBlur ),
-    });
-
-    // Apply the initial cooperative gesture config (canvas/container touch-action + inner tracker)
-    // now that the tracker exists. Single source of truth, also used on full-page change and toggle.
-    this._updateCooperativeGestureHandling();
-
-    this.outerTracker = new $.MouseTracker({
-        userData:              'Viewer.outerTracker',
-        element:               this.container,
-        startDisabled:         !this.mouseNavEnabled,
-        clickTimeThreshold:    this.clickTimeThreshold,
-        clickDistThreshold:    this.clickDistThreshold,
-        dblClickTimeThreshold: this.dblClickTimeThreshold,
-        dblClickDistThreshold: this.dblClickDistThreshold,
-        enterHandler:          $.delegate( this, onContainerEnter ),
-        leaveHandler:          $.delegate( this, onContainerLeave )
-    });
-
-    if ( this.toolbar ){
-        this.toolbar = new $.ControlDock({ element: this.toolbar });
-    }
-
-    this.bindStandardControls();
-
-    THIS[ this.hash ].prevContainerSize = _getSafeElemSize( this.container );
-
-    if (window.ResizeObserver) {
-        this._autoResizePolling = false;
-        this._resizeObserver = new ResizeObserver(function() {
-            THIS[_this.hash].needsResize = true;
+        this.addHandler( 'open-failed', ( event ) => {
+            const msg = $.getString( "Errors.OpenFailed", event.eventSource, event.message);
+            this._showMessage( msg );
         });
 
-        this._resizeObserver.observe(this.container, {});
-    } else {
-        this._autoResizePolling = true;
-    }
+        // Cooperative gesture handling is suspended in full-page/fullscreen, so re-apply the touch-action
+        // and tracker config whenever full-page mode changes.
+        this.addHandler( 'full-page', () => {
+            this._updateCooperativeGestureHandling();
+        });
 
-    // Create the world
-    this.world = new $.World({
-        viewer: this
-    });
+        callAsFunction( $.ControlDock, this, [ opts ] );
 
-    this.world.addHandler('add-item', function(event) {
-        // For backwards compatibility, we maintain the source property
-        _this.source = _this.world.getItemAt(0).source;
-
-        THIS[ _this.hash ].forceRedraw = true;
-
-        if (!_this._updateRequestId) {
-            _this._updateRequestId = scheduleUpdate( _this, updateMulti );
+        //Deal with tile sources
+        if (this.xmlPath) {
+            //Deprecated option.  Now it is preferred to use the tileSources option
+            this.tileSources = [ this.xmlPath as unknown as $.TileSourceSpecifier ];
         }
 
-        const tiledImage = event.item;
-        const fullyLoadedHandler =  function() {
-            const newFullyLoaded = _this._areAllFullyLoaded();
-            if (newFullyLoaded !== _this._fullyLoaded) {
-                _this._fullyLoaded = newFullyLoaded;
+        this.element              = this.element || document.getElementById( this.id ) as HTMLElement;
+        this.canvas               = $.makeNeutralElement( "div" );
+        this.canvas.className = "openseadragon-canvas";
 
-                /**
-                 * Fired when the viewer's aggregate "fully loaded" state changes (when all
-                 * TiledImages in the world have loaded tiles for the current view resolution).
-                 *
-                 * @event fully-loaded-change
-                 * @memberof OpenSeadragon.Viewer
-                 * @type {object}
-                 * @property {Boolean} fullyLoaded - The new aggregate "fully loaded" value
-                 * @property {OpenSeadragon.Viewer} eventSource - Reference to the Viewer instance
-                 * @property {?Object} userData - Arbitrary subscriber-defined object
-                 */
-                _this.raiseEvent('fully-loaded-change', {
-                    fullyLoaded: newFullyLoaded
-                });
-            }
-        };
-        tiledImage._fullyLoadedHandlerForViewer = fullyLoadedHandler;
-        tiledImage.addHandler('fully-loaded-change', fullyLoadedHandler);
-    });
-
-    this.world.addHandler('remove-item', function(event) {
-        const tiledImage = event.item;
-
-        // SAFE cleanup with existence check
-        if (tiledImage._fullyLoadedHandlerForViewer) {
-            tiledImage.removeHandler('fully-loaded-change', tiledImage._fullyLoadedHandlerForViewer);
-            delete tiledImage._fullyLoadedHandlerForViewer; // Remove the reference
+        // Injecting mobile-only CSS to remove focus outline
+        if (!document.querySelector('style[data-openseadragon-mobile-css]')) {
+            const style = document.createElement('style');
+            style.setAttribute('data-openseadragon-mobile-css', 'true');
+            style.textContent =
+                '@media (hover: none) {' +
+                '    .openseadragon-canvas:focus {' +
+                '        outline: none !important;' +
+                '    }' +
+                '}';
+            document.head.appendChild(style);
         }
 
-        // For backwards compatibility, we maintain the source property
-        if (_this.world.getItemCount()) {
-            _this.source = _this.world.getItemAt(0).source;
+        (function( style ){
+            style.width    = "100%";
+            style.height   = "100%";
+            style.overflow = "hidden";
+            style.position = "absolute";
+            style.top      = "0px";
+            style.left     = "0px";
+        }(this.canvas.style));
+        // touch-action on the canvas (and container below) is applied by
+        // _updateCooperativeGestureHandling() once the inner tracker exists.
+        if ((opts.tabIndex as number | string | undefined) !== "") {
+            this.canvas.tabIndex = (opts.tabIndex === undefined ? 0 : opts.tabIndex);
+        }
+
+        //the container is created through applying the ControlDock constructor above
+        this.container.className = "openseadragon-container";
+        (function( style ){
+            style.width     = "100%";
+            style.height    = "100%";
+            style.position  = "relative";
+            style.overflow  = "hidden";
+            style.left      = "0px";
+            style.top       = "0px";
+            style.textAlign = "left";  // needed to protect against
+        }( this.container.style ));
+
+        this.container.insertBefore( this.canvas, this.container.firstChild );
+        this.element.appendChild( this.container );
+        //Used for toggling between fullscreen and default container size
+        //TODO: these can be closure private and shared across Viewer
+        //      instances.
+        this.bodyWidth      = document.body.style.width;
+        this.bodyHeight     = document.body.style.height;
+        this.bodyOverflow   = document.body.style.overflow;
+        this.docOverflow    = document.documentElement.style.overflow;
+
+        this.innerTracker = new $.MouseTracker({
+            userData:                 'Viewer.innerTracker',
+            element:                  this.canvas,
+            cooperativeGestureHandling: this._isCooperative,
+            startDisabled:            !this.mouseNavEnabled,
+            clickTimeThreshold:       this.clickTimeThreshold,
+            clickDistThreshold:       this.clickDistThreshold,
+            dblClickTimeThreshold:    this.dblClickTimeThreshold,
+            dblClickDistThreshold:    this.dblClickDistThreshold,
+            contextMenuHandler:       $.delegate( this, onCanvasContextMenu ),
+            keyDownHandler:           $.delegate( this, onCanvasKeyDown ),
+            keyUpHandler:             $.delegate(this, onCanvasKeyUp),
+            keyHandler:               $.delegate( this, onCanvasKeyPress ),
+            clickHandler:             $.delegate( this, onCanvasClick ),
+            dblClickHandler:          $.delegate( this, onCanvasDblClick ),
+            dragHandler:              $.delegate( this, onCanvasDrag ),
+            dragEndHandler:           $.delegate( this, onCanvasDragEnd ),
+            enterHandler:             $.delegate( this, onCanvasEnter ),
+            leaveHandler:             $.delegate( this, onCanvasLeave ),
+            pressHandler:             $.delegate( this, onCanvasPress ),
+            releaseHandler:           $.delegate( this, onCanvasRelease ),
+            nonPrimaryPressHandler:   $.delegate( this, onCanvasNonPrimaryPress ),
+            nonPrimaryReleaseHandler: $.delegate( this, onCanvasNonPrimaryRelease ),
+            scrollHandler:            $.delegate( this, onCanvasScroll ),
+            pinchHandler:             $.delegate( this, onCanvasPinch ),
+            focusHandler:             $.delegate( this, onCanvasFocus ),
+            blurHandler:              $.delegate( this, onCanvasBlur ),
+        });
+
+        // Apply the initial cooperative gesture config (canvas/container touch-action + inner tracker)
+        // now that the tracker exists. Single source of truth, also used on full-page change and toggle.
+        this._updateCooperativeGestureHandling();
+
+        this.outerTracker = new $.MouseTracker({
+            userData:              'Viewer.outerTracker',
+            element:               this.container,
+            startDisabled:         !this.mouseNavEnabled,
+            clickTimeThreshold:    this.clickTimeThreshold,
+            clickDistThreshold:    this.clickDistThreshold,
+            dblClickTimeThreshold: this.dblClickTimeThreshold,
+            dblClickDistThreshold: this.dblClickDistThreshold,
+            enterHandler:          $.delegate( this, onContainerEnter ),
+            leaveHandler:          $.delegate( this, onContainerLeave )
+        });
+
+        if ( this.toolbar ){
+            this.toolbar = new $.ControlDock({ element: this.toolbar as unknown as string | Element });
+        }
+
+        this.bindStandardControls();
+
+        THIS[ this.hash ].prevContainerSize = _getSafeElemSize( this.container );
+
+        if (window.ResizeObserver) {
+            this._autoResizePolling = false;
+            this._resizeObserver = new ResizeObserver(() => {
+                THIS[this.hash].needsResize = true;
+            });
+
+            this._resizeObserver.observe(this.container, {});
         } else {
-            _this.source = null;
+            this._autoResizePolling = true;
         }
 
-        THIS[ _this.hash ].forceRedraw = true;
-    });
-
-    this.world.addHandler('metrics-change', function(event) {
-        if (_this.viewport) {
-            _this.viewport._setContentBounds(_this.world.getHomeBounds(), _this.world.getContentFactor());
-        }
-    });
-
-    this.world.addHandler('item-index-change', function(event) {
-        // For backwards compatibility, we maintain the source property
-        _this.source = _this.world.getItemAt(0).source;
-    });
-
-    // Create the viewport
-    this.viewport = new $.Viewport({
-        containerSize:                      THIS[ this.hash ].prevContainerSize,
-        springStiffness:                    this.springStiffness,
-        animationTime:                      this.animationTime,
-        minZoomImageRatio:                  this.minZoomImageRatio,
-        maxZoomPixelRatio:                  this.maxZoomPixelRatio,
-        visibilityRatio:                    this.visibilityRatio,
-        wrapHorizontal:                     this.wrapHorizontal,
-        wrapVertical:                       this.wrapVertical,
-        defaultZoomLevel:                   this.defaultZoomLevel,
-        minZoomLevel:                       this.minZoomLevel,
-        maxZoomLevel:                       this.maxZoomLevel,
-        viewer:                             this,
-        degrees:                            this.degrees,
-        flipped:                            this.flipped,
-        overlayPreserveContentDirection:    this.overlayPreserveContentDirection,
-        navigatorRotate:                    this.navigatorRotate,
-        homeFillsViewer:                    this.homeFillsViewer,
-        margins:                            this.viewportMargins,
-        silenceMultiImageWarnings:          this.silenceMultiImageWarnings
-    });
-
-    this.viewport._setContentBounds(this.world.getHomeBounds(), this.world.getContentFactor());
-
-    // Load the WebAssembly modules now if asked to (wasm: true)
-    $.prepareWasm(this.wasm, this.wasmUrl);
-
-    // Create the image loader
-    this.imageLoader = new $.ImageLoader({
-        jobLimit: this.imageLoaderLimit,
-        timeout: options.timeout,
-        tileRetryMax: this.tileRetryMax,
-        tileRetryDelay: this.tileRetryDelay
-    });
-
-    // Create the tile cache
-    this.tileCache = new $.TileCache({
-        viewer: this,
-        maxImageCacheCount: this.maxImageCacheCount
-    });
-
-    //Create the drawer based on selected options
-    if (Object.prototype.hasOwnProperty.call(this.drawerOptions, 'useCanvas') ){
-        $.console.error('useCanvas is deprecated, use the "drawer" option to indicate preferred drawer(s)');
-
-        // for backwards compatibility, use HTMLDrawer if useCanvas is defined and is falsey
-        if (!this.drawerOptions.useCanvas){
-            this.drawer = $.HTMLDrawer;
-        }
-
-        delete this.drawerOptions.useCanvas;
-    }
-    let drawerCandidates = Array.isArray(this.drawer) ? this.drawer : [this.drawer];
-    if (drawerCandidates.length === 0){
-        // if an empty array was passed in, throw a warning and use the defaults
-        // note: if the drawer option is not specified, the defaults will already be set so this won't apply
-        drawerCandidates = [$.DEFAULT_SETTINGS.drawer].flat(); // ensure it is a list
-        $.console.warn('No valid drawers were selected. Using the default value.');
-    }
-
-    // 'auto' is expanded in the candidate list in a platform-dependent way: on iOS-like devices
-    // to ['canvas'] only, on other platforms to ['webgl', 'canvas'] so that if WebGL fails at
-    // creation, canvas is tried next. Same detection as getAutoDrawerCandidates() / determineDrawer('auto').
-    drawerCandidates = drawerCandidates.flatMap(
-        function(c) {
-            return c === 'auto' ? getAutoDrawerCandidates() : [c];
-        }
-    );
-    drawerCandidates = drawerCandidates.filter(
-        function(c, i, arr) {
-            return arr.indexOf(c) === i;
-        }
-    );
-    this.drawerCandidates = drawerCandidates.map(getDrawerTypeString).filter(Boolean);
-
-    this.drawer = null;
-    for (const drawerCandidate of drawerCandidates){
-        const success = this.requestDrawer(drawerCandidate, {mainDrawer: true, redrawImmediately: false});
-        if(success){
-            break;
-        }
-    }
-
-    if (!this.drawer){
-        $.console.error('No drawer could be created!');
-        throw('Error with creating the selected drawer(s)');
-    }
-
-    // Pass the imageSmoothingEnabled option along to the drawer
-    this.drawer.setImageSmoothingEnabled(this.imageSmoothingEnabled);
-
-    // Overlay container
-    this.overlaysContainer    = $.makeNeutralElement( "div" );
-    this.canvas.appendChild( this.overlaysContainer );
-
-    // Now that we have a drawer, see if it supports rotate. If not we need to remove the rotate buttons
-    if (!this.drawer.canRotate()) {
-        // Disable/remove the rotate left/right buttons since they aren't supported
-        if (this.rotateLeft) {
-            i = this.buttonGroup.buttons.indexOf(this.rotateLeft);
-            this.buttonGroup.buttons.splice(i, 1);
-            this.buttonGroup.element.removeChild(this.rotateLeft.element);
-        }
-        if (this.rotateRight) {
-            i = this.buttonGroup.buttons.indexOf(this.rotateRight);
-            this.buttonGroup.buttons.splice(i, 1);
-            this.buttonGroup.element.removeChild(this.rotateRight.element);
-        }
-    }
-
-    this._addUpdatePixelDensityRatioEvent();
-
-    if ('navigatorAutoResize' in this) {
-        $.console.warn('navigatorAutoResize is deprecated, this value will be ignored.');
-    }
-
-    //Instantiate a navigator if configured
-    if ( this.showNavigator){
-        this.navigator = new $.Navigator({
-            element:           this.navigatorElement,
-            id:                this.navigatorId,
-            position:          this.navigatorPosition,
-            sizeRatio:         this.navigatorSizeRatio,
-            maintainSizeRatio: this.navigatorMaintainSizeRatio,
-            top:               this.navigatorTop,
-            left:              this.navigatorLeft,
-            width:             this.navigatorWidth,
-            height:            this.navigatorHeight,
-            autoFade:          this.navigatorAutoFade,
-            prefixUrl:         this.prefixUrl,
-            viewer:            this,
-            navigatorRotate:   this.navigatorRotate,
-            background:        this.navigatorBackground,
-            opacity:           this.navigatorOpacity,
-            borderColor:       this.navigatorBorderColor,
-            displayRegionColor: this.navigatorDisplayRegionColor,
-            crossOriginPolicy: this.crossOriginPolicy,
-            animationTime:     this.animationTime,
-            drawer:            this.navigatorDrawer || options.drawer,
-            drawerOptions:     this.drawerOptions,
-            loadTilesWithAjax: this.loadTilesWithAjax,
-            ajaxHeaders:       this.ajaxHeaders,
-            ajaxWithCredentials: this.ajaxWithCredentials,
+        // Create the world
+        this.world = new $.World({
+            viewer: this
         });
 
-        this.navigator.addOnceHandler('drawer-error', (event) => {
-            $.console.warn(
-                'OpenSeadragon navigator drawer error: ' + event.error +
-                ' If tiles are cross-origin, set crossOriginPolicy: "Anonymous" or ' +
-                '"use-credentials" (requires CORS headers on the tile server), or set ' +
-                'navigatorDrawer: "canvas" to use canvas explicitly.'
-            );
+        this.world.addHandler('add-item', (event) => {
+            // For backwards compatibility, we maintain the source property
+            this.source = this.world.getItemAt(0).source;
+
+            THIS[ this.hash ].forceRedraw = true;
+
+            if (!this._updateRequestId) {
+                this._updateRequestId = scheduleUpdate( this, updateMulti );
+            }
+
+            const tiledImage = event.item as TrackedTiledImage;
+            const fullyLoadedHandler =  () => {
+                const newFullyLoaded = this._areAllFullyLoaded();
+                if (newFullyLoaded !== this._fullyLoaded) {
+                    this._fullyLoaded = newFullyLoaded;
+
+                    /**
+                     * Fired when the viewer's aggregate "fully loaded" state changes (when all
+                     * TiledImages in the world have loaded tiles for the current view resolution).
+                     *
+                     * @event fully-loaded-change
+                     * @memberof OpenSeadragon.Viewer
+                     * @type {object}
+                     * @property {Boolean} fullyLoaded - The new aggregate "fully loaded" value
+                     * @property {OpenSeadragon.Viewer} eventSource - Reference to the Viewer instance
+                     * @property {?Object} userData - Arbitrary subscriber-defined object
+                     */
+                    this.raiseEvent('fully-loaded-change', {
+                        fullyLoaded: newFullyLoaded
+                    });
+                }
+            };
+            tiledImage._fullyLoadedHandlerForViewer = fullyLoadedHandler;
+            tiledImage.addHandler('fully-loaded-change', fullyLoadedHandler);
         });
-    }
 
-    // Sequence mode
-    if (this.sequenceMode) {
-        this.bindSequenceControls();
-    }
+        this.world.addHandler('remove-item', (event) => {
+            const tiledImage = event.item as TrackedTiledImage;
 
-    // Open initial tilesources
-    if (this.tileSources) {
-        this.open( this.tileSources );
-    }
+            // SAFE cleanup with existence check
+            if (tiledImage._fullyLoadedHandlerForViewer) {
+                tiledImage.removeHandler('fully-loaded-change', tiledImage._fullyLoadedHandlerForViewer);
+                delete tiledImage._fullyLoadedHandlerForViewer; // Remove the reference
+            }
 
-    // Add custom controls
-    for ( i = 0; i < this.customControls.length; i++ ) {
-        this.addControl(
-            this.customControls[ i ].id,
-            {anchor: this.customControls[ i ].anchor}
+            // For backwards compatibility, we maintain the source property
+            if (this.world.getItemCount()) {
+                this.source = this.world.getItemAt(0).source;
+            } else {
+                this.source = null;
+            }
+
+            THIS[ this.hash ].forceRedraw = true;
+        });
+
+        this.world.addHandler('metrics-change', (event) => {
+            if (this.viewport) {
+                this.viewport._setContentBounds(this.world.getHomeBounds(), this.world.getContentFactor());
+            }
+        });
+
+        this.world.addHandler('item-index-change', (event) => {
+            // For backwards compatibility, we maintain the source property
+            this.source = this.world.getItemAt(0).source;
+        });
+
+        // Create the viewport
+        this.viewport = new $.Viewport({
+            containerSize:                      THIS[ this.hash ].prevContainerSize,
+            springStiffness:                    this.springStiffness,
+            animationTime:                      this.animationTime,
+            minZoomImageRatio:                  this.minZoomImageRatio,
+            maxZoomPixelRatio:                  this.maxZoomPixelRatio,
+            visibilityRatio:                    this.visibilityRatio,
+            wrapHorizontal:                     this.wrapHorizontal,
+            wrapVertical:                       this.wrapVertical,
+            defaultZoomLevel:                   this.defaultZoomLevel,
+            minZoomLevel:                       this.minZoomLevel,
+            maxZoomLevel:                       this.maxZoomLevel,
+            viewer:                             this,
+            degrees:                            this.degrees,
+            flipped:                            this.flipped,
+            overlayPreserveContentDirection:    this.overlayPreserveContentDirection,
+            navigatorRotate:                    this.navigatorRotate,
+            homeFillsViewer:                    this.homeFillsViewer,
+            margins:                            this.viewportMargins,
+            silenceMultiImageWarnings:          this.silenceMultiImageWarnings
+        });
+
+        this.viewport._setContentBounds(this.world.getHomeBounds(), this.world.getContentFactor());
+
+        // Load the WebAssembly modules now if asked to (wasm: true)
+        $.prepareWasm(this.wasm, this.wasmUrl);
+
+        // Create the image loader
+        this.imageLoader = new $.ImageLoader({
+            jobLimit: this.imageLoaderLimit,
+            timeout: opts.timeout,
+            tileRetryMax: this.tileRetryMax,
+            tileRetryDelay: this.tileRetryDelay
+        });
+
+        // Create the tile cache
+        this.tileCache = new $.TileCache({
+            maxImageCacheCount: this.maxImageCacheCount
+        });
+
+        //Create the drawer based on selected opts
+        if (Object.prototype.hasOwnProperty.call(this.drawerOptions, 'useCanvas') ){
+            $.console.error('useCanvas is deprecated, use the "drawer" option to indicate preferred drawer(s)');
+
+            // for backwards compatibility, use HTMLDrawer if useCanvas is defined and is falsey
+            if (!this.drawerOptions.useCanvas){
+                ( this as unknown as { drawer: DrawerCandidate } ).drawer = $.HTMLDrawer;
+            }
+
+            delete this.drawerOptions.useCanvas;
+        }
+        // Until a drawer is created, this.drawer holds the "drawer" option.
+        const drawerOption = this.drawer as unknown as DrawerCandidate | DrawerCandidate[];
+        let drawerCandidates: DrawerCandidate[] = Array.isArray(drawerOption) ? drawerOption : [drawerOption];
+        if (drawerCandidates.length === 0){
+            // if an empty array was passed in, throw a warning and use the defaults
+            // note: if the drawer option is not specified, the defaults will already be set so this won't apply
+            drawerCandidates = [$.DEFAULT_SETTINGS.drawer as DrawerCandidate | DrawerCandidate[]].flat(); // ensure it is a list
+            $.console.warn('No valid drawers were selected. Using the default value.');
+        }
+
+        // 'auto' is expanded in the candidate list in a platform-dependent way: on iOS-like devices
+        // to ['canvas'] only, on other platforms to ['webgl', 'canvas'] so that if WebGL fails at
+        // creation, canvas is tried next. Same detection as getAutoDrawerCandidates() / determineDrawer('auto').
+        drawerCandidates = drawerCandidates.flatMap(
+            (c) => {
+                return c === 'auto' ? getAutoDrawerCandidates() : [c];
+            }
         );
+        drawerCandidates = drawerCandidates.filter(
+            (c, i, arr) => {
+                return arr.indexOf(c) === i;
+            }
+        );
+        this.drawerCandidates = drawerCandidates.map(getDrawerTypeString).filter(Boolean) as string[];
+
+        ( this as unknown as { drawer: null } ).drawer = null;
+        for (const drawerCandidate of drawerCandidates){
+            const success = this.requestDrawer(drawerCandidate, {mainDrawer: true, redrawImmediately: false});
+            if(success){
+                break;
+            }
+        }
+
+        if (!this.drawer){
+            $.console.error('No drawer could be created!');
+            throw('Error with creating the selected drawer(s)');
+        }
+
+        // Pass the imageSmoothingEnabled option along to the drawer
+        this.drawer.setImageSmoothingEnabled(this.imageSmoothingEnabled);
+
+        // Overlay container
+        this.overlaysContainer    = $.makeNeutralElement( "div" );
+        this.canvas.appendChild( this.overlaysContainer );
+
+        // Now that we have a drawer, see if it supports rotate. If not we need to remove the rotate buttons
+        if (!this.drawer.canRotate()) {
+            // Disable/remove the rotate left/right buttons since they aren't supported
+            if (this.rotateLeft && this.buttonGroup) {
+                i = this.buttonGroup.buttons.indexOf(this.rotateLeft);
+                this.buttonGroup.buttons.splice(i, 1);
+                this.buttonGroup.element.removeChild(this.rotateLeft.element);
+            }
+            if (this.rotateRight && this.buttonGroup) {
+                i = this.buttonGroup.buttons.indexOf(this.rotateRight);
+                this.buttonGroup.buttons.splice(i, 1);
+                this.buttonGroup.element.removeChild(this.rotateRight.element);
+            }
+        }
+
+        this._addUpdatePixelDensityRatioEvent();
+
+        if ('navigatorAutoResize' in this) {
+            $.console.warn('navigatorAutoResize is deprecated, this value will be ignored.');
+        }
+
+        //Instantiate a navigator if configured
+        if ( this.showNavigator){
+            this.navigator = new $.Navigator(<$.Options>{
+                element:           this.navigatorElement,
+                id:                this.navigatorId,
+                position:          this.navigatorPosition,
+                sizeRatio:         this.navigatorSizeRatio,
+                maintainSizeRatio: this.navigatorMaintainSizeRatio,
+                top:               this.navigatorTop,
+                left:              this.navigatorLeft,
+                width:             this.navigatorWidth,
+                height:            this.navigatorHeight,
+                autoFade:          this.navigatorAutoFade,
+                prefixUrl:         this.prefixUrl,
+                viewer:            this,
+                navigatorRotate:   this.navigatorRotate,
+                background:        this.navigatorBackground,
+                opacity:           this.navigatorOpacity,
+                borderColor:       this.navigatorBorderColor,
+                displayRegionColor: this.navigatorDisplayRegionColor,
+                crossOriginPolicy: this.crossOriginPolicy,
+                animationTime:     this.animationTime,
+                drawer:            this.navigatorDrawer || opts.drawer,
+                drawerOptions:     this.drawerOptions,
+                loadTilesWithAjax: this.loadTilesWithAjax,
+                ajaxHeaders:       this.ajaxHeaders,
+                ajaxWithCredentials: this.ajaxWithCredentials,
+            });
+
+            this.navigator.addOnceHandler('drawer-error', (event) => {
+                $.console.warn(
+                    'OpenSeadragon navigator drawer error: ' + event.error +
+                    ' If tiles are cross-origin, set crossOriginPolicy: "Anonymous" or ' +
+                    '"use-credentials" (requires CORS headers on the tile server), or set ' +
+                    'navigatorDrawer: "canvas" to use canvas explicitly.'
+                );
+            });
+        }
+
+        // Sequence mode
+        if (this.sequenceMode) {
+            this.bindSequenceControls();
+        }
+
+        // Open initial tilesources
+        if (this.tileSources) {
+            this.open( this.tileSources );
+        }
+
+        // Add custom controls
+        for ( i = 0; i < this.customControls.length; i++ ) {
+            this.addControl(
+                this.customControls[ i ].id,
+                {anchor: this.customControls[ i ].anchor}
+            );
+        }
+
+        // Initial fade out
+        $.requestAnimationFrame( () => {
+            beginControlsAutoHide( this );
+        } );
+
+        // Register the viewer
+        $._viewers.set(this.element, this);
     }
 
-    // Initial fade out
-    $.requestAnimationFrame( function(){
-        beginControlsAutoHide( _this );
-    } );
-
-    // Register the viewer
-    $._viewers.set(this.element, this);
-};
-
-$.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, /** @lends OpenSeadragon.Viewer.prototype */{
 
 
     /**
      * @function
      * @returns {Boolean}
      */
-    isOpen: function () {
+    isOpen(): boolean {
         return !!this.world.getItemCount();
-    },
+    }
 
     /**
+     * @internal
      * Checks whether all TiledImage instances in the viewer's world are fully loaded.
      * This determines if the entire viewer content is ready for optimal display without partial tile loading.
      * @private
      * @returns {Boolean} True if all TiledImages report being fully loaded,
      *                    false if any image still has pending tiles
      */
-    _areAllFullyLoaded: function() {
+    _areAllFullyLoaded(): boolean {
         const count = this.world.getItemCount();
 
         // Iterate through all TiledImages in the viewer's world
         for (let i = 0; i < count; i++) {
-            let tiledImage = this.world.getItemAt(i);
+            const tiledImage = this.world.getItemAt(i);
 
             // Return immediately if any image isn't fully loaded
             if (!tiledImage.getFullyLoaded()) {
@@ -713,15 +1037,15 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
         }
         // All images passed the check
         return true;
-    },
+    }
 
     /**
      * @function
      * @returns {Boolean} True if all required tiles are loaded, false otherwise
      */
-    getFullyLoaded: function() {
+    getFullyLoaded(): boolean {
         return this._fullyLoaded;
-    },
+    }
 
     /**
      * Executes the provided callback when the TiledImage is fully loaded. If already loaded,
@@ -730,7 +1054,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
      * @param {Function} callback - Function to execute when loading completes
      * @memberof OpenSeadragon.Viewer.prototype
      */
-    whenFullyLoaded: function(callback) {
+    whenFullyLoaded(callback: () => void): void {
         if (this.getFullyLoaded()) {
             setTimeout(callback, 1); // Asynchronous execution
         } else {
@@ -738,25 +1062,25 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
                 callback(); // Maintain context
             });
         }
-    },
+    }
 
-    // deprecated
-    openDzi: function ( dzi ) {
+    /** @deprecated */
+    openDzi( dzi: $.TileSourceSpecifier ): this {
         $.console.error( "[Viewer.openDzi] this function is deprecated; use Viewer.open() instead." );
         return this.open( dzi );
-    },
+    }
 
-    // deprecated
-    openTileSource: function ( tileSource ) {
+    /** @deprecated */
+    openTileSource( tileSource: $.TileSourceSpecifier ): this {
         $.console.error( "[Viewer.openTileSource] this function is deprecated; use Viewer.open() instead." );
         return this.open( tileSource );
-    },
+    }
 
-    //deprecated
-    get buttons () {
+    /** @deprecated Use {@link OpenSeadragon.Viewer#buttonGroup}. */
+    get buttons(): $.ButtonGroup | null {
         $.console.warn('Viewer.buttons is deprecated; Please use Viewer.buttonGroup');
         return this.buttonGroup;
-    },
+    }
 
     /**
      * Open tiled images into the viewer, closing any others.
@@ -776,8 +1100,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
      * @fires OpenSeadragon.Viewer.event:open
      * @fires OpenSeadragon.Viewer.event:open-failed
      */
-    open: function (tileSources, initialPage = undefined) {
-        const _this = this;
+    open(tileSources: $.TileSourceSpecifier | $.TileSourceSpecifier[], initialPage: number | undefined = undefined): this {
 
         this.close();
 
@@ -788,7 +1111,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
         if (this.sequenceMode && $.isArray(tileSources)) {
             if (this.referenceStrip) {
                 this.referenceStrip.destroy();
-                this.referenceStrip = null;
+                releaseReference( this, "referenceStrip" );
             }
 
             if (typeof initialPage !== 'undefined' && !isNaN(initialPage)) {
@@ -822,32 +1145,32 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
         const expected = tileSources.length;
         let successes = 0;
         let failures = 0;
-        let failEvent;
+        let failEvent: ItemFailedEvent | undefined;
 
-        const checkCompletion = function() {
+        const checkCompletion = () => {
             if (successes + failures === expected) {
                 if (successes) {
-                    if (_this._firstOpen || !_this.preserveViewport) {
-                        _this.viewport.goHome( true );
-                        _this.viewport.update();
+                    if (this._firstOpen || !this.preserveViewport) {
+                        this.viewport.goHome( true );
+                        this.viewport.update();
                     }
 
-                    _this._firstOpen = false;
+                    this._firstOpen = false;
 
-                    let source = tileSources[0];
-                    if (source.tileSource) {
-                        source = source.tileSource;
+                    let source: unknown = tileSources[0];
+                    if ((source as ItemOptions).tileSource) {
+                        source = (source as ItemOptions).tileSource;
                     }
 
                     // Global overlays
-                    if( _this.overlays && !_this.preserveOverlays ){
-                        for ( let i = 0; i < _this.overlays.length; i++ ) {
-                            _this.currentOverlays[ i ] = getOverlayObject( _this, _this.overlays[ i ] );
+                    if( this.overlays && !this.preserveOverlays ){
+                        for ( let i = 0; i < this.overlays.length; i++ ) {
+                            this.currentOverlays[ i ] = getOverlayObject( this, this.overlays[ i ] );
                         }
                     }
 
-                    _this._drawOverlays();
-                    _this._opening = false;
+                    this._drawOverlays();
+                    this._opening = false;
 
                     /**
                      * Raised when the viewer has opened and loaded one or more TileSources.
@@ -860,9 +1183,9 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
                      * @property {?Object} userData - Arbitrary subscriber-defined object.
                      */
                     // TODO: what if there are multiple sources?
-                    _this.raiseEvent( 'open', { source: source } );
+                    this.raiseEvent( 'open', { source: source } );
                 } else {
-                    _this._opening = false;
+                    this._opening = false;
 
                     /**
                      * Raised when an error occurs loading a TileSource.
@@ -876,15 +1199,16 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
                      * @property {?Number} status - HTTP status code, if available.
                      * @property {?Object} userData - Arbitrary subscriber-defined object.
                      */
-                    _this.raiseEvent( 'open-failed', failEvent );
+                    this.raiseEvent( 'open-failed', failEvent );
                 }
             }
         };
 
-        const doOne = function(index, options) {
+        const doOne = (index: number, specifier: ItemOptions | TileSourceInput) => {
+            let options = specifier as ItemOptions;
             if (!$.isPlainObject(options) || !options.tileSource) {
                 options = {
-                    tileSource: options
+                    tileSource: specifier as TileSourceInput
                 };
             }
 
@@ -900,14 +1224,15 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
             }
 
             const originalSuccess = options.success;
-            options.success = function(event) {
+            options.success = (event) => {
                 successes++;
 
                 // TODO: now that options has other things besides tileSource, the overlays
                 // should probably be at the options level, not the tileSource level.
-                if (options.tileSource.overlays) {
-                    for (let i = 0; i < options.tileSource.overlays.length; i++) {
-                        _this.addOverlay(options.tileSource.overlays[i]);
+                const overlays = (options.tileSource as TileSourceConfig).overlays;
+                if (overlays) {
+                    for (let i = 0; i < overlays.length; i++) {
+                        this.addOverlay(overlays[i] as $.OverlayOptions);
                     }
                 }
 
@@ -919,7 +1244,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
             };
 
             const originalError = options.error;
-            options.error = function(event) {
+            options.error = (event) => {
                 failures++;
 
                 if (!failEvent) {
@@ -933,16 +1258,16 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
                 checkCompletion();
             };
 
-            _this.addTiledImage(options);
+            this.addTiledImage(options as unknown as $.TileSourceSpecifier);
         };
 
         // TileSources
         for (let i = 0; i < tileSources.length; i++) {
-            doOne(i, tileSources[i]);
+            doOne(i, tileSources[i] as unknown as ItemOptions);
         }
 
         return this;
-    },
+    }
 
     /**
      * Updates data within every tile in the viewer. Should be called
@@ -953,7 +1278,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
      * @fires OpenSeadragon.Viewer.event:tile-invalidated
      * @return {OpenSeadragon.Promise<?>}
      */
-    requestInvalidate: function (restoreTiles = true) {
+    requestInvalidate(restoreTiles = true): Promise<unknown> {
         if ( !THIS[ this.hash ] || !this._drawerList ) {
             //this viewer has already been destroyed or is a child in connected mode: returning immediately
             return $.Promise.resolve();
@@ -962,7 +1287,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
         const tStamp = $.now();
         // if drawer option broadCastTileInvalidation is enabled, this is NOOP for any but the base drawer, that runs update on all
         return $.Promise.all(this._drawerList.map(drawer => drawer.viewer.world.requestInvalidate(restoreTiles, tStamp)));
-    },
+    }
 
 
     /**
@@ -970,7 +1295,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
      * @returns {OpenSeadragon.Viewer} Chainable.
      * @fires OpenSeadragon.Viewer.event:close
      */
-    close: function ( ) {
+    close( ): this {
         if ( !THIS[ this.hash ] ) {
             //this viewer has already been destroyed: returning immediately
             return this;
@@ -1005,7 +1330,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
         this.raiseEvent( 'close' );
 
         return this;
-    },
+    }
 
 
     /**
@@ -1024,7 +1349,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
      * @fires OpenSeadragon.Viewer.event:before-destroy
      * @fires OpenSeadragon.Viewer.event:destroy
      */
-    destroy: function( ) {
+    destroy( ): void {
         if ( !THIS[ this.hash ] ) {
             //this viewer has already been destroyed: returning immediately
             return;
@@ -1057,11 +1382,11 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
 
         if (this.referenceStrip) {
             this.referenceStrip.destroy();
-            this.referenceStrip = null;
+            releaseReference( this, "referenceStrip" );
         }
 
         if ( this._updateRequestId !== null ) {
-            $.cancelAnimationFrame( this._updateRequestId );
+            $.cancelAnimationFrame( this._updateRequestId as number );
             this._updateRequestId = null;
         }
 
@@ -1071,9 +1396,8 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
 
         if ( this.navigator ) {
             this.navigator.destroy();
-            THIS[ this.navigator.hash ] = null;
             delete THIS[ this.navigator.hash ];
-            this.navigator = null;
+            releaseReference( this, "navigator" );
         }
 
 
@@ -1081,7 +1405,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
             this.buttonGroup.destroy();
         } else if (this.customButtons) {
             while (this.customButtons.length) {
-                this.customButtons.pop().destroy();
+                ( this.customButtons.pop() as $.Button ).destroy();
             }
         }
 
@@ -1091,7 +1415,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
 
         // Tear down the cooperative gesture hint overlay
         // (the element is removed with the container below)
-        clearTimeout( this._cooperativeOverlayTimeout );
+        clearTimeout( this._cooperativeOverlayTimeout ?? undefined );
         this.cooperativeOverlay = null;
 
         // Remove both the canvas and container elements added by OpenSeadragon
@@ -1110,18 +1434,17 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
             this.outerTracker.destroy();
         }
 
-        THIS[ this.hash ] = null;
         delete THIS[ this.hash ];
 
         // clear all our references to dom objects
-        this.canvas = null;
-        this.container = null;
+        releaseReference( this, "canvas" );
+        releaseReference( this, "container" );
 
         // Unregister the viewer
         $._viewers.delete(this.element);
 
         // clear our reference to the main element - they will need to pass it in again, creating a new viewer
-        this.element = null;
+        releaseReference( this, "element" );
 
 
 
@@ -1137,15 +1460,15 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
         this.raiseEvent( 'destroy' );
 
         this.removeAllHandlers();
-    },
+    }
 
     /**
      * Check if the viewer has been destroyed or not yet initialized.
      * @return {boolean}
      */
-    isDestroyed() {
+    isDestroyed(): boolean {
         return !THIS[ this.hash ];
-    },
+    }
 
     /**
      * Request a drawer for this viewer, as a supported string or drawer constructor.
@@ -1157,27 +1480,27 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
      * for this viewer type. See {@link OpenSeadragon.Options}.
      * @returns {Object | Boolean} The drawer that was created, or false if the requested drawer is not supported
      */
-    requestDrawer(drawerCandidate, options){
+    requestDrawer(drawerCandidate: string | $.DrawerConstructor, options?: RequestDrawerOptions): $.DrawerBase | false {
         const defaultOpts = {
             mainDrawer: true,
             redrawImmediately: true,
             drawerOptions: null
         };
-        options = $.extend(true, defaultOpts, options);
-        const mainDrawer = options.mainDrawer;
-        const redrawImmediately = options.redrawImmediately;
-        const drawerOptions = options.drawerOptions;
+        const settings: RequestDrawerOptions = $.extend(true, defaultOpts, options);
+        const mainDrawer = settings.mainDrawer;
+        const redrawImmediately = settings.redrawImmediately;
+        const drawerOptions = settings.drawerOptions;
 
         const oldDrawer = this.drawer;
 
-        let Drawer = null;
+        let Drawer: DrawerClass | null = null;
 
         //if the candidate inherits from a drawer base, use it
-        if (drawerCandidate && drawerCandidate.prototype instanceof $.DrawerBase) {
-            Drawer = drawerCandidate;
+        if (drawerCandidate && typeof drawerCandidate !== "string" && drawerCandidate.prototype instanceof $.DrawerBase) {
+            Drawer = drawerCandidate as DrawerClass;
             drawerCandidate = 'custom';
         } else if (typeof drawerCandidate === "string") {
-            Drawer = $.determineDrawer(drawerCandidate);
+            Drawer = $.determineDrawer(drawerCandidate) as DrawerClass | null;
         }
 
         if (!Drawer) {
@@ -1188,12 +1511,12 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
         let supported = false;
         if (Drawer) {
             try {
-                supported = Drawer.isSupported(drawerOptions || this.drawerOptions[drawerCandidate]);
+                supported = Drawer.isSupported(drawerOptions || this.drawerOptions[drawerCandidate as string]);
             } catch (e) {
-                $.console.warn('Error in %s isSupported(); treating this drawer as unsupported:', drawerCandidate, e && e.message ? e.message : e);
+                $.console.warn('Error in %s isSupported(); treating this drawer as unsupported:', drawerCandidate, e && (e as Error).message ? (e as Error).message : e);
             }
         }
-        if (supported) {
+        if (supported && Drawer) {
             // if the drawer is supported, create it and return it.
             // first destroy the previous drawer
             if (oldDrawer && mainDrawer){
@@ -1206,7 +1529,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
                 viewport:           this.viewport,
                 element:            this.canvas,
                 debugGridColor:     this.debugGridColor,
-                options:            drawerOptions || this.drawerOptions[drawerCandidate],
+                options:            ( drawerOptions || this.drawerOptions[drawerCandidate as string] ) as $.BaseDrawerOptions | undefined,
             });
 
             if(mainDrawer){
@@ -1220,15 +1543,15 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
         }
 
         return false;
-    },
+    }
 
     /**
      * @function
      * @returns {Boolean}
      */
-    isMouseNavEnabled: function () {
+    isMouseNavEnabled(): boolean {
         return this.innerTracker.isTracking();
-    },
+    }
 
     /**
      * @function
@@ -1236,7 +1559,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
      * @returns {OpenSeadragon.Viewer} Chainable.
      * @fires OpenSeadragon.Viewer.event:mouse-enabled
      */
-    setMouseNavEnabled: function( enabled ){
+    setMouseNavEnabled( enabled: boolean ): this {
         this.innerTracker.setTracking( enabled );
         this.outerTracker.setTracking( enabled );
         /**
@@ -1251,16 +1574,16 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
          */
         this.raiseEvent( 'mouse-enabled', { enabled: enabled } );
         return this;
-    },
+    }
 
 
     /**
      * @function
      * @returns {Boolean}
      */
-    isKeyboardNavEnabled: function () {
+    isKeyboardNavEnabled(): boolean {
         return this.keyboardNavEnabled;
-    },
+    }
 
     /**
      * @function
@@ -1268,7 +1591,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
      * @returns {OpenSeadragon.Viewer} Chainable.
      * @fires OpenSeadragon.Viewer.event:keyboard-enabled
      */
-    setKeyboardNavEnabled: function( enabled ){
+    setKeyboardNavEnabled( enabled: boolean ): this {
         this.keyboardNavEnabled = enabled;
 
         /**
@@ -1283,20 +1606,20 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
          */
         this.raiseEvent( 'keyboard-enabled', { enabled: enabled } );
         return this;
-    },
+    }
 
 
     /**
      * @function
      * @returns {Boolean}
      */
-    areControlsEnabled: function () {
-        let enabled = this.controls.length;
+    areControlsEnabled(): boolean {
+        let enabled: number | boolean = this.controls.length;
         for( let i = 0; i < this.controls.length; i++ ){
             enabled = enabled && this.controls[ i ].isVisible();
         }
-        return enabled;
-    },
+        return enabled as boolean;
+    }
 
 
     /**
@@ -1308,7 +1631,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
      * @fires OpenSeadragon.Viewer.event:controls-enabled
      * @fires OpenSeadragon.Viewer.event:controls-fade
      */
-    setControlsEnabled: function( enabled ) {
+    setControlsEnabled( enabled: boolean ): this {
         if( enabled ){
             abortControlsAutoHide( this );
         } else {
@@ -1326,7 +1649,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
          */
         this.raiseEvent( 'controls-enabled', { enabled: enabled } );
         return this;
-    },
+    }
 
     /**
      * Turns debugging mode on or off for this viewer.
@@ -1334,7 +1657,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
      * @function
      * @param {Boolean} debugMode true to turn debug on, false to turn debug off.
      */
-    setDebugMode: function(debugMode){
+    setDebugMode(debugMode: boolean): void {
 
         for (let i = 0; i < this.world.getItemCount(); i++) {
             this.world.getItemAt(i).debugMode = debugMode;
@@ -1342,7 +1665,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
 
         this.debugMode = debugMode;
         this.forceRedraw();
-    },
+    }
 
     /**
      * Changes the colors of the default button images, eg to follow a page's light/dark theme.
@@ -1354,11 +1677,14 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
      * @param {String} [colors.icon]
      * @returns {OpenSeadragon.Viewer} Chainable.
      */
-    setButtonColors: function( colors ) {
-        const oldImages = makeNavImages( this.buttonColors );
+    setButtonColors( colors: { background?: string; icon?: string } ): this {
+        type ImageSet = Record<string, Record<string, string>>;
+        const oldImages = makeNavImages( this.buttonColors ) as unknown as ImageSet;
         this.buttonColors = $.extend( {}, this.buttonColors, colors );
-        const newImages = makeNavImages( this.buttonColors );
-        const buttons = {
+        const newImages = makeNavImages( this.buttonColors ) as unknown as ImageSet;
+        const navImages = this.navImages as unknown as ImageSet | undefined;
+        // The buttons' image elements and sources, by state suffix (imgRest, srcRest, ...).
+        const buttons: Record<string, Record<string, unknown> | undefined> = {
             zoomIn:      this.zoomInButton,
             zoomOut:     this.zoomOutButton,
             home:        this.homeButton,
@@ -1368,10 +1694,10 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
             flip:        this.flipButton,
             previous:    this.previousButton,
             next:        this.nextButton
-        };
+        } as unknown as Record<string, Record<string, unknown> | undefined>;
 
         Object.keys( buttons ).forEach( name => {
-            const images = this.navImages && this.navImages[ name ];
+            const images = navImages && navImages[ name ];
             if ( !images ) {
                 return;
             }
@@ -1384,12 +1710,12 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
                 const suffix = state.charAt( 0 ) + state.slice( 1 ).toLowerCase();
                 if ( button && button[ "img" + suffix ] ) {
                     button[ "src" + suffix ] = images[ state ];
-                    button[ "img" + suffix ].src = images[ state ];
+                    ( button[ "img" + suffix ] as HTMLImageElement ).src = images[ state ];
                 }
             } );
         } );
         return this;
-    },
+    }
 
     /**
      * Update headers to include when making AJAX requests.
@@ -1407,11 +1733,11 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
      * @param {Object} ajaxHeaders Updated AJAX headers.
      * @param {Boolean} [propagate=true] Whether to propagate updated headers to tiled images, etc.
      */
-    setAjaxHeaders: function(ajaxHeaders, propagate) {
+    setAjaxHeaders(ajaxHeaders: object | null | undefined, propagate?: boolean): void {
         if (ajaxHeaders === null) {
             ajaxHeaders = {};
         }
-        if (!$.isPlainObject(ajaxHeaders)) {
+        if (!ajaxHeaders || !$.isPlainObject(ajaxHeaders)) {
             $.console.error('[Viewer.setAjaxHeaders] Ignoring invalid headers, must be a plain object');
             return;
         }
@@ -1436,7 +1762,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
                 }
             }
         }
-    },
+    }
 
     /**
      * Adds the given button to this viewer.
@@ -1444,17 +1770,17 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
      * @function
      * @param {OpenSeadragon.Button} button
      */
-    addButton: function( button ){
-        this.buttonGroup.addButton(button);
-    },
+    addButton( button: $.Button ): void {
+        ( this.buttonGroup as $.ButtonGroup ).addButton(button);
+    }
 
     /**
      * @function
      * @returns {Boolean}
      */
-    isFullPage: function () {
+    isFullPage(): boolean {
         return THIS[this.hash] && THIS[ this.hash ].fullPage;
-    },
+    }
 
 
     /**
@@ -1466,12 +1792,11 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
      * @fires OpenSeadragon.Viewer.event:pre-full-page
      * @fires OpenSeadragon.Viewer.event:full-page
      */
-    setFullPage: function( fullPage ) {
+    setFullPage( fullPage: boolean ): this {
 
         const body = document.body;
         const bodyStyle = body.style;
         const docStyle = document.documentElement.style;
-        const _this = this;
         let nodes;
 
         //don't bother modifying the DOM if we are already in full page mode.
@@ -1545,7 +1870,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
             THIS[ this.hash ].prevElementHeight = this.element.style.height;
             nodes = body.children.length;
             for ( let i = 0; i < nodes; i++ ) {
-                const element = body.children[i];
+                const element = body.children[i] as HTMLElement;
                 if (element === this.element) {
                     // Do not hide ourselves...
                     continue;
@@ -1615,9 +1940,9 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
             }
 
             $.removeClass( this.element, 'fullpage' );
-            THIS[ this.hash ].prevElementParent.insertBefore(
+            ( THIS[ this.hash ].prevElementParent as Node ).insertBefore(
                 this.element,
-                THIS[ this.hash ].prevNextSibling
+                THIS[ this.hash ].prevNextSibling as Node | null
             );
 
             //If we've got a toolbar, we need to enable the user to use css to
@@ -1629,27 +1954,27 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
                 //on the mode
                 $.removeClass( this.toolbar.element, 'fullpage' );
 
-                this.toolbar.parentNode.insertBefore(
+                ( this.toolbar.parentNode as Node ).insertBefore(
                     this.toolbar.element,
-                    this.toolbar.nextSibling
+                    this.toolbar.nextSibling as Node | null
                 );
                 delete this.toolbar.parentNode;
                 delete this.toolbar.nextSibling;
             }
 
-            this.element.style.width = THIS[ this.hash ].prevElementWidth;
-            this.element.style.height = THIS[ this.hash ].prevElementHeight;
+            this.element.style.width = THIS[ this.hash ].prevElementWidth as string;
+            this.element.style.height = THIS[ this.hash ].prevElementHeight as string;
 
             // After exiting fullPage or fullScreen, it can take some time
             // before the browser can actually set the scroll.
             let restoreScrollCounter = 0;
-            const restoreScroll = function() {
-                $.setPageScroll( _this.pageScroll );
+            const restoreScroll = () => {
+                $.setPageScroll( this.pageScroll );
                 const pageScroll = $.getPageScroll();
                 restoreScrollCounter++;
                 if (restoreScrollCounter < 10 &&
-                    (pageScroll.x !== _this.pageScroll.x ||
-                    pageScroll.y !== _this.pageScroll.y)) {
+                    (pageScroll.x !== this.pageScroll.x ||
+                    pageScroll.y !== this.pageScroll.y)) {
                     $.requestAnimationFrame( restoreScroll );
                 }
             };
@@ -1679,7 +2004,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
         this.raiseEvent( 'full-page', { fullPage: fullPage } );
 
         return this;
-    },
+    }
 
     /**
      * Toggle full screen mode if supported. Toggle full page mode otherwise.
@@ -1690,8 +2015,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
      * @fires OpenSeadragon.Viewer.event:pre-full-screen
      * @fires OpenSeadragon.Viewer.event:full-screen
      */
-    setFullScreen: function( fullScreen ) {
-        const _this = this;
+    setFullScreen( fullScreen: boolean ): this {
 
         if ( !$.supportsFullScreen ) {
             return this.setFullPage( fullScreen );
@@ -1738,8 +2062,8 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
             this.element.style.width = '100%';
             this.element.style.height = '100%';
 
-            const onFullScreenChange = function() {
-                if (!THIS[ _this.hash ]) {
+            const onFullScreenChange = () => {
+                if (!THIS[ this.hash ]) {
                     $.removeEvent( document, $.fullScreenEventName, onFullScreenChange );
                     $.removeEvent( document, $.fullScreenErrorEventName, onFullScreenChange );
                     return;
@@ -1750,16 +2074,16 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
                     $.removeEvent( document, $.fullScreenEventName, onFullScreenChange );
                     $.removeEvent( document, $.fullScreenErrorEventName, onFullScreenChange );
 
-                    _this.setFullPage( false );
-                    if ( _this.isFullPage() ) {
-                        _this.element.style.width = _this.fullPageStyleWidth;
-                        _this.element.style.height = _this.fullPageStyleHeight;
+                    this.setFullPage( false );
+                    if ( this.isFullPage() ) {
+                        this.element.style.width = this.fullPageStyleWidth;
+                        this.element.style.height = this.fullPageStyleHeight;
                     }
                 }
-                if ( _this.navigator && _this.viewport ) {
+                if ( this.navigator && this.viewport ) {
                     //09/08/2018 - Fabroh : Fix issue #1504 : Ensure to get the navigator updated on fullscreen out with custom location with a timeout
-                    setTimeout(function(){
-                        _this.navigator.update( _this.viewport );
+                    setTimeout(() => {
+                        this.navigator.update( this.viewport );
                     });
                 }
                 /**
@@ -1772,7 +2096,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
                  * @property {Boolean} fullScreen - True if changed to full-screen mode, false if exited full-screen mode.
                  * @property {?Object} userData - Arbitrary subscriber-defined object.
                  */
-                _this.raiseEvent( 'full-screen', { fullScreen: isFullScreen } );
+                this.raiseEvent( 'full-screen', { fullScreen: isFullScreen } );
             };
             $.addEvent( document, $.fullScreenEventName, onFullScreenChange );
             $.addEvent( document, $.fullScreenErrorEventName, onFullScreenChange );
@@ -1783,15 +2107,15 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
             $.exitFullScreen();
         }
         return this;
-    },
+    }
 
     /**
      * @function
      * @returns {Boolean}
      */
-    isVisible: function () {
+    isVisible(): boolean {
         return this.container.style.visibility !== "hidden";
-    },
+    }
 
 
     //
@@ -1799,9 +2123,9 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
      * @function
      * @returns {Boolean} returns true if the viewer is in fullscreen
      */
-     isFullScreen: function () {
+    isFullScreen(): boolean {
         return $.isFullScreen() && this.isFullPage();
-    },
+    }
 
     /**
      * @function
@@ -1809,7 +2133,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
      * @returns {OpenSeadragon.Viewer} Chainable.
      * @fires OpenSeadragon.Viewer.event:visible
      */
-    setVisible: function( visible ){
+    setVisible( visible: boolean ): this {
         this.container.style.visibility = visible ? "" : "hidden";
         /**
          * Raised when the viewer is shown or hidden (see {@link OpenSeadragon.Viewer#setVisible}).
@@ -1823,7 +2147,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
          */
         this.raiseEvent( 'visible', { visible: visible } );
         return this;
-    },
+    }
 
     /**
      * @typedef OpenSeadragon.TileSourceSpecifier
@@ -1900,27 +2224,29 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
      * @fires OpenSeadragon.World.event:add-item
      * @fires OpenSeadragon.Viewer.event:add-item-failed
      */
-    addTiledImage: function( options ) {
-        $.console.assert(options, "[Viewer.addTiledImage] options is required");
-        $.console.assert(options.tileSource, "[Viewer.addTiledImage] options.tileSource is required");
-        $.console.assert(!options.replace || (options.index > -1 && options.index < this.world.getItemCount()),
-            "[Viewer.addTiledImage] if options.replace is used, options.index must be a valid index in Viewer.world");
+    addTiledImage( options: $.TileSourceSpecifier ): void {
+        // The options as the viewer reads them, including those it and the navigator add.
+        const opts = options as unknown as ItemOptions;
+        $.console.assert(opts, "[Viewer.addTiledImage] opts is required");
+        $.console.assert(opts.tileSource, "[Viewer.addTiledImage] opts.tileSource is required");
+        $.console.assert(!opts.replace || ((opts.index as number) > -1 && (opts.index as number) < this.world.getItemCount()),
+            "[Viewer.addTiledImage] if opts.replace is used, opts.index must be a valid index in Viewer.world");
 
         this._hideMessage();
 
-        const originalSuccess = options.success;
-        const originalError = options.error;
-        if (options.replace) {
-            options.replaceItem = this.world.getItemAt(options.index);
+        const originalSuccess = opts.success;
+        const originalError = opts.error;
+        if (opts.replace) {
+            opts.replaceItem = this.world.getItemAt(opts.index as number);
         }
 
-        const myQueueItem = {
-            options: options
+        const myQueueItem: QueueItem = {
+            options: opts
         };
 
         this._loadQueue.push(myQueueItem);
 
-        const refreshWorld = theItem => {
+        const refreshWorld = (theItem: QueueItem) => {
             if (this.collectionMode) {
                 this.world.arrange({
                     immediately: theItem.options.collectionImmediately,
@@ -1934,7 +2260,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
             }
         };
 
-        const raiseAddItemFailed = ( event ) => {
+        const raiseAddItemFailed = ( event: ItemFailedEvent ) => {
             for (let i = 0; i < this._loadQueue.length; i++) {
                 if (this._loadQueue[i] === myQueueItem) {
                     this._loadQueue.splice(i, 1);
@@ -1954,7 +2280,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
              * @property {OpenSeadragon.Viewer} eventSource - A reference to the Viewer which raised the event.
              * @property {String} message
              * @property {String} source
-             * @property {Object} options The options passed to the addTiledImage method.
+             * @property {Object} opts The opts passed to the addTiledImage method.
              * @property {?Object} userData - Arbitrary subscriber-defined object.
              */
             this.raiseEvent( 'add-item-failed', event );
@@ -1964,12 +2290,12 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
             }
         };
 
-        if ($.isArray(options.tileSource)) {
+        if ($.isArray(opts.tileSource)) {
             setTimeout(function() {
                 raiseAddItemFailed({
                     message: "[Viewer.addTiledImage] Sequences can not be added; add them one at a time instead.",
-                    source: options.tileSource,
-                    options: options
+                    source: opts.tileSource,
+                    options: opts
                 });
             });
             return;
@@ -1977,7 +2303,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
 
         // ensure nobody provided such entry
         delete myQueueItem.tiledImage;
-        options.success = event => {
+        opts.success = event => {
             myQueueItem.tiledImage = event.item;
             myQueueItem.originalSuccess = originalSuccess;
 
@@ -1993,7 +2319,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
                 const tileSource = tiledImage.source;
 
                 if (queueItem.options.replace) {
-                    const replaced = queueItem.options.replaceItem;
+                    const replaced = queueItem.options.replaceItem as $.TiledImage;
                     const newIndex = this.world.getIndexOfItem(replaced);
                     if (newIndex !== -1) {
                         queueItem.options.index = newIndex;
@@ -2015,7 +2341,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
                         tileSource: tileSource
                     });
 
-                    this.navigator.addTiledImage(optionsClone);
+                    this.navigator.addTiledImage(optionsClone as $.TileSourceSpecifier);
                 }
 
                 this.world.addItem( tiledImage, {
@@ -2045,9 +2371,9 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
                 }
             }
         };
-        options.error = raiseAddItemFailed;
+        opts.error = raiseAddItemFailed;
         this.instantiateTiledImageClass(options);
-    },
+    }
 
     /**
      * Create a TiledImage Instance. This instance is not integrated into the viewer
@@ -2060,8 +2386,11 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
      * @return {OpenSeadragon.Promise<OpenSeadragon.TiledImage|object>} A promise that resolves to the created TiledImage.
      *   Also, old options.error and options.success callbacks can be used instead to handle the output.
      */
-    instantiateTiledImageClass: function( options) {
-        return this.instantiateTileSourceClass(options).then(event => {
+    instantiateTiledImageClass( options: $.TileSourceSpecifier ): Promise<$.TiledImage | object> {
+        // The options as the viewer reads them, including those it and the navigator add.
+        const opts = options as unknown as ItemOptions;
+        return this.instantiateTileSourceClass(options).then(result => {
+            const event = result as { source: $.TileSource };
             // add everybody at the front of the queue that's ready to go
             const tiledImage = new $.TiledImage({
                 viewer: this,
@@ -2070,19 +2399,19 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
                 drawer: this.drawer,
                 tileCache: this.tileCache,
                 imageLoader: this.imageLoader,
-                x: options.x,
-                y: options.y,
-                width: options.width,
-                height: options.height,
-                fitBounds: options.fitBounds,
-                fitBoundsPlacement: options.fitBoundsPlacement,
-                clip: options.clip,
-                placeholderFillStyle: options.placeholderFillStyle,
-                opacity: options.opacity,
-                preload: options.preload,
-                degrees: options.degrees,
-                flipped: options.flipped,
-                compositeOperation: options.compositeOperation,
+                x: opts.x,
+                y: opts.y,
+                width: opts.width,
+                height: opts.height,
+                fitBounds: opts.fitBounds,
+                fitBoundsPlacement: opts.fitBoundsPlacement,
+                clip: opts.clip,
+                placeholderFillStyle: opts.placeholderFillStyle,
+                opacity: opts.opacity,
+                preload: opts.preload,
+                degrees: opts.degrees,
+                flipped: opts.flipped,
+                compositeOperation: opts.compositeOperation,
                 springStiffness: this.springStiffness,
                 animationTime: this.animationTime,
                 minZoomImageRatio: this.minZoomImageRatio,
@@ -2097,28 +2426,28 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
                 discardLevelsBelowDownsampleRatio: this.discardLevelsBelowDownsampleRatio,
                 smoothTileEdgesMinZoom: this.smoothTileEdgesMinZoom,
                 iOSDevice: this.iOSDevice,
-                crossOriginPolicy: options.crossOriginPolicy,
-                ajaxWithCredentials: options.ajaxWithCredentials,
-                loadTilesWithAjax: options.loadTilesWithAjax,
-                ajaxHeaders: options.ajaxHeaders,
+                crossOriginPolicy: opts.crossOriginPolicy,
+                ajaxWithCredentials: opts.ajaxWithCredentials,
+                loadTilesWithAjax: opts.loadTilesWithAjax,
+                ajaxHeaders: opts.ajaxHeaders,
                 debugMode: this.debugMode,
-                subPixelRoundingForTransparency: this.subPixelRoundingForTransparency,
+                subPixelRoundingForTransparency: this.subPixelRoundingForTransparency as $.TiledImageInitOptions["subPixelRoundingForTransparency"],
                 callTileLoadedWithCachedData: this.callTileLoadedWithCachedData,
-                originalDataType: options.originalDataType
+                originalDataType: opts.originalDataType
             });
 
-            options.success({
+            ( opts.success as NonNullable<ItemOptions["success"]> )({
                 item: tiledImage
             });
             return tiledImage;
         }).catch(e => {
-            if (options.error) {
-                options.error(e);
+            if (opts.error) {
+                opts.error(e);
                 return e;
             }
             throw e;
         });
-    },
+    }
 
     /**
      * Attempts to initialize a TileSource from various input types and configuration formats.
@@ -2130,63 +2459,72 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
      *   Message is provided only on error, in that case the source is reference to the original source parameter that
      *   was defining the TileSource. On success, the source is a TileSource instance.
      */
-    instantiateTileSourceClass( options ) {
+    instantiateTileSourceClass( options: $.TileSourceSpecifier ): Promise<object> {
+        // The options as the viewer reads them, including those it and the navigator add.
+        const opts = options as unknown as ItemOptions;
         return new $.Promise( ( resolve, reject ) => {
-            if (options.placeholderFillStyle === undefined) {
-                options.placeholderFillStyle = this.placeholderFillStyle;
+            if (opts.placeholderFillStyle === undefined) {
+                opts.placeholderFillStyle = this.placeholderFillStyle;
             }
-            if (options.opacity === undefined) {
-                options.opacity = this.opacity;
+            if (opts.opacity === undefined) {
+                opts.opacity = this.opacity;
             }
-            if (options.preload === undefined) {
-                options.preload = this.preload;
+            if (opts.preload === undefined) {
+                opts.preload = this.preload;
             }
-            if (options.compositeOperation === undefined) {
-                options.compositeOperation = this.compositeOperation;
+            if (opts.compositeOperation === undefined) {
+                opts.compositeOperation = this.compositeOperation;
             }
-            if (options.crossOriginPolicy === undefined) {
-                options.crossOriginPolicy = options.tileSource.crossOriginPolicy !== undefined ?
-                    options.tileSource.crossOriginPolicy : this.crossOriginPolicy;
+            if (opts.crossOriginPolicy === undefined) {
+                const sourcePolicy = (opts.tileSource as TileSourceConfig).crossOriginPolicy;
+                opts.crossOriginPolicy = (sourcePolicy !== undefined ?
+                    sourcePolicy : this.crossOriginPolicy) as string;
             }
-            if (options.ajaxWithCredentials === undefined) {
-                options.ajaxWithCredentials = this.ajaxWithCredentials;
+            if (opts.ajaxWithCredentials === undefined) {
+                opts.ajaxWithCredentials = this.ajaxWithCredentials;
             }
-            if (options.loadTilesWithAjax === undefined) {
-                options.loadTilesWithAjax = this.loadTilesWithAjax;
+            if (opts.loadTilesWithAjax === undefined) {
+                opts.loadTilesWithAjax = this.loadTilesWithAjax;
             }
-            if (!$.isPlainObject(options.ajaxHeaders)) {
-                options.ajaxHeaders = {};
+            if (!$.isPlainObject(opts.ajaxHeaders)) {
+                opts.ajaxHeaders = {};
             }
 
-            let tileSource = options.tileSource;
+            // A string, a parsed document or configuration, or a TileSource;
+            // config is the same value, seen as a configuration.
+            let tileSource: unknown = opts.tileSource;
+            let config = tileSource as TileSourceConfig;
 
             //allow plain xml strings or json strings to be parsed here
             if ( $.type( tileSource ) === 'string' ) {
+                const text = tileSource as string;
                 //xml should start with "<" and end with ">"
-                if ( tileSource.match( /^\s*<.*>\s*$/ ) ) {
-                    tileSource = $.parseXml( tileSource );
+                if ( text.match( /^\s*<.*>\s*$/ ) ) {
+                    tileSource = $.parseXml( text );
                     //json should start with "{" or "[" and end with "}" or "]"
-                } else if ( tileSource.match(/^\s*[{[].*[}\]]\s*$/ ) ) {
+                } else if ( text.match(/^\s*[{[].*[}\]]\s*$/ ) ) {
                     try {
-                        tileSource = $.parseJSON(tileSource);
+                        tileSource = $.parseJSON(text);
                     } catch (e) {
                         //tileSource = tileSource;
                     }
                 }
             }
 
-            function waitUntilReady(tileSource, originalTileSource) {
+            config = tileSource as TileSourceConfig;
+
+            function waitUntilReady(tileSource: $.TileSource, originalTileSource: unknown) {
                 if (tileSource.ready) {
                     resolve({
                         source: tileSource
                     });
                 } else {
-                    tileSource.addHandler('ready', function (event) {
+                    tileSource.addHandler('ready', function (event: { tileSource: $.TileSource }) {
                         resolve({
                             source: event.tileSource
                         });
                     });
-                    tileSource.addHandler('open-failed', function (event) {
+                    tileSource.addHandler('open-failed', function (event: { message: string; status?: number }) {
                         reject({
                             message: event.message,
                             source: originalTileSource,
@@ -2199,34 +2537,36 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
             setTimeout(() => {
                 if ( $.type( tileSource ) === 'string' ) {
                     //If its still a string it means it must be a url at this point
-                    tileSource = new $.TileSource({
-                        url: tileSource,
-                        crossOriginPolicy: options.crossOriginPolicy !== undefined ?
-                            options.crossOriginPolicy : this.crossOriginPolicy,
+                    const urlSource = new $.TileSource(<$.TileSourceOptions>{
+                        url: tileSource as string,
+                        crossOriginPolicy: opts.crossOriginPolicy !== undefined ?
+                            opts.crossOriginPolicy : this.crossOriginPolicy,
                         ajaxWithCredentials: this.ajaxWithCredentials,
-                        ajaxHeaders: $.extend({}, this.ajaxHeaders, options.ajaxHeaders),
+                        ajaxHeaders: $.extend({}, this.ajaxHeaders, opts.ajaxHeaders),
                         splitHashDataForPost: this.splitHashDataForPost,
                     });
-                    waitUntilReady(tileSource, tileSource);
-                } else if ($.isPlainObject(tileSource) || tileSource.nodeType) {
-                    if (tileSource.crossOriginPolicy === undefined &&
-                        (options.crossOriginPolicy !== undefined || this.crossOriginPolicy !== undefined)) {
-                        tileSource.crossOriginPolicy = options.crossOriginPolicy !== undefined ?
-                            options.crossOriginPolicy : this.crossOriginPolicy;
+                    tileSource = urlSource;
+                    waitUntilReady(urlSource, urlSource);
+                } else if ($.isPlainObject(tileSource) || config.nodeType) {
+                    if (config.crossOriginPolicy === undefined &&
+                        (opts.crossOriginPolicy !== undefined || this.crossOriginPolicy !== undefined)) {
+                        config.crossOriginPolicy = opts.crossOriginPolicy !== undefined ?
+                            opts.crossOriginPolicy : this.crossOriginPolicy;
                     }
-                    if (tileSource.ajaxWithCredentials === undefined) {
-                        tileSource.ajaxWithCredentials = this.ajaxWithCredentials;
+                    if (config.ajaxWithCredentials === undefined) {
+                        config.ajaxWithCredentials = this.ajaxWithCredentials;
                     }
 
-                    if ( $.isFunction( tileSource.getTileUrl ) ) {
+                    if ( $.isFunction( config.getTileUrl ) ) {
                         //Custom tile source
-                        const customTileSource = new $.TileSource( tileSource );
-                        customTileSource.getTileUrl = tileSource.getTileUrl;
-                        tileSource.ready = false;
+                        const customTileSource = new $.TileSource( config as $.TileSourceOptions );
+                        customTileSource.getTileUrl = config.getTileUrl as $.TileSource["getTileUrl"];
+                        config.ready = false;
                         waitUntilReady(customTileSource, tileSource);
                     } else {
                         //inline configuration
-                        const $TileSource = $.TileSource.determineType( this, tileSource, null );
+                        // determineType and configure only read the instance's options, so the viewer stands in.
+                        const $TileSource = $.TileSource.determineType( this as unknown as $.TileSource, config, null as unknown as undefined );
                         if ( !$TileSource ) {
                             reject({
                                 message: "Unable to load TileSource",
@@ -2235,17 +2575,17 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
                             });
                             return;
                         }
-                        const tileOptions = $TileSource.prototype.configure.apply( this, [ tileSource ] );
+                        const tileOptions = $TileSource.prototype.configure.apply( this, [ config as object ] );
                         tileOptions.ready = false;
                         waitUntilReady(new $TileSource(tileOptions), tileSource);
                     }
                 } else {
                     //can assume it's already a tile source implementation, force inheritance
-                    waitUntilReady(tileSource, tileSource);
+                    waitUntilReady(tileSource as $.TileSource, tileSource);
                 }
             });
         });
-    },
+    }
 
     /**
      * Add a simple image to the viewer.
@@ -2258,7 +2598,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
      * @fires OpenSeadragon.World.event:add-item
      * @fires OpenSeadragon.Viewer.event:add-item-failed
      */
-    addSimpleImage: function(options) {
+    addSimpleImage(options: $.SimpleImageOptions): void {
         $.console.assert(options, "[Viewer.addSimpleImage] options is required");
         $.console.assert(options.url, "[Viewer.addSimpleImage] options.url is required");
 
@@ -2270,82 +2610,83 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
         });
         delete opts.url;
         this.addTiledImage(opts);
-    },
+    }
 
-    // deprecated
-    addLayer: function( options ) {
-        const _this = this;
+    /** @deprecated */
+    addLayer( options: object ): this {
 
         $.console.error( "[Viewer.addLayer] this function is deprecated; use Viewer.addTiledImage() instead." );
 
+        // The add-layer events are deprecated, so the event map leaves them out.
+        const raiseLegacyEvent = this.raiseEvent as ( eventName: string, eventArgs?: object ) => boolean;
         const optionsClone = $.extend({}, options, {
-            success: function(event) {
-                _this.raiseEvent("add-layer", {
+            success: (event: { item: $.TiledImage }) => {
+                raiseLegacyEvent.call(this, "add-layer", {
                     options: options,
                     drawer: event.item
                 });
             },
-            error: function(event) {
-                _this.raiseEvent("add-layer-failed", event);
+            error: (event: ItemFailedEvent) => {
+                raiseLegacyEvent.call(this, "add-layer-failed", event);
             }
         });
 
         this.addTiledImage(optionsClone);
         return this;
-    },
+    }
 
-    // deprecated
-    getLayerAtLevel: function( level ) {
+    /** @deprecated */
+    getLayerAtLevel( level: number ): $.TiledImage {
         $.console.error( "[Viewer.getLayerAtLevel] this function is deprecated; use World.getItemAt() instead." );
         return this.world.getItemAt(level);
-    },
+    }
 
-    // deprecated
-    getLevelOfLayer: function( drawer ) {
+    /** @deprecated */
+    getLevelOfLayer( drawer: $.TiledImage ): number {
         $.console.error( "[Viewer.getLevelOfLayer] this function is deprecated; use World.getIndexOfItem() instead." );
         return this.world.getIndexOfItem(drawer);
-    },
+    }
 
-    // deprecated
-    getLayersCount: function() {
+    /** @deprecated */
+    getLayersCount(): number {
         $.console.error( "[Viewer.getLayersCount] this function is deprecated; use World.getItemCount() instead." );
         return this.world.getItemCount();
-    },
+    }
 
-    // deprecated
-    setLayerLevel: function( drawer, level ) {
+    /** @deprecated */
+    setLayerLevel( drawer: $.TiledImage, level: number ): void {
         $.console.error( "[Viewer.setLayerLevel] this function is deprecated; use World.setItemIndex() instead." );
         return this.world.setItemIndex(drawer, level);
-    },
+    }
 
-    // deprecated
-    removeLayer: function( drawer ) {
+    /** @deprecated */
+    removeLayer( drawer: $.TiledImage ): void {
         $.console.error( "[Viewer.removeLayer] this function is deprecated; use World.removeItem() instead." );
         return this.world.removeItem(drawer);
-    },
+    }
 
     /**
      * Force the viewer to redraw its contents.
      * @returns {OpenSeadragon.Viewer} Chainable.
      */
-    forceRedraw: function() {
+    forceRedraw(): this {
         THIS[ this.hash ].forceRedraw = true;
         return this;
-    },
+    }
 
     /**
      * Force the viewer to reset its size to match its container.
      */
-    forceResize: function() {
+    forceResize(): void {
         THIS[this.hash].needsResize = true;
         THIS[this.hash].forceResize = true;
-    },
+    }
 
     /**
      * @function
      * @returns {OpenSeadragon.Viewer} Chainable.
      */
-    bindSequenceControls: function(){
+    bindSequenceControls(): this {
 
         //////////////////////////////////////////////////////////////////////////
         // Image Sequence Controls
@@ -2366,7 +2707,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
             }
 
             this.previousButton = new $.Button({
-                element:    this.previousButton ? $.getElement( this.previousButton ) : null,
+                element:    this.previousButton ? $.getElement( this.previousButton as unknown as string | Element ) as HTMLElement : undefined,
                 clickTimeThreshold: this.clickTimeThreshold,
                 clickDistThreshold: this.clickDistThreshold,
                 tooltip:    $.getString( "Tooltips.PreviousPage" ),
@@ -2380,7 +2721,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
             });
 
             this.nextButton = new $.Button({
-                element:    this.nextButton ? $.getElement( this.nextButton ) : null,
+                element:    this.nextButton ? $.getElement( this.nextButton as unknown as string | Element ) as HTMLElement : undefined,
                 clickTimeThreshold: this.clickTimeThreshold,
                 clickDistThreshold: this.clickDistThreshold,
                 tooltip:    $.getString( "Tooltips.NextPage" ),
@@ -2427,14 +2768,14 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
             }
         }
         return this;
-    },
+    }
 
 
     /**
      * @function
      * @returns {OpenSeadragon.Viewer} Chainable.
      */
-    bindStandardControls: function(){
+    bindStandardControls(): this {
         //////////////////////////////////////////////////////////////////////////
         // Navigation Controls
         //////////////////////////////////////////////////////////////////////////
@@ -2468,7 +2809,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
 
             if ( this.showZoomControl ) {
                 buttons.push( this.zoomInButton = new $.Button({
-                    element:    this.zoomInButton ? $.getElement( this.zoomInButton ) : null,
+                    element:    this.zoomInButton ? $.getElement( this.zoomInButton as unknown as string | Element ) as HTMLElement : undefined,
                     clickTimeThreshold: this.clickTimeThreshold,
                     clickDistThreshold: this.clickDistThreshold,
                     tooltip:    $.getString( "Tooltips.ZoomIn" ),
@@ -2486,7 +2827,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
                 }));
 
                 buttons.push( this.zoomOutButton = new $.Button({
-                    element:    this.zoomOutButton ? $.getElement( this.zoomOutButton ) : null,
+                    element:    this.zoomOutButton ? $.getElement( this.zoomOutButton as unknown as string | Element ) as HTMLElement : undefined,
                     clickTimeThreshold: this.clickTimeThreshold,
                     clickDistThreshold: this.clickDistThreshold,
                     tooltip:    $.getString( "Tooltips.ZoomOut" ),
@@ -2511,7 +2852,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
 
             if ( this.showHomeControl ) {
                 buttons.push( this.homeButton = new $.Button({
-                    element:    this.homeButton ? $.getElement( this.homeButton ) : null,
+                    element:    this.homeButton ? $.getElement( this.homeButton as unknown as string | Element ) as HTMLElement : undefined,
                     clickTimeThreshold: this.clickTimeThreshold,
                     clickDistThreshold: this.clickDistThreshold,
                     tooltip:    $.getString( "Tooltips.Home" ),
@@ -2527,7 +2868,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
 
             if ( this.showFullPageControl ) {
                 buttons.push( this.fullPageButton = new $.Button({
-                    element:    this.fullPageButton ? $.getElement( this.fullPageButton ) : null,
+                    element:    this.fullPageButton ? $.getElement( this.fullPageButton as unknown as string | Element ) as HTMLElement : undefined,
                     clickTimeThreshold: this.clickTimeThreshold,
                     clickDistThreshold: this.clickDistThreshold,
                     tooltip:    $.getString( "Tooltips.FullPage" ),
@@ -2543,7 +2884,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
 
             if ( this.showRotationControl ) {
                 buttons.push( this.rotateLeftButton = new $.Button({
-                    element:    this.rotateLeftButton ? $.getElement( this.rotateLeftButton ) : null,
+                    element:    this.rotateLeftButton ? $.getElement( this.rotateLeftButton as unknown as string | Element ) as HTMLElement : undefined,
                     clickTimeThreshold: this.clickTimeThreshold,
                     clickDistThreshold: this.clickDistThreshold,
                     tooltip:    $.getString( "Tooltips.RotateLeft" ),
@@ -2557,7 +2898,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
                 }));
 
                 buttons.push( this.rotateRightButton = new $.Button({
-                    element:    this.rotateRightButton ? $.getElement( this.rotateRightButton ) : null,
+                    element:    this.rotateRightButton ? $.getElement( this.rotateRightButton as unknown as string | Element ) as HTMLElement : undefined,
                     clickTimeThreshold: this.clickTimeThreshold,
                     clickDistThreshold: this.clickDistThreshold,
                     tooltip:    $.getString( "Tooltips.RotateRight" ),
@@ -2573,7 +2914,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
 
             if ( this.showFlipControl ) {
                 buttons.push( this.flipButton = new $.Button({
-                    element:    this.flipButton ? $.getElement( this.flipButton ) : null,
+                    element:    this.flipButton ? $.getElement( this.flipButton as unknown as string | Element ) as HTMLElement : undefined,
                     clickTimeThreshold: this.clickTimeThreshold,
                     clickDistThreshold: this.clickDistThreshold,
                     tooltip:    $.getString( "Tooltips.Flip" ),
@@ -2614,23 +2955,23 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
 
         }
         return this;
-    },
+    }
 
     /**
      * Gets the active page of a sequence
      * @function
      * @returns {Number}
      */
-    currentPage: function() {
+    currentPage(): number {
         return this._sequenceIndex;
-    },
+    }
 
     /**
      * @function
      * @returns {OpenSeadragon.Viewer} Chainable.
      * @fires OpenSeadragon.Viewer.event:page
      */
-    goToPage: function( page ){
+    goToPage( page: number ): this {
         if( this.tileSources && page >= 0 && page < this.tileSources.length ){
             this._sequenceIndex = page;
 
@@ -2656,7 +2997,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
         }
 
         return this;
-    },
+    }
 
    /**
      * Adds an html element as an overlay to the current viewport.  Useful for
@@ -2680,20 +3021,21 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
      * @returns {OpenSeadragon.Viewer} Chainable.
      * @fires OpenSeadragon.Viewer.event:add-overlay
      */
-    addOverlay: function( element, location, placement, onDraw ) {
-        let options;
+    addOverlay( element: Element | string | $.OverlayOptions, location?: $.Point | $.Rect, placement?: $.Placement,
+        onDraw?: $.OnDrawCallback ): this {
+        let options: OverlayInput;
         if( $.isPlainObject( element ) ){
-            options = element;
+            options = element as OverlayInput;
         } else {
             options = {
                 element: element,
                 location: location,
                 placement: placement,
                 onDraw: onDraw
-            };
+            } as OverlayInput;
         }
 
-        element = $.getElement( options.element );
+        element = $.getElement( options.element as Element | string );
 
         if ( getOverlayIndex( this.currentOverlays, element ) >= 0 ) {
             // they're trying to add a duplicate overlay
@@ -2722,7 +3064,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
             placement: options.placement
         });
         return this;
-    },
+    }
 
     /**
      * Updates the overlay represented by the reference to the element or
@@ -2738,7 +3080,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
      * @returns {OpenSeadragon.Viewer} Chainable.
      * @fires OpenSeadragon.Viewer.event:update-overlay
      */
-    updateOverlay: function( element, location, placement ) {
+    updateOverlay( element: Element | string, location: $.Point | $.Rect, placement?: $.Placement ): this {
         element = $.getElement( element );
         const i = getOverlayIndex( this.currentOverlays, element );
 
@@ -2766,7 +3108,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
             });
         }
         return this;
-    },
+    }
 
     /**
      * Removes an overlay identified by the reference element or element id
@@ -2777,7 +3119,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
      * @returns {OpenSeadragon.Viewer} Chainable.
      * @fires OpenSeadragon.Viewer.event:remove-overlay
      */
-    removeOverlay: function( element ) {
+    removeOverlay( element: Element | string ): this {
         element = $.getElement( element );
         const i = getOverlayIndex( this.currentOverlays, element );
 
@@ -2802,7 +3144,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
             });
         }
         return this;
-    },
+    }
 
     /**
      * Removes all currently configured Overlays from this Viewer and schedules
@@ -2811,9 +3153,9 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
      * @returns {OpenSeadragon.Viewer} Chainable.
      * @fires OpenSeadragon.Viewer.event:clear-overlay
      */
-    clearOverlays: function() {
+    clearOverlays(): this {
         while ( this.currentOverlays.length > 0 ) {
-            this.currentOverlays.pop().destroy();
+            ( this.currentOverlays.pop() as $.Overlay ).destroy();
         }
         THIS[ this.hash ].forceRedraw = true;
         /**
@@ -2827,7 +3169,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
          */
         this.raiseEvent( 'clear-overlay', {} );
         return this;
-    },
+    }
 
      /**
      * Finds an overlay identified by the reference element or element id
@@ -2837,7 +3179,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
      *      element id which represents the overlay content.
      * @returns {OpenSeadragon.Overlay} the matching overlay or null if none found.
      */
-    getOverlayById: function( element ) {
+    getOverlayById( element: Element | string ): $.Overlay | null {
         element = $.getElement( element );
         const i = getOverlayIndex( this.currentOverlays, element );
 
@@ -2846,39 +3188,42 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
         } else {
             return null;
         }
-    },
+    }
 
     /**
+     * @internal
      * Register drawer for shared updates
      * @param drawer
      * @private
      */
-    _registerDrawer: function (drawer) {
+    _registerDrawer(drawer: $.DrawerBase): void {
         if (!this._drawerList) {
             this._drawerList = [];
         }
         this._drawerList.push(drawer);
-    },
+    }
     /**
      * Unregister drawer from shared updates
      * @param drawer
      * @private
      */
-    _unregisterDrawer: function (drawer) {
+    /** @internal */
+    _unregisterDrawer(drawer: $.DrawerBase): void {
         if (!this._drawerList) {
             $.console.warn('Viewer._unregisterDrawer: cannot unregister on viewer that is not meant to share updates.');
             return;
         }
         this._drawerList.splice(this._drawerList.indexOf(drawer), 1);
-    },
+    }
 
     /**
+     * @internal
      * Updates the sequence buttons.
      * @function OpenSeadragon.Viewer.prototype._updateSequenceButtons
      * @private
      * @param {Number} Sequence Value
      */
-    _updateSequenceButtons: function( page ) {
+    _updateSequenceButtons( page: number ): void {
 
             if ( this.nextButton ) {
                 if(!this.tileSources || this.tileSources.length - 1 === page) {
@@ -2900,14 +3245,15 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
                     }
                 }
             }
-      },
+    }
 
     /**
+     * @internal
      * Disables each zoom button while the target zoom is at that button's limit.
      * @function OpenSeadragon.Viewer.prototype._updateZoomButtons
      * @private
      */
-    _updateZoomButtons: function() {
+    _updateZoomButtons(): void {
         if ( !this.viewport ) {
             return;
         }
@@ -2916,15 +3262,16 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
         const minZoom = this.viewport.getMinZoom();
         setButtonAtZoomLimit( this, this.zoomInButton, zoom >= maxZoom || isAtZoomLimit( zoom, maxZoom ) );
         setButtonAtZoomLimit( this, this.zoomOutButton, zoom <= minZoom || isAtZoomLimit( zoom, minZoom ) );
-    },
+    }
 
     /**
+     * @internal
      * Display a message in the viewport
      * @function OpenSeadragon.Viewer.prototype._showMessage
      * @private
      * @param {String} text message
      */
-    _showMessage: function ( message ) {
+    _showMessage( message: string ): void {
         this._hideMessage();
 
         const div = $.makeNeutralElement( "div" );
@@ -2935,20 +3282,21 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
         $.addClass(this.messageDiv, "openseadragon-message");
 
         this.container.appendChild( this.messageDiv );
-    },
+    }
 
     /**
+     * @internal
      * Hide any currently displayed viewport message
      * @function OpenSeadragon.Viewer.prototype._hideMessage
      * @private
      */
-    _hideMessage: function () {
+    _hideMessage(): void {
         const div = this.messageDiv;
         if (div) {
-            div.parentNode.removeChild(div);
+            ( div.parentNode as Node ).removeChild(div);
             delete this.messageDiv;
         }
-    },
+    }
 
     /**
      * Gets this viewer's gesture settings for the given pointer device type.
@@ -2956,7 +3304,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
      * @param {String} type - The pointer device type to get the gesture settings for ("mouse", "touch", "pen", etc.).
      * @returns {OpenSeadragon.GestureSettings}
      */
-    gestureSettingsByDeviceType: function ( type ) {
+    gestureSettingsByDeviceType( type: string ): $.GestureSettings {
         switch ( type ) {
             case 'mouse':
                 return this.gestureSettingsMouse;
@@ -2967,14 +3315,17 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
             default:
                 return this.gestureSettingsUnknown;
         }
-    },
+    }
 
-    // Whether cooperative gesture handling currently applies.
-    // Single source of truth for the gesture guards so the condition stays consistent across handlers.
-    // Suspended in full-page/fullscreen, where there's no surrounding page to scroll past.
-    get _isCooperative() {
+    /**
+     * Whether cooperative gesture handling currently applies.
+     * Single source of truth for the gesture guards so the condition stays consistent across handlers.
+     * Suspended in full-page/fullscreen, where there's no surrounding page to scroll past.
+     * @internal
+     */
+    get _isCooperative(): boolean {
         return this.cooperativeGestures && !this.isFullPage();
-    },
+    }
 
     /**
      * Enable or disable cooperative gesture handling at runtime.
@@ -2982,27 +3333,30 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
      * @param {Boolean} enabled
      * @returns {OpenSeadragon.Viewer} Chainable.
      */
-    setCooperativeGestures: function ( enabled ) {
+    setCooperativeGestures( enabled: boolean ): this {
         this.cooperativeGestures = !!enabled;
         this._updateCooperativeGestureHandling();
         return this;
-    },
+    }
 
-    // Single source of truth for applying cooperative gesture config from the current state.
-    // Used during construction, on full-page change, and on runtime toggle.
-    // When active, `pan-x pan-y` lets the browser scroll the page on a one-finger touch,
-    // while two-finger gestures fall through to OSD; otherwise the viewer captures all touches (`none`).
-    // The container is an ancestor of the canvas and touch-action is intersected up the ancestor chain, so both must be set.
-    _updateCooperativeGestureHandling: function () {
+    /**
+     * Single source of truth for applying cooperative gesture config from the current state.
+     * Used during construction, on full-page change, and on runtime toggle.
+     * When active, `pan-x pan-y` lets the browser scroll the page on a one-finger touch,
+     * while two-finger gestures fall through to OSD; otherwise the viewer captures all touches (`none`).
+     * The container is an ancestor of the canvas and touch-action is intersected up the ancestor chain, so both must be set.
+     * @internal
+     */
+    _updateCooperativeGestureHandling(): void {
         const active = this._isCooperative;
         const touchAction = active ? 'pan-x pan-y' : 'none';
         $.setElementTouchAction( this.canvas, touchAction );
         $.setElementTouchAction( this.container, touchAction );
         this.innerTracker.setCooperativeGestureHandling( active );
-    },
+    }
 
-    // private
-    _raiseCooperativeGestureEvent: function( gesture, event ) {
+    /** @internal */
+    _raiseCooperativeGestureEvent( gesture: string, event: CooperativeGestureSource ): CooperativeGestureArgs {
         let message;
         if ( gesture === 'scroll' ) {
             const modifier = /Mac/i.test( navigator.platform || navigator.userAgent || '' ) ? '⌘' : 'Ctrl';
@@ -3011,7 +3365,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
             message = $.getString( 'GestureHints.Touch' );
         }
 
-        const cooperativeGestureArgs = {
+        const cooperativeGestureArgs: CooperativeGestureArgs = {
             eventSource:          this,
             tracker:              event.eventSource,
             pointerType:          event.pointerType,
@@ -3042,9 +3396,10 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
 
         // Return args to allow modifying message and behaviour
         return cooperativeGestureArgs;
-    },
+    }
 
     /**
+     * @internal
      * Shows the cooperative gesture hint overlay with the given text, fading it back out after a
      * short delay.
      *
@@ -3054,7 +3409,7 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
      * @private
      * @param {String} hintText - The hint text to display. Defaults to i18n UI strings, but users can hook into this.
      */
-    _showCooperativeMessage: function ( hintText ) {
+    _showCooperativeMessage( hintText: string ): void {
         if ( !this.cooperativeOverlay ) {
 
             this.cooperativeOverlay = $.makeNeutralElement( "div" );
@@ -3082,50 +3437,52 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
             this.container.appendChild( this.cooperativeOverlay );
         }
 
-        this.cooperativeOverlay.firstChild.textContent = hintText;
-        this.cooperativeOverlay.style.opacity = "1";
+        const overlay = this.cooperativeOverlay;
+        ( overlay.firstChild as Node ).textContent = hintText;
+        overlay.style.opacity = "1";
 
         // Reset fade-out timer
-        clearTimeout( this._cooperativeOverlayTimeout );
+        clearTimeout( this._cooperativeOverlayTimeout ?? undefined );
         this._cooperativeOverlayTimeout = setTimeout( () => {
-            this.cooperativeOverlay.style.opacity = "0";
+            ( this.cooperativeOverlay as HTMLElement ).style.opacity = "0";
         }, 1500 );
-    },
+    }
 
-    // private
-    _drawOverlays: function() {
+    /** @internal */
+    _drawOverlays(): void {
         const length = this.currentOverlays.length;
         for ( let i = 0; i < length; i++ ) {
             this.currentOverlays[ i ].drawHTML( this.overlaysContainer, this.viewport );
         }
-    },
+    }
 
     /**
+     * @internal
      * Cancel the "in flight" images.
      */
-    _cancelPendingImages: function() {
+    _cancelPendingImages(): void {
         this._loadQueue = [];
-    },
+    }
 
     /**
      * Removes the reference strip and disables displaying it.
      * @function
      */
-    removeReferenceStrip: function() {
+    removeReferenceStrip(): void {
         this.showReferenceStrip = false;
 
         if (this.referenceStrip) {
             this.referenceStrip.destroy();
-            this.referenceStrip = null;
+            releaseReference( this, "referenceStrip" );
         }
-    },
+    }
 
     /**
      * Enables and displays the reference strip based on the currently set tileSources.
      * Works only when the Viewer has sequenceMode set to true.
      * @function
      */
-    addReferenceStrip: function() {
+    addReferenceStrip(): void {
         this.showReferenceStrip = true;
 
         if (this.sequenceMode) {
@@ -3135,7 +3492,8 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
 
             if (this.tileSources.length && this.tileSources.length > 1) {
                 this.referenceStrip = new $.ReferenceStrip({
-                    id:          this.referenceStripElement,
+                    // An element where an id is expected; see ReferenceStripOptions.id.
+                    id:          this.referenceStripElement as unknown as string,
                     position:    this.referenceStripPosition,
                     sizeRatio:   this.referenceStripSizeRatio,
                     scroll:      this.referenceStripScroll,
@@ -3151,37 +3509,40 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
         } else {
             $.console.warn('Attempting to display a reference strip while "sequenceMode" is off.');
         }
-    },
+    }
 
     /**
+     * @internal
      * Adds _updatePixelDensityRatio to the window resize event.
      * @private
      */
-    _addUpdatePixelDensityRatioEvent: function() {
+    _addUpdatePixelDensityRatioEvent(): void {
         this._updatePixelDensityRatioBind = this._updatePixelDensityRatio.bind(this);
         $.addEvent( window, 'resize', this._updatePixelDensityRatioBind );
-    },
+    }
 
     /**
+     * @internal
      * Removes _updatePixelDensityRatio from the window resize event.
      * @private
      */
-    _removeUpdatePixelDensityRatioEvent: function() {
-        $.removeEvent( window, 'resize', this._updatePixelDensityRatioBind );
-    },
+    _removeUpdatePixelDensityRatioEvent(): void {
+        $.removeEvent( window, 'resize', this._updatePixelDensityRatioBind as () => void );
+    }
 
     /**
+     * @internal
      * Update pixel density ratio and forces a resize operation.
      * @private
      */
-     _updatePixelDensityRatio: function() {
+    _updatePixelDensityRatio(): void {
         const previusPixelDensityRatio = $.pixelDensityRatio;
         const currentPixelDensityRatio = $.getCurrentPixelDensityRatio();
         if (previusPixelDensityRatio !== currentPixelDensityRatio) {
-            $.pixelDensityRatio = currentPixelDensityRatio;
+            ( $ as { pixelDensityRatio: number } ).pixelDensityRatio = currentPixelDensityRatio;
             this.forceResize();
         }
-    },
+    }
 
     /**
      * Sets the image source to the source with index equal to
@@ -3192,13 +3553,13 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
      * @method
      */
 
-    goToPreviousPage: function () {
+    goToPreviousPage(): void {
         let previous = this._sequenceIndex - 1;
         if(this.navPrevNextWrap && previous < 0){
             previous += this.tileSources.length;
         }
         this.goToPage( previous );
-    },
+    }
 
     /**
      * Sets the image source to the source with index equal to
@@ -3208,57 +3569,57 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
      *
      * @method
      */
-    goToNextPage: function () {
+    goToNextPage(): void {
         let next = this._sequenceIndex + 1;
         if(this.navPrevNextWrap && next >= this.tileSources.length){
             next = 0;
         }
         this.goToPage( next );
-    },
+    }
 
-    isAnimating: function () {
+    isAnimating(): boolean {
         return THIS[ this.hash ].animating;
-    },
+    }
 
     /**
      * Starts continuous zoom-in animation (typically bound to mouse-down on the zoom-in button).
      * @function
      * @memberof OpenSeadragon.Viewer.prototype
      */
-    startZoomInAction: function () {
+    startZoomInAction(): void {
         THIS[ this.hash ].lastZoomTime = $.now();
         THIS[ this.hash ].zoomFactor = this.zoomPerSecond;
         THIS[ this.hash ].zooming = true;
         scheduleZoom( this );
-    },
+    }
 
     /**
      * Starts continuous zoom-out animation (typically bound to mouse-down on the zoom-out button).
      * @function
      * @memberof OpenSeadragon.Viewer.prototype
      */
-    startZoomOutAction: function () {
+    startZoomOutAction(): void {
         THIS[ this.hash ].lastZoomTime = $.now();
         THIS[ this.hash ].zoomFactor = 1.0 / this.zoomPerSecond;
         THIS[ this.hash ].zooming = true;
         scheduleZoom( this );
-    },
+    }
 
     /**
      * Stops any continuous zoom animation (typically bound to mouse-up/leave events on a button).
      * @function
      * @memberof OpenSeadragon.Viewer.prototype
      */
-    endZoomAction: function () {
+    endZoomAction(): void {
         THIS[ this.hash ].zooming = false;
-    },
+    }
 
     /**
      * Performs single-step zoom-in operation (typically bound to click/enter on the zoom-in button).
      * @function
      * @memberof OpenSeadragon.Viewer.prototype
      */
-    singleZoomInAction: function () {
+    singleZoomInAction(): void {
         if ( this.viewport ) {
             THIS[ this.hash ].zooming = false;
             this.viewport.zoomBy(
@@ -3266,14 +3627,14 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
             );
             this.viewport.applyConstraints();
         }
-    },
+    }
 
     /**
      * Performs single-step zoom-out operation (typically bound to click/enter on the zoom-out button).
      * @function
      * @memberof OpenSeadragon.Viewer.prototype
      */
-    singleZoomOutAction: function () {
+    singleZoomOutAction(): void {
         if ( this.viewport ) {
             THIS[ this.hash ].zooming = false;
             this.viewport.zoomBy(
@@ -3281,1591 +3642,32 @@ $.extend( $.Viewer.prototype, $.EventSource.prototype, $.ControlDock.prototype, 
             );
             this.viewport.applyConstraints();
         }
-    },
-});
+    }
+}
 
+/** The Viewer is a ControlDock too (its constructor runs ControlDock's on itself). */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- typed mixin
+export interface Viewer extends $.ControlDock {}
 
 /**
- * _getSafeElemSize is like getElementSize(), but refuses to return 0 for x or y,
- * which was causing some calling operations to return NaN.
- * @returns {Point}
- * @private
+ * @internal
+ * The options the constructor copies onto the instance, after
+ * $.DEFAULT_SETTINGS, as fields (except those the class declares itself).
  */
-function _getSafeElemSize (oElement) {
-    oElement = $.getElement( oElement );
-
-    return new $.Point(
-        (oElement.clientWidth === 0 ? 1 : oElement.clientWidth),
-        (oElement.clientHeight === 0 ? 1 : oElement.clientHeight)
-    );
-}
-
-function getOverlayObject( viewer, overlay ) {
-    if ( overlay instanceof $.Overlay ) {
-        return overlay;
-    }
-
-    let element;
-    if ( overlay.element ) {
-        element = $.getElement( overlay.element );
-    } else {
-        const id = overlay.id ?
-            overlay.id :
-            "openseadragon-overlay-" + Math.floor( Math.random() * 10000000 );
-
-        element = $.getElement( overlay.id );
-        if ( !element ) {
-            element         = document.createElement( "a" );
-            element.href    = "#/overlay/" + id;
-        }
-        element.id = id;
-        $.addClass( element, overlay.className ?
-            overlay.className :
-            "openseadragon-overlay"
-        );
-    }
-
-    let location = overlay.location;
-    let width = overlay.width;
-    let height = overlay.height;
-    if (!location) {
-        let x = overlay.x;
-        let y = overlay.y;
-        if (overlay.px !== undefined) {
-            const rect = viewer.viewport.imageToViewportRectangle(new $.Rect(
-                overlay.px,
-                overlay.py,
-                width || 0,
-                height || 0));
-            x = rect.x;
-            y = rect.y;
-            width = width !== undefined ? rect.width : undefined;
-            height = height !== undefined ? rect.height : undefined;
-        }
-        location = new $.Point(x, y);
-    }
-
-    let placement = overlay.placement;
-    if (placement && $.type(placement) === "string") {
-        placement = $.Placement[overlay.placement.toUpperCase()];
-    }
-
-    return new $.Overlay({
-        element: element,
-        location: location,
-        placement: placement,
-        onDraw: overlay.onDraw,
-        checkResize: overlay.checkResize,
-        width: width,
-        height: height,
-        rotationMode: overlay.rotationMode
-    });
-}
-
-/**
- * Determines the index of a specific overlay element within an array of overlays.
- *
- * @private
- * @inner
- * @param {Array<Object>} overlays - The array of overlay objects, each containing an `element` property.
- * @param {Element} element - The DOM element of the overlay to find.
- * @returns {number} The index of the matching overlay in the array, or -1 if not found.
- */
-function getOverlayIndex( overlays, element ) {
-    for ( let i = overlays.length - 1; i >= 0; i-- ) {
-        if ( overlays[ i ].element === element ) {
-            return i;
-        }
-    }
-
-    return -1;
-}
-
-///////////////////////////////////////////////////////////////////////////////
-// Schedulers provide the general engine for animation
-///////////////////////////////////////////////////////////////////////////////
-function scheduleUpdate( viewer, updateFunc ){
-    return $.requestAnimationFrame( function(){
-        updateFunc( viewer );
-    } );
-}
-
-
-//provides a sequence in the fade animation
-function scheduleControlsFade( viewer, fadeId ) {
-    $.requestAnimationFrame( function(){
-        updateControlsFade( viewer, fadeId );
-    });
-}
-
-
-//initiates an animation to hide the controls
-function beginControlsAutoHide( viewer ) {
-    if ( !viewer.autoHideControls || viewer.controlsShouldFade ) {
-        return;
-    }
-    viewer.controlsShouldFade = true;
-    viewer.controlsFadeBeginTime =
-        $.now() +
-        viewer.controlsFadeDelay;
-
-    // An abort followed by a new begin can leave the previous timer or frame
-    // loop pending; the id lets it see it has been superseded.
-    const fadeId = viewer._controlsFadeId = ( viewer._controlsFadeId || 0 ) + 1;
-    window.setTimeout( function(){
-        scheduleControlsFade( viewer, fadeId );
-    }, viewer.controlsFadeDelay );
-}
-
-
-//determines if fade animation is done or continues the animation
-function updateControlsFade( viewer, fadeId ) {
-    if ( viewer.controlsShouldFade && fadeId === viewer._controlsFadeId ) {
-        let currentTime = $.now();
-        let deltaTime = currentTime - viewer.controlsFadeBeginTime;
-        let opacity = 1.0 - deltaTime / viewer.controlsFadeLength;
-
-        opacity = Math.min( 1.0, opacity );
-        opacity = Math.max( 0.0, opacity );
-
-        for ( let i = viewer.controls.length - 1; i >= 0; i--) {
-            if (viewer.controls[ i ].autoFade) {
-                viewer.controls[ i ].setOpacity( opacity );
-            }
-        }
-
-        /**
-         * Raised on each step of the controls fade animation, and with an opacity
-         * of 1 when the controls are shown again. Use it to fade custom controls
-         * in step with the built-in ones.
-         *
-         * @event controls-fade
-         * @memberof OpenSeadragon.Viewer
-         * @type {object}
-         * @property {OpenSeadragon.Viewer} eventSource - A reference to the Viewer which raised the event.
-         * @property {Number} opacity - The opacity applied to the controls, from 0 to 1.
-         * @property {?Object} userData - Arbitrary subscriber-defined object.
-         */
-        viewer._controlsOpacity = opacity;
-        viewer.raiseEvent( 'controls-fade', { opacity: opacity } );
-
-        if ( opacity > 0 ) {
-            // fade again
-            scheduleControlsFade( viewer, fadeId );
-        }
-    }
-}
-
-
-//stop the fade animation on the controls and show them
-function abortControlsAutoHide( viewer ) {
-    viewer.controlsShouldFade = false;
-    for ( let i = viewer.controls.length - 1; i >= 0; i-- ) {
-        viewer.controls[ i ].setOpacity( 1.0 );
-    }
-    // Tracked on the viewer rather than read from the controls: custom buttons
-    // are not in viewer.controls, so there may be none to ask.
-    if ( viewer._controlsOpacity < 1 ) {
-        viewer._controlsOpacity = 1;
-        viewer.raiseEvent( 'controls-fade', { opacity: 1.0 } );
-    }
-}
-
-
-
-///////////////////////////////////////////////////////////////////////////////
-// Default view event handlers.
-///////////////////////////////////////////////////////////////////////////////
-function onFocus(){
-    abortControlsAutoHide( this );
-}
-
-function onBlur(){
-    // Clicking from a focused button to the canvas blurs it with the pointer still inside.
-    if ( !THIS[ this.hash ].mouseInside ) {
-        beginControlsAutoHide( this );
-    }
-}
-
-function onCanvasContextMenu( event ) {
-    const eventArgs = {
-        tracker: event.eventSource,
-        position: event.position,
-        originalEvent: event.originalEvent,
-        preventDefault: event.preventDefault
-    };
-
-    /**
-     * Raised when a contextmenu event occurs in the {@link OpenSeadragon.Viewer#canvas} element.
-     *
-     * @event canvas-contextmenu
-     * @memberof OpenSeadragon.Viewer
-     * @type {object}
-     * @property {OpenSeadragon.Viewer} eventSource - A reference to the Viewer which raised this event.
-     * @property {OpenSeadragon.MouseTracker} tracker - A reference to the MouseTracker which originated this event.
-     * @property {OpenSeadragon.Point} position - The position of the event relative to the tracked element.
-     * @property {Object} originalEvent - The original DOM event.
-     * @property {Boolean} preventDefault - Set to true to prevent the default user-agent's handling of the contextmenu event.
-     * @property {?Object} userData - Arbitrary subscriber-defined object.
-     */
-    this.raiseEvent( 'canvas-contextmenu', eventArgs );
-
-    event.preventDefault = eventArgs.preventDefault;
-}
-
-/**
- * Maps keyboard events to corresponding navigation actions,
- * accounting for Shift modifier state.
- *
- * @private
- * @param {Object} event - Keyboard event object
- * Returns string Navigation action name (e.g. 'panUp') or null if unmapped
- *
- * Handles:
- * - Arrow/WASD keys with Shift for zoom
- * - Arrow/WASD keys without Shift for panning
- * - Equal(=)/Minus(-) keys for zoom
- */
-function getActiveActionFromKey(code, shift) {
-    switch (code) {
-        case 'ArrowUp':
-        case 'KeyW':
-            return shift ? 'zoomIn' : 'panUp';
-        case 'ArrowDown':
-        case 'KeyS':
-            return shift ? 'zoomOut' : 'panDown';
-        case 'ArrowLeft':
-        case 'KeyA':
-            return 'panLeft';
-        case 'ArrowRight':
-        case 'KeyD':
-            return 'panRight';
-        case 'Equal':
-            return 'zoomIn';
-        case 'Minus':
-            return 'zoomOut';
-        default:
-            return null;
-    }
-}
-
-/**
- * Handles the keyup event on the viewer's canvas element.
- *
- * For the released key, marks both the shifted and non-shifted navigation actions as inactive in the _activeActions object.
- * If either action is released before reaching the minimum frame threshold, sets that action as "virtually held" in _navActionVirtuallyHeld,
- * ensuring smooth completion of the minimum pan or zoom distance regardless of modifier key release order.
- * @private
- */
-function onCanvasKeyUp(event) {
-
-    // Using arrow function to inherit 'this' from parent scope
-    const processCombo = (code, shift) => {
-        const action = getActiveActionFromKey(code, shift);
-
-        if (action && this._activeActions[action]) {
-            this._activeActions[action] = false;
-            // If the action was released before the minimum frame threshold,
-            // keep it "virtually held" for smoothness
-            if (this._navActionFrames[action] < this._minNavActionFrames) {
-                this._navActionVirtuallyHeld[action] = true;
-            }
-        }
-    };
-
-    // We don't know if the shift key was held down originally, so we check them both.
-    // Clear both possible actions for this key
-    const code = event.originalEvent.code;
-    processCombo(code, true);
-    processCombo(code, false);
-}
-
-
-function onCanvasKeyDown( event ) {
-
-    const canvasKeyDownEventArgs = {
-      originalEvent: event.originalEvent,
-      preventDefaultAction: !this.keyboardNavEnabled,
-      preventVerticalPan: event.preventVerticalPan || !this.panVertical,
-      preventHorizontalPan: event.preventHorizontalPan || !this.panHorizontal
-    };
-
-    /**
-     * Raised when a keyboard key is pressed and the focus is on the {@link OpenSeadragon.Viewer#canvas} element.
-     *
-     * @event canvas-key
-     * @memberof OpenSeadragon.Viewer
-     * @type {object}
-     * @property {OpenSeadragon.Viewer} eventSource - A reference to the Viewer which raised this event.
-     * @property {Object} originalEvent - The original DOM event.
-     * @property {Boolean} preventDefaultAction - Set to true to prevent default keyboard behaviour. Default: false.
-     * @property {Boolean} preventVerticalPan - Set to true to prevent keyboard vertical panning. Default: false.
-     * @property {Boolean} preventHorizontalPan - Set to true to prevent keyboard horizontal panning. Default: false.
-     * @property {?Object} userData - Arbitrary subscriber-defined object.
-     */
-
-    this.raiseEvent('canvas-key', canvasKeyDownEventArgs);
-
-    if ( !canvasKeyDownEventArgs.preventDefaultAction && !event.ctrl && !event.alt && !event.meta ) {
-
-        const code = event.originalEvent.code;
-        const shift = event.shift;
-        const action = getActiveActionFromKey(code, shift);
-
-        if (action && !this._activeActions[action]) {
-            this._activeActions[action] = true; // Mark this action as held down in the viewer's internal tracking object
-            this._navActionFrames[action] = 0; // Reset action frames
-            event.preventDefault = true; // prevent browser scroll/zoom, etc
-            return;
-        }
-
-        switch( event.keyCode ){
-            case 48://0|)
-                this.viewport.goHome();
-                this.viewport.applyConstraints();
-                event.preventDefault = true;
-                break;
-            case 82: //r - clockwise rotation/R - counterclockwise rotation
-                if(event.shift){
-                    if(this.viewport.flipped){
-                        this.viewport.setRotation(this.viewport.getRotation() + this.rotationIncrement);
-                    } else{
-                        this.viewport.setRotation(this.viewport.getRotation() - this.rotationIncrement);
-                    }
-                }else{
-                    if(this.viewport.flipped){
-                        this.viewport.setRotation(this.viewport.getRotation() - this.rotationIncrement);
-                    } else{
-                        this.viewport.setRotation(this.viewport.getRotation() + this.rotationIncrement);
-                    }
-                }
-                this.viewport.applyConstraints();
-                event.preventDefault = true;
-                break;
-            case 70: //f/F
-                this.viewport.toggleFlip();
-                event.preventDefault = true;
-                break;
-            case 74: //j - previous image source
-                this.goToPreviousPage();
-                break;
-            case 75: //k - next image source
-                this.goToNextPage();
-                break;
-            default:
-                //console.log( 'navigator keycode %s', event.keyCode );
-                event.preventDefault = false;
-                break;
-        }
-    } else {
-        event.preventDefault = false;
-    }
-}
-
-function onCanvasKeyPress( event ) {
-    const canvasKeyPressEventArgs = {
-      originalEvent: event.originalEvent,
-    };
-
-    /**
-     * Raised when a keyboard key is pressed and the focus is on the {@link OpenSeadragon.Viewer#canvas} element.
-     *
-     * @event canvas-key-press
-     * @memberof OpenSeadragon.Viewer
-     * @type {object}
-     * @property {OpenSeadragon.Viewer} eventSource - A reference to the Viewer which raised this event.
-     * @property {Object} originalEvent - The original DOM event.
-     * @property {?Object} userData - Arbitrary subscriber-defined object.
-     */
-
-    this.raiseEvent('canvas-key-press', canvasKeyPressEventArgs);
-}
-
-function onCanvasClick( event ) {
-    let gestureSettings;
-
-    const haveKeyboardFocus = document.activeElement === this.canvas;
-
-    // If we don't have keyboard focus, request it.
-    if ( !haveKeyboardFocus ) {
-        this.canvas.focus();
-    }
-    if(this.viewport.flipped){
-        event.position.x = this.viewport.getContainerSize().x - event.position.x;
-    }
-
-    const canvasClickEventArgs = {
-        tracker: event.eventSource,
-        position: event.position,
-        quick: event.quick,
-        shift: event.shift,
-        originalEvent: event.originalEvent,
-        originalTarget: event.originalTarget,
-        preventDefaultAction: false
-    };
-
-    /**
-     * Raised when a mouse press/release or touch/remove occurs on the {@link OpenSeadragon.Viewer#canvas} element.
-     *
-     * @event canvas-click
-     * @memberof OpenSeadragon.Viewer
-     * @type {object}
-     * @property {OpenSeadragon.Viewer} eventSource - A reference to the Viewer which raised this event.
-     * @property {OpenSeadragon.MouseTracker} tracker - A reference to the MouseTracker which originated this event.
-     * @property {OpenSeadragon.Point} position - The position of the event relative to the tracked element.
-     * @property {Boolean} quick - True only if the clickDistThreshold and clickTimeThreshold are both passed. Useful for differentiating between clicks and drags.
-     * @property {Boolean} shift - True if the shift key was pressed during this event.
-     * @property {Object} originalEvent - The original DOM event.
-     * @property {Element} originalTarget - The DOM element clicked on.
-     * @property {Boolean} preventDefaultAction - Set to true to prevent default click to zoom behaviour. Default: false.
-     * @property {?Object} userData - Arbitrary subscriber-defined object.
-     */
-
-    this.raiseEvent( 'canvas-click', canvasClickEventArgs);
-
-
-    if ( !canvasClickEventArgs.preventDefaultAction && this.viewport && event.quick ) {
-        gestureSettings = this.gestureSettingsByDeviceType( event.pointerType );
-
-        if (gestureSettings.clickToZoom === true){
-            this.viewport.zoomBy(
-                event.shift ? 1.0 / this.zoomPerClick : this.zoomPerClick,
-                gestureSettings.zoomToRefPoint ? this.viewport.pointFromPixel( event.position, true ) : null
-            );
-            this.viewport.applyConstraints();
-        }
-
-        if( gestureSettings.dblClickDragToZoom){
-            if(THIS[ this.hash ].draggingToZoom === true){
-                THIS[ this.hash ].lastClickTime = null;
-                THIS[ this.hash ].draggingToZoom = false;
-            }
-            else{
-                THIS[ this.hash ].lastClickTime = $.now();
-            }
-        }
-
-    }
-}
-
-function onCanvasDblClick( event ) {
-    let gestureSettings;
-
-    const canvasDblClickEventArgs = {
-        tracker: event.eventSource,
-        position: event.position,
-        shift: event.shift,
-        originalEvent: event.originalEvent,
-        preventDefaultAction: false
-    };
-
-    /**
-     * Raised when a double mouse press/release or touch/remove occurs on the {@link OpenSeadragon.Viewer#canvas} element.
-     *
-     * @event canvas-double-click
-     * @memberof OpenSeadragon.Viewer
-     * @type {object}
-     * @property {OpenSeadragon.Viewer} eventSource - A reference to the Viewer which raised this event.
-     * @property {OpenSeadragon.MouseTracker} tracker - A reference to the MouseTracker which originated this event.
-     * @property {OpenSeadragon.Point} position - The position of the event relative to the tracked element.
-     * @property {Boolean} shift - True if the shift key was pressed during this event.
-     * @property {Object} originalEvent - The original DOM event.
-     * @property {Boolean} preventDefaultAction - Set to true to prevent default double tap to zoom behaviour. Default: false.
-     * @property {?Object} userData - Arbitrary subscriber-defined object.
-     */
-    this.raiseEvent( 'canvas-double-click', canvasDblClickEventArgs);
-
-    if ( !canvasDblClickEventArgs.preventDefaultAction && this.viewport ) {
-        gestureSettings = this.gestureSettingsByDeviceType( event.pointerType );
-        if ( gestureSettings.dblClickToZoom ) {
-            this.viewport.zoomBy(
-                event.shift ? 1.0 / this.zoomPerClick : this.zoomPerClick,
-                gestureSettings.zoomToRefPoint ? this.viewport.pointFromPixel( event.position, true ) : null
-            );
-            this.viewport.applyConstraints();
-        }
-    }
-}
-
-function onCanvasDrag( event ) {
-    let gestureSettings;
-
-    const canvasDragEventArgs = {
-        tracker: event.eventSource,
-        pointerType: event.pointerType,
-        position: event.position,
-        delta: event.delta,
-        speed: event.speed,
-        direction: event.direction,
-        shift: event.shift,
-        originalEvent: event.originalEvent,
-        preventDefaultAction: false
-    };
-
-    /**
-     * Raised when a mouse or touch drag operation occurs on the {@link OpenSeadragon.Viewer#canvas} element.
-     *
-     * @event canvas-drag
-     * @memberof OpenSeadragon.Viewer
-     * @type {object}
-     * @property {OpenSeadragon.Viewer} eventSource - A reference to the Viewer which raised this event.
-     * @property {OpenSeadragon.MouseTracker} tracker - A reference to the MouseTracker which originated this event.
-     * @property {String} pointerType - "mouse", "touch", "pen", etc.
-     * @property {OpenSeadragon.Point} position - The position of the event relative to the tracked element.
-     * @property {OpenSeadragon.Point} delta - The x,y components of the difference between start drag and end drag.
-     * @property {Number} speed - Current computed speed, in pixels per second.
-     * @property {Number} direction - Current computed direction, expressed as an angle counterclockwise relative to the positive X axis (-pi to pi, in radians). Only valid if speed > 0.
-     * @property {Boolean} shift - True if the shift key was pressed during this event.
-     * @property {Object} originalEvent - The original DOM event.
-     * @property {Boolean} preventDefaultAction - Set to true to prevent default drag to pan behaviour. Default: false.
-     * @property {?Object} userData - Arbitrary subscriber-defined object.
-     */
-    this.raiseEvent( 'canvas-drag', canvasDragEventArgs);
-
-    gestureSettings = this.gestureSettingsByDeviceType( event.pointerType );
-
-    // In cooperative gesture mode a one-finger touch drag should scroll the surrounding
-    // page rather than pan the image, so we skip the pan for single touches. Two-finger
-    // gestures are routed to the pinch handler and are left untouched.
-    const cooperativeTouchDrag = this._isCooperative && event.pointerType === 'touch';
-
-    if(!canvasDragEventArgs.preventDefaultAction && this.viewport){
-
-        if (gestureSettings.dblClickDragToZoom && THIS[ this.hash ].draggingToZoom){
-            const factor = Math.pow( this.zoomPerDblClickDrag, event.delta.y / 50);
-            this.viewport.zoomBy(factor);
-        }
-        else if (gestureSettings.dragToPan && !THIS[ this.hash ].draggingToZoom && !cooperativeTouchDrag) {
-            if( !this.panHorizontal ){
-                event.delta.x = 0;
-            }
-            if( !this.panVertical ){
-                event.delta.y = 0;
-            }
-            if(this.viewport.flipped){
-                event.delta.x = -event.delta.x;
-            }
-
-            if( this.constrainDuringPan ){
-                const delta = this.viewport.deltaPointsFromPixels( event.delta.negate() );
-
-                this.viewport.centerSpringX.target.value += delta.x;
-                this.viewport.centerSpringY.target.value += delta.y;
-
-                const constrainedBounds = this.viewport.getConstrainedBounds();
-
-                this.viewport.centerSpringX.target.value -= delta.x;
-                this.viewport.centerSpringY.target.value -= delta.y;
-
-                if (constrainedBounds.xConstrained) {
-                    event.delta.x = 0;
-                }
-
-                if (constrainedBounds.yConstrained) {
-                    event.delta.y = 0;
-                }
-            }
-            this.viewport.panBy( this.viewport.deltaPointsFromPixels( event.delta.negate() ), gestureSettings.flickEnabled && !this.constrainDuringPan);
-        }
-
-        // The one-finger pan was suppressed in cooperative mode; notify the app once per gesture
-        // (not on every move). The flag is reset at the start of the next gesture in onCanvasPress.
-        if ( cooperativeTouchDrag && gestureSettings.dragToPan && !THIS[ this.hash ].draggingToZoom &&
-                !THIS[ this.hash ].cooperativeGestureActive ) {
-            THIS[ this.hash ].cooperativeGestureActive = true;
-
-            // Raise the event to allow the app to modify the message or suppress it entirely
-            const cooperativeArgs = this._raiseCooperativeGestureEvent( 'drag', event );
-            if ( !cooperativeArgs.preventDefaultAction ) {
-                this._showCooperativeMessage( cooperativeArgs.message );
-            }
-        }
-
-    }
-
-}
-
-function onCanvasDragEnd( event ) {
-    let gestureSettings;
-    const canvasDragEndEventArgs = {
-        tracker: event.eventSource,
-        pointerType: event.pointerType,
-        position: event.position,
-        speed: event.speed,
-        direction: event.direction,
-        shift: event.shift,
-        originalEvent: event.originalEvent,
-        preventDefaultAction: false
-    };
-
-    /**
-     * Raised when a mouse or touch drag operation ends on the {@link OpenSeadragon.Viewer#canvas} element.
-     *
-     * @event canvas-drag-end
-     * @memberof OpenSeadragon.Viewer
-     * @type {object}
-     * @property {OpenSeadragon.Viewer} eventSource - A reference to the Viewer which raised this event.
-     * @property {OpenSeadragon.MouseTracker} tracker - A reference to the MouseTracker which originated this event.
-     * @property {String} pointerType - "mouse", "touch", "pen", etc.
-     * @property {OpenSeadragon.Point} position - The position of the event relative to the tracked element.
-     * @property {Number} speed - Speed at the end of a drag gesture, in pixels per second.
-     * @property {Number} direction - Direction at the end of a drag gesture, expressed as an angle counterclockwise relative to the positive X axis (-pi to pi, in radians). Only valid if speed > 0.
-     * @property {Boolean} shift - True if the shift key was pressed during this event.
-     * @property {Object} originalEvent - The original DOM event.
-     * @property {Boolean} preventDefaultAction - Set to true to prevent default drag-end flick behaviour. Default: false.
-     * @property {?Object} userData - Arbitrary subscriber-defined object.
-     */
-     this.raiseEvent('canvas-drag-end', canvasDragEndEventArgs);
-
-    gestureSettings = this.gestureSettingsByDeviceType( event.pointerType );
-
-    // Match onCanvasDrag: in cooperative mode a one-finger touch shouldn't fling the image.
-    const cooperativeTouchDrag = this._isCooperative && event.pointerType === 'touch';
-
-    if (!canvasDragEndEventArgs.preventDefaultAction && this.viewport) {
-        if ( !THIS[ this.hash ].draggingToZoom &&
-            gestureSettings.dragToPan &&
-            gestureSettings.flickEnabled &&
-            event.speed >= gestureSettings.flickMinSpeed &&
-            !cooperativeTouchDrag) {
-            let amplitudeX = 0;
-            if (this.panHorizontal) {
-                amplitudeX = gestureSettings.flickMomentum * event.speed *
-                    Math.cos(event.direction);
-            }
-            let amplitudeY = 0;
-            if (this.panVertical) {
-                amplitudeY = gestureSettings.flickMomentum * event.speed *
-                    Math.sin(event.direction);
-            }
-            const center = this.viewport.pixelFromPoint(
-                this.viewport.getCenter(true));
-            const target = this.viewport.pointFromPixel(
-                new $.Point(center.x - amplitudeX, center.y - amplitudeY));
-            this.viewport.panTo(target, false);
-        }
-        this.viewport.applyConstraints();
-    }
-
-
-    if( gestureSettings.dblClickDragToZoom && THIS[ this.hash ].draggingToZoom === true ){
-        THIS[ this.hash ].draggingToZoom = false;
-    }
-
-}
-
-function onCanvasEnter( event ) {
-    /**
-     * Raised when a pointer enters the {@link OpenSeadragon.Viewer#canvas} element.
-     *
-     * @event canvas-enter
-     * @memberof OpenSeadragon.Viewer
-     * @type {object}
-     * @property {OpenSeadragon.Viewer} eventSource - A reference to the Viewer which raised this event.
-     * @property {OpenSeadragon.MouseTracker} tracker - A reference to the MouseTracker which originated this event.
-     * @property {String} pointerType - "mouse", "touch", "pen", etc.
-     * @property {OpenSeadragon.Point} position - The position of the event relative to the tracked element.
-     * @property {Number} buttons - Current buttons pressed. A combination of bit flags 0: none, 1: primary (or touch contact), 2: secondary, 4: aux (often middle), 8: X1 (often back), 16: X2 (often forward), 32: pen eraser.
-     * @property {Number} pointers - Number of pointers (all types) active in the tracked element.
-     * @property {Boolean} insideElementPressed - True if the left mouse button is currently being pressed and was initiated inside the tracked element, otherwise false.
-     * @property {Boolean} buttonDownAny - Was the button down anywhere in the screen during the event. <span style="color:red;">Deprecated. Use buttons instead.</span>
-     * @property {Object} originalEvent - The original DOM event.
-     * @property {?Object} userData - Arbitrary subscriber-defined object.
-     */
-    this.raiseEvent( 'canvas-enter', {
-        tracker: event.eventSource,
-        pointerType: event.pointerType,
-        position: event.position,
-        buttons: event.buttons,
-        pointers: event.pointers,
-        insideElementPressed: event.insideElementPressed,
-        buttonDownAny: event.buttonDownAny,
-        originalEvent: event.originalEvent
-    });
-}
-
-function onCanvasLeave( event ) {
-    /**
-     * Raised when a pointer leaves the {@link OpenSeadragon.Viewer#canvas} element.
-     *
-     * @event canvas-exit
-     * @memberof OpenSeadragon.Viewer
-     * @type {object}
-     * @property {OpenSeadragon.Viewer} eventSource - A reference to the Viewer which raised this event.
-     * @property {OpenSeadragon.MouseTracker} tracker - A reference to the MouseTracker which originated this event.
-     * @property {String} pointerType - "mouse", "touch", "pen", etc.
-     * @property {OpenSeadragon.Point} position - The position of the event relative to the tracked element.
-     * @property {Number} buttons - Current buttons pressed. A combination of bit flags 0: none, 1: primary (or touch contact), 2: secondary, 4: aux (often middle), 8: X1 (often back), 16: X2 (often forward), 32: pen eraser.
-     * @property {Number} pointers - Number of pointers (all types) active in the tracked element.
-     * @property {Boolean} insideElementPressed - True if the left mouse button is currently being pressed and was initiated inside the tracked element, otherwise false.
-     * @property {Boolean} buttonDownAny - Was the button down anywhere in the screen during the event. <span style="color:red;">Deprecated. Use buttons instead.</span>
-     * @property {Object} originalEvent - The original DOM event.
-     * @property {?Object} userData - Arbitrary subscriber-defined object.
-     */
-    this.raiseEvent( 'canvas-exit', {
-        tracker: event.eventSource,
-        pointerType: event.pointerType,
-        position: event.position,
-        buttons: event.buttons,
-        pointers: event.pointers,
-        insideElementPressed: event.insideElementPressed,
-        buttonDownAny: event.buttonDownAny,
-        originalEvent: event.originalEvent
-    });
-}
-
-function onCanvasPress( event ) {
-
-    /**
-     * Raised when the primary mouse button is pressed or touch starts on the {@link OpenSeadragon.Viewer#canvas} element.
-     *
-     * @event canvas-press
-     * @memberof OpenSeadragon.Viewer
-     * @type {object}
-     * @property {OpenSeadragon.Viewer} eventSource - A reference to the Viewer which raised this event.
-     * @property {OpenSeadragon.MouseTracker} tracker - A reference to the MouseTracker which originated this event.
-     * @property {String} pointerType - "mouse", "touch", "pen", etc.
-     * @property {OpenSeadragon.Point} position - The position of the event relative to the tracked element.
-     * @property {Object} originalEvent - The original DOM event.
-     * @property {?Object} userData - Arbitrary subscriber-defined object.
-     */
-    this.raiseEvent( 'canvas-press', {
-        tracker: event.eventSource,
-        pointerType: event.pointerType,
-        position: event.position,
-        originalEvent: event.originalEvent
-    });
-
-    // Reset the once-per-gesture cooperative hint guard at the start of each gesture, so it shows
-    // again next time regardless of how the previous gesture ended (a one-finger drag handing off to
-    // a page scroll ends via pointer cancel, which fires neither drag-end nor release).
-    THIS[ this.hash ].cooperativeGestureActive = false;
-
-    const gestureSettings = this.gestureSettingsByDeviceType( event.pointerType );
-    if ( gestureSettings.dblClickDragToZoom ){
-         const lastClickTime = THIS[ this.hash ].lastClickTime;
-         const currClickTime = $.now();
-
-        if ( lastClickTime === null) {
-            return;
-        }
-
-        if ((currClickTime - lastClickTime) < this.dblClickTimeThreshold) {
-            THIS[ this.hash ].draggingToZoom = true;
-        }
-
-        THIS[ this.hash ].lastClickTime = null;
-    }
-
-}
-
-function onCanvasRelease( event ) {
-    /**
-     * Raised when the primary mouse button is released or touch ends on the {@link OpenSeadragon.Viewer#canvas} element.
-     *
-     * @event canvas-release
-     * @memberof OpenSeadragon.Viewer
-     * @type {object}
-     * @property {OpenSeadragon.Viewer} eventSource - A reference to the Viewer which raised this event.
-     * @property {OpenSeadragon.MouseTracker} tracker - A reference to the MouseTracker which originated this event.
-     * @property {String} pointerType - "mouse", "touch", "pen", etc.
-     * @property {OpenSeadragon.Point} position - The position of the event relative to the tracked element.
-     * @property {Boolean} insideElementPressed - True if the left mouse button is currently being pressed and was initiated inside the tracked element, otherwise false.
-     * @property {Boolean} insideElementReleased - True if the cursor still inside the tracked element when the button was released.
-     * @property {Object} originalEvent - The original DOM event.
-     * @property {?Object} userData - Arbitrary subscriber-defined object.
-     */
-    this.raiseEvent( 'canvas-release', {
-        tracker: event.eventSource,
-        pointerType: event.pointerType,
-        position: event.position,
-        insideElementPressed: event.insideElementPressed,
-        insideElementReleased: event.insideElementReleased,
-        originalEvent: event.originalEvent
-    });
-}
-
-function onCanvasNonPrimaryPress( event ) {
-    /**
-     * Raised when any non-primary pointer button is pressed on the {@link OpenSeadragon.Viewer#canvas} element.
-     *
-     * @event canvas-nonprimary-press
-     * @memberof OpenSeadragon.Viewer
-     * @type {object}
-     * @property {OpenSeadragon.Viewer} eventSource - A reference to the Viewer which raised this event.
-     * @property {OpenSeadragon.MouseTracker} tracker - A reference to the MouseTracker which originated this event.
-     * @property {OpenSeadragon.Point} position - The position of the event relative to the tracked element.
-     * @property {String} pointerType - "mouse", "touch", "pen", etc.
-     * @property {Number} button - Button which caused the event.
-     *      -1: none, 0: primary/left, 1: aux/middle, 2: secondary/right, 3: X1/back, 4: X2/forward, 5: pen eraser.
-     * @property {Number} buttons - Current buttons pressed.
-     *      Combination of bit flags 0: none, 1: primary (or touch contact), 2: secondary, 4: aux (often middle), 8: X1 (often back), 16: X2 (often forward), 32: pen eraser.
-     * @property {Object} originalEvent - The original DOM event.
-     * @property {?Object} userData - Arbitrary subscriber-defined object.
-     */
-    this.raiseEvent( 'canvas-nonprimary-press', {
-        tracker: event.eventSource,
-        position: event.position,
-        pointerType: event.pointerType,
-        button: event.button,
-        buttons: event.buttons,
-        originalEvent: event.originalEvent
-    });
-}
-
-function onCanvasNonPrimaryRelease( event ) {
-    /**
-     * Raised when any non-primary pointer button is released on the {@link OpenSeadragon.Viewer#canvas} element.
-     *
-     * @event canvas-nonprimary-release
-     * @memberof OpenSeadragon.Viewer
-     * @type {object}
-     * @property {OpenSeadragon.Viewer} eventSource - A reference to the Viewer which raised this event.
-     * @property {OpenSeadragon.MouseTracker} tracker - A reference to the MouseTracker which originated this event.
-     * @property {OpenSeadragon.Point} position - The position of the event relative to the tracked element.
-     * @property {String} pointerType - "mouse", "touch", "pen", etc.
-     * @property {Number} button - Button which caused the event.
-     *      -1: none, 0: primary/left, 1: aux/middle, 2: secondary/right, 3: X1/back, 4: X2/forward, 5: pen eraser.
-     * @property {Number} buttons - Current buttons pressed.
-     *      Combination of bit flags 0: none, 1: primary (or touch contact), 2: secondary, 4: aux (often middle), 8: X1 (often back), 16: X2 (often forward), 32: pen eraser.
-     * @property {Object} originalEvent - The original DOM event.
-     * @property {?Object} userData - Arbitrary subscriber-defined object.
-     */
-    this.raiseEvent( 'canvas-nonprimary-release', {
-        tracker: event.eventSource,
-        position: event.position,
-        pointerType: event.pointerType,
-        button: event.button,
-        buttons: event.buttons,
-        originalEvent: event.originalEvent
-    });
-}
-
-function onCanvasPinch( event ) {
-    let centerPt;
-    let lastCenterPt;
-    let panByPt;
-
-    const canvasPinchEventArgs = {
-        tracker: event.eventSource,
-        pointerType: event.pointerType,
-        gesturePoints: event.gesturePoints,
-        lastCenter: event.lastCenter,
-        center: event.center,
-        lastDistance: event.lastDistance,
-        distance: event.distance,
-        shift: event.shift,
-        originalEvent: event.originalEvent,
-        preventDefaultPanAction: false,
-        preventDefaultZoomAction: false,
-        preventDefaultRotateAction: false
-    };
-
-    /**
-     * Raised when a pinch event occurs on the {@link OpenSeadragon.Viewer#canvas} element.
-     *
-     * @event canvas-pinch
-     * @memberof OpenSeadragon.Viewer
-     * @type {object}
-     * @property {OpenSeadragon.Viewer} eventSource - A reference to the Viewer which raised this event.
-     * @property {OpenSeadragon.MouseTracker} tracker - A reference to the MouseTracker which originated this event.
-     * @property {String} pointerType - "mouse", "touch", "pen", etc.
-     * @property {Array.<OpenSeadragon.MouseTracker.GesturePoint>} gesturePoints - Gesture points associated with the gesture. Velocity data can be found here.
-     * @property {OpenSeadragon.Point} lastCenter - The previous center point of the two pinch contact points relative to the tracked element.
-     * @property {OpenSeadragon.Point} center - The center point of the two pinch contact points relative to the tracked element.
-     * @property {Number} lastDistance - The previous distance between the two pinch contact points in CSS pixels.
-     * @property {Number} distance - The distance between the two pinch contact points in CSS pixels.
-     * @property {Boolean} shift - True if the shift key was pressed during this event.
-     * @property {Object} originalEvent - The original DOM event.
-     * @property {Boolean} preventDefaultPanAction - Set to true to prevent default pinch to pan behaviour. Default: false.
-     * @property {Boolean} preventDefaultZoomAction - Set to true to prevent default pinch to zoom behaviour. Default: false.
-     * @property {Boolean} preventDefaultRotateAction - Set to true to prevent default pinch to rotate behaviour. Default: false.
-     * @property {?Object} userData - Arbitrary subscriber-defined object.
-     */
-     this.raiseEvent('canvas-pinch', canvasPinchEventArgs);
-
-    if ( this.viewport ) {
-        let gestureSettings = this.gestureSettingsByDeviceType( event.pointerType );
-        if ( gestureSettings.pinchToZoom &&
-                    (!canvasPinchEventArgs.preventDefaultPanAction || !canvasPinchEventArgs.preventDefaultZoomAction) ) {
-            centerPt = this.viewport.pointFromPixel( event.center, true );
-            if ( gestureSettings.zoomToRefPoint && !canvasPinchEventArgs.preventDefaultPanAction ) {
-                lastCenterPt = this.viewport.pointFromPixel( event.lastCenter, true );
-                panByPt = lastCenterPt.minus( centerPt );
-                if( !this.panHorizontal ) {
-                    panByPt.x = 0;
-                }
-                if( !this.panVertical ) {
-                    panByPt.y = 0;
-                }
-                this.viewport.panBy(panByPt, true);
-            }
-            if ( !canvasPinchEventArgs.preventDefaultZoomAction ) {
-                this.viewport.zoomBy( event.distance / event.lastDistance, centerPt, true );
-            }
-            this.viewport.applyConstraints();
-        }
-        if ( gestureSettings.pinchRotate && !canvasPinchEventArgs.preventDefaultRotateAction ) {
-            // Pinch rotate
-            const angle1 = Math.atan2(event.gesturePoints[0].currentPos.y - event.gesturePoints[1].currentPos.y,
-                event.gesturePoints[0].currentPos.x - event.gesturePoints[1].currentPos.x);
-            const angle2 = Math.atan2(event.gesturePoints[0].lastPos.y - event.gesturePoints[1].lastPos.y,
-                event.gesturePoints[0].lastPos.x - event.gesturePoints[1].lastPos.x);
-            centerPt = this.viewport.pointFromPixel( event.center, true );
-            this.viewport.rotateTo(this.viewport.getRotation(true) + ((angle1 - angle2) * (180 / Math.PI)), centerPt, true);
-        }
-    }
-}
-
-function onCanvasFocus( event ) {
-
-    /**
-     * Raised when the {@link OpenSeadragon.Viewer#canvas} element gets keyboard focus.
-     *
-     * @event canvas-focus
-     * @memberof OpenSeadragon.Viewer
-     * @type {object}
-     * @property {OpenSeadragon.Viewer} eventSource - A reference to the Viewer which raised this event.
-     * @property {OpenSeadragon.MouseTracker} tracker - A reference to the MouseTracker which originated this event.
-     * @property {Object} originalEvent - The original DOM event.
-     * @property {?Object} userData - Arbitrary subscriber-defined object.
-     */
-    this.raiseEvent( 'canvas-focus', {
-        tracker: event.eventSource,
-        originalEvent: event.originalEvent
-    });
-}
-
-function onCanvasBlur( event ) {
-
-    // When canvas loses focus, clear all navigation key states.
-    for (const action in this._activeActions) {
-        this._activeActions[action] = false;
-    }
-    for (const action in this._navActionVirtuallyHeld) {
-        this._navActionVirtuallyHeld[action] = false;
-    }
-
-    /**
-     * Raised when the {@link OpenSeadragon.Viewer#canvas} element loses keyboard focus.
-     *
-     * @event canvas-blur
-     * @memberof OpenSeadragon.Viewer
-     * @type {object}
-     * @property {OpenSeadragon.Viewer} eventSource - A reference to the Viewer which raised this event.
-     * @property {OpenSeadragon.MouseTracker} tracker - A reference to the MouseTracker which originated this event.
-     * @property {Object} originalEvent - The original DOM event.
-     * @property {?Object} userData - Arbitrary subscriber-defined object.
-     */
-    this.raiseEvent( 'canvas-blur', {
-        tracker: event.eventSource,
-        originalEvent: event.originalEvent
-    });
-}
-
-function onCanvasScroll( event ) {
-    let canvasScrollEventArgs;
-    let gestureSettings;
-    let factor;
-
-    // cooperativeGestures:
-    // Mouse wheel zooms only while Ctrl/Cmd is held; without a modifier we let the browser scroll the page past the viewer instead
-    const allowPageScroll = this._isCooperative &&
-    !event.originalEvent.ctrlKey &&
-    !event.originalEvent.metaKey;
-
-    /* Certain scroll devices fire the scroll event way too fast so we are injecting a simple adjustment to keep things
-     * partially normalized. If we have already fired an event within the last 'minScrollDelta' milliseconds we skip
-     * this one and wait for the next event. */
-    const thisScrollTime = $.now();
-    const deltaScrollTime = thisScrollTime - this._lastScrollTime;
-    if (deltaScrollTime > this.minScrollDeltaTime) {
-        this._lastScrollTime = thisScrollTime;
-
-        canvasScrollEventArgs = {
-            tracker: event.eventSource,
-            position: event.position,
-            scroll: event.scroll,
-            shift: event.shift,
-            originalEvent: event.originalEvent,
-            preventDefaultAction: false,
-            preventDefault: !allowPageScroll
-        };
-
-        /**
-         * Raised when a scroll event occurs on the {@link OpenSeadragon.Viewer#canvas} element (mouse wheel).
-         *
-         * @event canvas-scroll
-         * @memberof OpenSeadragon.Viewer
-         * @type {object}
-         * @property {OpenSeadragon.Viewer} eventSource - A reference to the Viewer which raised this event.
-         * @property {OpenSeadragon.MouseTracker} tracker - A reference to the MouseTracker which originated this event.
-         * @property {OpenSeadragon.Point} position - The position of the event relative to the tracked element.
-         * @property {Number} scroll - The scroll delta for the event.
-         * @property {Boolean} shift - True if the shift key was pressed during this event.
-         * @property {Object} originalEvent - The original DOM event.
-         * @property {Boolean} preventDefaultAction - Set to true to prevent default scroll to zoom behaviour. Default: false.
-         * @property {Boolean} preventDefault - Set to true to prevent the default user-agent's handling of the wheel event. Default: true (false in cooperative mode when no Ctrl/Cmd modifier is held, so the page can scroll).
-         * @property {?Object} userData - Arbitrary subscriber-defined object.
-         */
-         this.raiseEvent('canvas-scroll', canvasScrollEventArgs );
-
-        if ( !canvasScrollEventArgs.preventDefaultAction && this.viewport ) {
-            if(this.viewport.flipped){
-                event.position.x = this.viewport.getContainerSize().x - event.position.x;
-            }
-
-            gestureSettings = this.gestureSettingsByDeviceType( event.pointerType );
-            if ( gestureSettings.scrollToZoom ) {
-                if ( allowPageScroll ) {
-                    // Raise the event to allow the app to modify the message or suppress it entirely
-                    const cooperativeArgs = this._raiseCooperativeGestureEvent( 'scroll', event );
-                    if ( !cooperativeArgs.preventDefaultAction ) {
-                        this._showCooperativeMessage( cooperativeArgs.message );
-                    }
-                } else {
-                    factor = Math.pow( this.zoomPerScroll, event.scroll );
-                    this.viewport.zoomBy(
-                        factor,
-                        gestureSettings.zoomToRefPoint ? this.viewport.pointFromPixel( event.position, true ) : null
-                    );
-                    this.viewport.applyConstraints();
-                }
-            }
-        }
-
-        event.preventDefault = canvasScrollEventArgs.preventDefault;
-    } else {
-        event.preventDefault = !allowPageScroll;
-    }
-}
-
-function onContainerEnter( event ) {
-    THIS[ this.hash ].mouseInside = true;
-    abortControlsAutoHide( this );
-    /**
-     * Raised when the cursor enters the {@link OpenSeadragon.Viewer#container} element.
-     *
-     * @event container-enter
-     * @memberof OpenSeadragon.Viewer
-     * @type {object}
-     * @property {OpenSeadragon.Viewer} eventSource - A reference to the Viewer which raised this event.
-     * @property {OpenSeadragon.MouseTracker} tracker - A reference to the MouseTracker which originated this event.
-     * @property {String} pointerType - "mouse", "touch", "pen", etc.
-     * @property {OpenSeadragon.Point} position - The position of the event relative to the tracked element.
-     * @property {Number} buttons - Current buttons pressed. A combination of bit flags 0: none, 1: primary (or touch contact), 2: secondary, 4: aux (often middle), 8: X1 (often back), 16: X2 (often forward), 32: pen eraser.
-     * @property {Number} pointers - Number of pointers (all types) active in the tracked element.
-     * @property {Boolean} insideElementPressed - True if the left mouse button is currently being pressed and was initiated inside the tracked element, otherwise false.
-     * @property {Boolean} buttonDownAny - Was the button down anywhere in the screen during the event. <span style="color:red;">Deprecated. Use buttons instead.</span>
-     * @property {Object} originalEvent - The original DOM event.
-     * @property {?Object} userData - Arbitrary subscriber-defined object.
-     */
-    this.raiseEvent( 'container-enter', {
-        tracker: event.eventSource,
-        pointerType: event.pointerType,
-        position: event.position,
-        buttons: event.buttons,
-        pointers: event.pointers,
-        insideElementPressed: event.insideElementPressed,
-        buttonDownAny: event.buttonDownAny,
-        originalEvent: event.originalEvent
-    });
-}
-
-function onContainerLeave( event ) {
-    if ( event.pointers < 1 ) {
-        THIS[ this.hash ].mouseInside = false;
-        if ( !THIS[ this.hash ].animating ) {
-            beginControlsAutoHide( this );
-        }
-    }
-    /**
-     * Raised when the cursor leaves the {@link OpenSeadragon.Viewer#container} element.
-     *
-     * @event container-exit
-     * @memberof OpenSeadragon.Viewer
-     * @type {object}
-     * @property {OpenSeadragon.Viewer} eventSource - A reference to the Viewer which raised this event.
-     * @property {OpenSeadragon.MouseTracker} tracker - A reference to the MouseTracker which originated this event.
-     * @property {String} pointerType - "mouse", "touch", "pen", etc.
-     * @property {OpenSeadragon.Point} position - The position of the event relative to the tracked element.
-     * @property {Number} buttons - Current buttons pressed. A combination of bit flags 0: none, 1: primary (or touch contact), 2: secondary, 4: aux (often middle), 8: X1 (often back), 16: X2 (often forward), 32: pen eraser.
-     * @property {Number} pointers - Number of pointers (all types) active in the tracked element.
-     * @property {Boolean} insideElementPressed - True if the left mouse button is currently being pressed and was initiated inside the tracked element, otherwise false.
-     * @property {Boolean} buttonDownAny - Was the button down anywhere in the screen during the event. <span style="color:red;">Deprecated. Use buttons instead.</span>
-     * @property {Object} originalEvent - The original DOM event.
-     * @property {?Object} userData - Arbitrary subscriber-defined object.
-     */
-    this.raiseEvent( 'container-exit', {
-        tracker: event.eventSource,
-        pointerType: event.pointerType,
-        position: event.position,
-        buttons: event.buttons,
-        pointers: event.pointers,
-        insideElementPressed: event.insideElementPressed,
-        buttonDownAny: event.buttonDownAny,
-        originalEvent: event.originalEvent
-    });
-}
-
-
-///////////////////////////////////////////////////////////////////////////////
-// Page update routines ( aka Views - for future reference )
-///////////////////////////////////////////////////////////////////////////////
-
-function updateMulti( viewer ) {
-    updateOnce( viewer );
-
-    // Request the next frame, unless we've been closed
-    if ( viewer.isOpen() ) {
-        viewer._updateRequestId = scheduleUpdate( viewer, updateMulti );
-    } else {
-        viewer._updateRequestId = false;
-    }
-}
-
-function doViewerResize(viewer, containerSize) {
-    const viewport = viewer.viewport;
-    const zoom = viewport.getZoom();
-    const center = viewport.getCenter();
-    viewport.resize(containerSize, viewer.preserveImageSizeOnResize);
-    viewport.panTo(center, true);
-    let resizeRatio;
-    if (viewer.preserveImageSizeOnResize) {
-        resizeRatio = THIS[viewer.hash].prevContainerSize.x / containerSize.x;
-    } else {
-        const origin = new $.Point(0, 0);
-        const prevDiag = new $.Point(THIS[viewer.hash].prevContainerSize.x, THIS[viewer.hash].prevContainerSize.y).distanceTo(origin);
-        const newDiag = new $.Point(containerSize.x, containerSize.y).distanceTo(origin);
-        resizeRatio = newDiag / prevDiag * THIS[viewer.hash].prevContainerSize.x / containerSize.x;
-    }
-    viewport.zoomTo(zoom * resizeRatio, null, true);
-    THIS[viewer.hash].prevContainerSize = containerSize;
-    THIS[viewer.hash].forceRedraw = true;
-    THIS[viewer.hash].needsResize = false;
-    THIS[viewer.hash].forceResize = false;
-}
-
-function handleNavKeys(viewer) {
-    // Iterate over all navigation actions.
-    let anyDown = false;
-    for (const action in viewer._activeActions) {
-        if (viewer._activeActions[action] || viewer._navActionVirtuallyHeld[action]) {
-            viewer._navActionFrames[action]++;
-            if (viewer._navActionFrames[action] >= viewer._minNavActionFrames) {
-                viewer._navActionVirtuallyHeld[action] = false;
-            }
-            anyDown = anyDown || viewer._activeActions[action] || viewer._navActionVirtuallyHeld[action];
-        }
-    }
-    // This runs every frame for every viewer, so skip the allocations below when idle.
-    if (!anyDown) {
-        return;
-    }
-
-    // Helper for action state
-    function isDown(action) {
-        return viewer._activeActions[action] || viewer._navActionVirtuallyHeld[action];
-    }
-
-    // Use the viewer's configured pan amount
-    const pixels = viewer.pixelsPerArrowPress / 10;
-    const panDelta = viewer.viewport.deltaPointsFromPixels(new OpenSeadragon.Point(pixels, pixels));
-
-    // 1. Zoom actions (priority: zoom disables pan)
-    if (isDown('zoomIn')) {
-        viewer.viewport.zoomBy(1.01, null, true);
-        viewer.viewport.applyConstraints();
-        return;
-    }
-    if (isDown('zoomOut')) {
-        viewer.viewport.zoomBy(0.99, null, true);
-        viewer.viewport.applyConstraints();
-        return;
-    }
-
-    // 2. Pan actions
-    let dx = 0;
-    let dy = 0;
-
-    if (!viewer.preventVerticalPan) {
-        if (isDown('panUp')) {
-            dy -= panDelta.y;
-        }
-        if (isDown('panDown')) {
-            dy += panDelta.y;
-        }
-    }
-
-    if (!viewer.preventHorizontalPan) {
-        if (isDown('panLeft')) {
-            dx -= panDelta.x;
-        }
-        if (isDown('panRight')) {
-            dx += panDelta.x;
-        }
-    }
-
-    if (dx !== 0 || dy !== 0) {
-        viewer.viewport.panBy(new OpenSeadragon.Point(dx, dy), true);
-        viewer.viewport.applyConstraints();
-    }
-}
-
-function updateOnce( viewer ) {
-
-    handleNavKeys(viewer);
-
-    //viewer.profiler.beginUpdate();
-
-    if (viewer._opening || !THIS[viewer.hash]) {
-        return;
-    }
-
-    let viewerWasResized = false;
-    if (viewer.autoResize || THIS[viewer.hash].forceResize) {
-        let containerSize;
-        if (viewer._autoResizePolling) {
-            containerSize = _getSafeElemSize(viewer.container);
-            const prevContainerSize = THIS[viewer.hash].prevContainerSize;
-            if (!containerSize.equals(prevContainerSize)) {
-                THIS[viewer.hash].needsResize = true;
-            }
-        }
-        if (THIS[viewer.hash].needsResize) {
-            doViewerResize(viewer, containerSize || _getSafeElemSize(viewer.container));
-            viewerWasResized = true;
-        }
-    }
-
-    const viewportChange = viewer.viewport.update() || viewerWasResized;
-    let animated = viewer.world.update(viewportChange) || viewportChange;
-    // Whether the set of wanted tiles could have moved, so that queued jobs might be stale.
-    const tileSelectionChanged = viewer.world.tileSelectionChanged() || viewportChange;
-
-    if (viewportChange) {
-        /**
-         * Raised when any spring animation update occurs (zoom, pan, etc.),
-         * before the viewer has drawn the new location.
-         *
-         * @event viewport-change
-         * @memberof OpenSeadragon.Viewer
-         * @type {object}
-         * @property {OpenSeadragon.Viewer} eventSource - A reference to the Viewer which raised this event.
-         * @property {?Object} userData - Arbitrary subscriber-defined object.
-         */
-        viewer.raiseEvent('viewport-change');
-    }
-
-    if( viewer.referenceStrip ){
-        animated = viewer.referenceStrip.update( viewer.viewport ) || animated;
-    }
-
-    const currentAnimating = THIS[ viewer.hash ].animating;
-
-    if ( !currentAnimating && animated ) {
-        /**
-         * Raised when any spring animation starts (zoom, pan, etc.).
-         *
-         * @event animation-start
-         * @memberof OpenSeadragon.Viewer
-         * @type {object}
-         * @property {OpenSeadragon.Viewer} eventSource - A reference to the Viewer which raised this event.
-         * @property {?Object} userData - Arbitrary subscriber-defined object.
-         */
-        viewer.raiseEvent( "animation-start" );
-        abortControlsAutoHide( viewer );
-    }
-
-    const isAnimationFinished = currentAnimating && !animated;
-
-    if ( isAnimationFinished ) {
-        THIS[ viewer.hash ].animating = false;
-    }
-
-    if ( animated || isAnimationFinished || THIS[ viewer.hash ].forceRedraw || viewer.world.needsDraw() ) {
-        drawWorld( viewer, tileSelectionChanged );
-        viewer._drawOverlays();
-        if( viewer.navigator ){
-          viewer.navigator.update( viewer.viewport );
-        }
-
-        THIS[ viewer.hash ].forceRedraw = false;
-
-        if (animated) {
-            /**
-             * Raised when any spring animation update occurs (zoom, pan, etc.),
-             * after the viewer has drawn the new location.
-             *
-             * @event animation
-             * @memberof OpenSeadragon.Viewer
-             * @type {object}
-             * @property {OpenSeadragon.Viewer} eventSource - A reference to the Viewer which raised this event.
-             * @property {?Object} userData - Arbitrary subscriber-defined object.
-             */
-            viewer.raiseEvent( "animation" );
-        }
-    }
-
-    if ( isAnimationFinished ) {
-        /**
-         * Raised when any spring animation ends (zoom, pan, etc.).
-         *
-         * @event animation-finish
-         * @memberof OpenSeadragon.Viewer
-         * @type {object}
-         * @property {OpenSeadragon.Viewer} eventSource - A reference to the Viewer which raised this event.
-         * @property {?Object} userData - Arbitrary subscriber-defined object.
-         */
-        viewer.raiseEvent( "animation-finish" );
-
-        if ( !THIS[ viewer.hash ].mouseInside ) {
-            beginControlsAutoHide( viewer );
-        }
-    }
-
-    THIS[ viewer.hash ].animating = animated;
-
-    //viewer.profiler.endUpdate();
-}
-
-function drawWorld( viewer, tileSelectionChanged ) {
-    // Queued jobs are tiles that were selected for the view as it was when they were queued, so they only
-    // go stale when that view changes - the viewport moved, an item's own transform did, or an item dropped
-    // its tiles via reset(). Clearing unconditionally aborts jobs that are still wanted, and they can then
-    // only be re-selected at the per-frame rate, which starves the loader whenever imageLoaderLimit is set.
-    if ( tileSelectionChanged ) {
-        viewer.imageLoader.clear();
-    }
-    viewer.world.draw();
-
-    /**
-     * <em>- Needs documentation -</em>
-     *
-     * @event update-viewport
-     * @memberof OpenSeadragon.Viewer
-     * @type {object}
-     * @property {OpenSeadragon.Viewer} eventSource - A reference to the Viewer which raised the event.
-     * @property {?Object} userData - Arbitrary subscriber-defined object.
-     */
-    viewer.raiseEvent( 'update-viewport', {} );
-}
-
-///////////////////////////////////////////////////////////////////////////////
-// Navigation Controls
-///////////////////////////////////////////////////////////////////////////////
-function resolveUrl( prefix, url ) {
-    return prefix && !url.startsWith( "data:" ) ? prefix + url : url;
-}
-
-
-// Icon paths on a 24x24 grid, drawn as strokes.
-const ROTATE_ICON = '<path d="M12 6A6.5 6.5 0 1 1 5.5 12.5"/><path d="M14.5 3.5 12 6l2.5 2.5"/>';
-const ARROW_ICON = '<path d="M18 12H6"/><path d="M11 7l-5 5 5 5"/>';
-const MIRROR = '<g transform="matrix(-1 0 0 1 24 0)">';
-const NAV_ICONS = {
-    zoomIn:      '<path d="M12 6.5v11M6.5 12h11"/>',
-    zoomOut:     '<path d="M6.5 12h11"/>',
-    home:        '<path d="M4.5 11.5 12 5l7.5 6.5"/><path d="M7 10v9h4v-5h2v5h4v-9"/>',
-    fullpage:    '<path d="M5 9.5V5h4.5M14.5 5H19v4.5M19 14.5V19h-4.5M9.5 19H5v-4.5"/>',
-    rotateleft:  ROTATE_ICON,
-    rotateright: MIRROR + ROTATE_ICON + '</g>',
-    flip:        '<path d="M12 4v16" stroke-dasharray="2 2.5"/><path d="M9 7.5 4 17h5z"/><path d="M15 7.5 20 17h-5z"/>',
-    previous:    ARROW_ICON,
-    next:        MIRROR + ARROW_ICON + '</g>'
-};
-
-const navImagesCache = {};
-
-// Builds the default button images as SVG data URLs, cached per color pair.
-// The result is shared, so callers must not mutate it; the Viewer options merge deep-copies it.
-function makeNavImages( colors ) {
-    const bg = colors.background;
-    const fg = colors.icon;
-    const key = bg + "|" + fg;
-    if ( navImagesCache[ key ] ) {
-        return navImagesCache[ key ];
-    }
-    const states = {
-        REST:  { fill: bg, fillOpacity: 0.6, ring: fg, ringOpacity: 0.2, icon: fg, shade: 0 },
-        GROUP: { fill: bg, fillOpacity: 0.8, ring: fg, ringOpacity: 0.3, icon: fg, shade: 0 },
-        HOVER: { fill: fg, fillOpacity: 0.92, ring: bg, ringOpacity: 0.35, icon: bg, shade: 0 },
-        DOWN:  { fill: fg, fillOpacity: 1, ring: bg, ringOpacity: 0.35, icon: bg, shade: 0.12 }
-    };
-    const navImages = {};
-    Object.keys( NAV_ICONS ).forEach( name => {
-        navImages[ name ] = {};
-        Object.keys( states ).forEach( state => {
-            const s = states[ state ];
-            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="35" height="34" viewBox="0 0 35 34">` +
-                `<circle cx="17.5" cy="17" r="15.5" fill="${s.fill}" fill-opacity="${s.fillOpacity}" stroke="${s.ring}" stroke-opacity="${s.ringOpacity}"/>` +
-                `<circle cx="17.5" cy="17" r="15.5" fill="${bg}" fill-opacity="${s.shade}"/>` +
-                `<g transform="translate(5.5 5)" fill="none" stroke="${s.icon}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${NAV_ICONS[ name ]}</g>` +
-                `</svg>`;
-            navImages[ name ][ state ] = "data:image/svg+xml," + encodeURIComponent( svg );
-        } );
-    } );
-    navImagesCache[ key ] = navImages;
-    return navImages;
-}
-
-
-// Constrained zooms recompute zoom from bounds width, so they can stop one ULP (unit in the last place) short of the limit.
-function isAtZoomLimit( zoom, limit ) {
-    return Math.abs( zoom / limit - 1 ) < 1e-8;
-}
-
-
-function setButtonAtZoomLimit( viewer, button, atZoomLimit ) {
-    // Without the zoom control, zoomInButton/zoomOutButton keep the raw id or element from the options.
-    if ( !( button instanceof $.Button ) ) {
-        return;
-    }
-    if ( atZoomLimit && !button.isDisabled() ) {
-        // A disabled button ignores pointer release, so a press-and-hold zoom would never end.
-        viewer.endZoomAction();
-    }
-    button._setAtZoomLimit( atZoomLimit );
-}
-
-
-function scheduleZoom( viewer ) {
-    $.requestAnimationFrame( $.delegate( viewer, doZoom ) );
-}
-
-
-function doZoom() {
-    if ( THIS[ this.hash ].zooming && this.viewport) {
-        const currentTime     = $.now();
-        const deltaTime       = currentTime - THIS[ this.hash ].lastZoomTime;
-        const adjustedFactor  = Math.pow( THIS[ this.hash ].zoomFactor, deltaTime / 1000 );
-
-        this.viewport.zoomBy( adjustedFactor );
-        this.viewport.applyConstraints();
-        THIS[ this.hash ].lastZoomTime = currentTime;
-        scheduleZoom( this );
-    }
-}
-
-
-function lightUp() {
-    if (this.buttonGroup) {
-        this.buttonGroup.emulateEnter();
-        this.buttonGroup.emulateLeave();
-    }
-}
-
-
-function onHome() {
-    if ( this.viewport ) {
-        this.viewport.goHome();
-    }
-}
-
-
-function onFullScreen() {
-    if ( this.isFullPage() && !$.isFullScreen() ) {
-        // Is fullPage but not fullScreen
-        this.setFullPage( false );
-    } else {
-        this.setFullScreen( !this.isFullPage() );
-    }
-    // correct for no mouseout event on change
-    if ( this.buttonGroup ) {
-        this.buttonGroup.emulateLeave();
-    }
-    this.fullPageButton.element.focus();
-    if ( this.viewport ) {
-        this.viewport.applyConstraints();
-    }
-}
-
-function onRotateLeft() {
-    if ( this.viewport ) {
-        let currRotation = this.viewport.getRotation();
-
-        if ( this.viewport.flipped ){
-          currRotation += this.rotationIncrement;
-        } else {
-          currRotation -= this.rotationIncrement;
-        }
-        this.viewport.setRotation(currRotation);
-    }
-}
-
-function onRotateRight() {
-    if ( this.viewport ) {
-        let currRotation = this.viewport.getRotation();
-
-        if ( this.viewport.flipped ){
-          currRotation -= this.rotationIncrement;
-        } else {
-          currRotation += this.rotationIncrement;
-        }
-        this.viewport.setRotation(currRotation);
-    }
-}
-/**
- * Note: When pressed flip control button
- */
-function onFlip() {
-   this.viewport.toggleFlip();
-}
-
-/**
- * Return the drawer type string for a candidate (string or DrawerBase constructor).
- * Used to normalize drawerCandidates to strings so includes('canvas') is reliable.
- * @private
- * @param {string|Function} candidate - Drawer type string or constructor
- * @returns {string|undefined} Type string, or undefined if not resolvable
- */
-function getDrawerTypeString(candidate) {
-    if (typeof candidate === 'string') {
-        return candidate;
-    }
-    const proto = candidate && candidate.prototype;
-    if (proto && proto instanceof OpenSeadragon.DrawerBase && $.isFunction(proto.getType)) {
-        return proto.getType.call(candidate);
-    }
-    return undefined;
-}
-
-/**
- * Return the list of drawer type strings that 'auto' expands to (platform-dependent).
- * Uses the same detection as determineDrawer('auto'): on iOS-like devices, ['canvas'] only;
- * on all other platforms, ['webgl', 'canvas'] so webgl is tried first and canvas next if WebGL fails.
- * @private
- * @returns {string[]}
- */
-function getAutoDrawerCandidates() {
-    // Our WebGL drawer is not as performant on iOS at the moment, so we use canvas there.
-    // Note that modern iPads report themselves as Mac, so we also check for coarse pointer.
-    const isPrimaryTouch = window.matchMedia('(pointer: coarse)').matches;
-    const isIOSDevice = /iPad|iPhone|iPod|Mac/.test(navigator.userAgent) && isPrimaryTouch;
-    return isIOSDevice ? ['canvas'] : ['webgl', 'canvas'];
-}
-
-/**
- * Find drawer
- */
-$.determineDrawer = function( id ){
-    if (id === 'auto') {
-        // Same platform detection as getAutoDrawerCandidates(); first entry is the preferred drawer type.
-        id = getAutoDrawerCandidates()[0];
-    }
-
-    for (const property in OpenSeadragon) {
-        const drawer = OpenSeadragon[ property ];
-        const proto = drawer.prototype;
-        if( proto &&
-            proto instanceof OpenSeadragon.DrawerBase &&
-            $.isFunction( proto.getType ) &&
-            proto.getType.call( drawer ) === id
-        ){
-            return drawer;
-        }
-    }
-    return null;
-};
-
-}( OpenSeadragon ));
+export type ViewerSettings = Omit<Required<$.Options>, "drawer" | "toolbar" | "navImages" | "zoomInButton" |
+    "zoomOutButton" | "homeButton" | "fullPageButton" | "rotateLeftButton" | "rotateRightButton" | "nextButton" |
+    "previousButton" | "element" | "id" | "tileSources" | "overlays" | "initialPage" | "drawerOptions">;
+/** @internal */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- the copied options
+export interface Viewer extends ViewerSettings {}
+
+// The ES5 shape: ControlDock's methods, then EventSource's, are own members
+// of the prototype, as $.extend( Viewer.prototype, EventSource.prototype,
+// ControlDock.prototype, {...} ) made them, and the accessors stay enumerable
+// so a $.extend subclass (Navigator) copies them.
+mixInMissing( Viewer, $.ControlDock );
+keepEs5PrototypeShape( Viewer );
+keepAccessorsEnumerable( Viewer );
+
+$.Viewer = Viewer;
+$.determineDrawer = determineDrawer;

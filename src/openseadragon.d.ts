@@ -41,40 +41,12 @@ declare module "../types/index" {
     /** window.requestAnimationFrame, or a timer-based stand-in (openseadragon.js). */
     var requestAnimationFrame: (callback: FrameRequestCallback) => number;
 
-    // Internals of classes still written in JavaScript that converted modules
-    // read. Each entry goes away when its class is converted.
-    interface Viewer {
-        /** The viewer a navigator belongs to; null on a plain viewer. */
-        viewer: Viewer | null;
-        /** Base opacity of the viewer's drawers (from the options). */
-        opacity: number;
-        /** Default composite operation of the viewer's tiled images; null for the browser default. */
-        compositeOperation: string | null;
-        /** Drawer types this viewer may instantiate, with "auto" expanded; null before the drawers are set up. */
-        drawerCandidates: string[] | null;
-        /** Whether an animation is currently running. */
-        isAnimating(): boolean;
-        /** Enables or disables the zoom buttons for the current zoom limits. */
-        _updateZoomButtons(): void;
-        /** The tileRetryMax option. */
-        tileRetryMax: number;
-        /** Registers a drawer to receive broadcast tile invalidations. */
-        _registerDrawer(drawer: DrawerBase): void;
-        /** Unregisters a drawer destroyed on this viewer. */
-        _unregisterDrawer(drawer: DrawerBase): void;
-        /** The tile sources of a sequence, as given (strings, options objects or TileSources). */
-        tileSources: unknown[];
-        /** The minPixelRatio option. */
-        minPixelRatio: number;
-        /** The loadTilesWithAjax option. */
-        loadTilesWithAjax: boolean;
-        /** The ajaxHeaders option. */
-        ajaxHeaders: object;
-        /** Tracks pointer events on the canvas. */
-        innerTracker: MouseTracker;
-        /** Tracks pointer events on the container. */
-        outerTracker: MouseTracker;
-    }
+    /** window.cancelAnimationFrame, or a timer-based stand-in (openseadragon.js). */
+    var cancelAnimationFrame: (requestId: number) => void;
+    /** The viewers on the page, by element (openseadragon.js, getViewer). */
+    var _viewers: Map<Element, Viewer>;
+    /** The drawer class of a drawer type ("auto" picks one for the platform); src/viewer/drawers.ts. */
+    var determineDrawer: (id: string) => DrawerConstructor | null;
 }
 
 export default OpenSeadragon;
