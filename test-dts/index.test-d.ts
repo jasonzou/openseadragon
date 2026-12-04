@@ -562,6 +562,18 @@ expectType<any>(OpenSeadragon.extend({}, { a: 1 }));
 expectType<any>(OpenSeadragon.extend(true, {}, { a: { b: 1 } }, { c: 2 }));
 expectType<Readonly<{ a: number }>>(OpenSeadragon.freezeObject({ a: 1 }));
 
+// Options and DEFAULT_SETTINGS (src/types/options.ts, src/util/settings.ts):
+// the options whose default is null accept null.
+expectType<OpenSeadragon.Options>(OpenSeadragon.DEFAULT_SETTINGS);
+expectAssignable<OpenSeadragon.Options>({ tileSources: null, xmlPath: null, minZoomLevel: null, navigatorPosition: null, navigatorTop: null });
+expectAssignable<OpenSeadragon.Options>({ compositeOperation: null, placeholderFillStyle: null, navigationControlAnchor: null });
+expectAssignable<OpenSeadragon.Options>({ navigatorPosition: "BOTTOM_LEFT", compositeOperation: "multiply" });
+expectNotAssignable<OpenSeadragon.Options>({ navigatorPosition: "MIDDLE" });
+expectAssignable<OpenSeadragon.ImageOptions>({ compositeOperation: null, placeholderFillStyle: null });
+expectType<OpenSeadragon.BROWSERS>(OpenSeadragon.Browser.vendor);
+expectType<string>(OpenSeadragon.version.versionStr);
+expectType<boolean>(OpenSeadragon.supportsCanvas);
+
 // Namespace utilities (src/util/), now generated from the sources
 const maybeFunction: unknown = () => 1;
 if (OpenSeadragon.isFunction(maybeFunction)) {

@@ -17,7 +17,7 @@ OpenSeadragon is a deep-zoom image viewer. A few object graphs make up most of i
 - **Drawers.** `DrawerBase` is the base; `HTMLDrawer`, `CanvasDrawer` and `WebGLDrawer` are implementations, chosen by `$.determineDrawer` from the `drawer` option (a list of candidates is tried in order, with fallback).
 - **WebAssembly (optional).** `src/wasm/loader.ts` loads the modules built from `rust/` (`build/openseadragon/wasm/`), controlled by the `wasm` and `wasmUrl` options; `OpenSeadragon.wasmStatus()` reports them. Nothing depends on them yet: every feature that uses one keeps a TypeScript fallback.
 - **Coordinate systems.** `Viewport` converts between viewport coordinates (image width = 1), image pixels and web/window pixels. `Point`, `Rect` and `Mat3` are the geometry primitives, and they are already TypeScript.
-- **Events.** `Viewer`, `World`, `TiledImage`, `TileSource` and `Button` mix in `EventSource` (`addHandler`/`raiseEvent`). Event names and payloads are documented as JSDoc `@event` blocks, which feed the API docs, so keep those blocks in sync when you change an event.
+- **Events.** `Viewer`, `World`, `TiledImage`, `TileSource` and `Button` mix in `EventSource` (`addHandler`/`raiseEvent`). Event names and payloads are documented as JSDoc `@event` blocks, which feed the API docs, and typed in `src/types/events.ts` (one event map per class, the payload interfaces), so keep both in sync when you change an event.
 
 ## Other notes from CONTRIBUTING.md
 

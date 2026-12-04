@@ -82,9 +82,9 @@
  */
 
 
-// The default settings. Their declaration is still the hand-written
-// `DEFAULT_SETTINGS: Options` in types/index.d.ts: the values (nulls among
-// them) are not all valid Options, which is for the generated Options to settle.
+import type { Options } from "../types/options";
+
+// The default settings, published as `DEFAULT_SETTINGS: Options`.
 
 function isIOSDevice(): boolean {
     if (typeof navigator !== 'object') {
@@ -106,7 +106,7 @@ function isIOSDevice(): boolean {
  * @static
  * @type {Object}
  */
-export const DEFAULT_SETTINGS = {
+export const DEFAULT_SETTINGS: Options = {
     //DATA SOURCE DETAILS
     xmlPath:                null,
     tileSources:            null,

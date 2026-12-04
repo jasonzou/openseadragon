@@ -1103,10 +1103,8 @@ $.extend( $, {
     parseJSON,
     imageFormatSupported,
     setImageFormatsSupported
-// Checked against the declaration, which is generated from src/util/ except
-// for DEFAULT_SETTINGS: its nulls are not valid Options, so only its name is
-// checked until T8.2 settles the Options type.
-} satisfies Partial<Omit<Namespace, "DEFAULT_SETTINGS">> & { DEFAULT_SETTINGS: unknown } );
+// Checked against the declaration, which is generated from src/util/.
+} satisfies Partial<Namespace> );
 
 // The console, browser detection and requestAnimationFrame (src/util/browser.ts).
 writable.console = selectConsole( window );

@@ -102,7 +102,7 @@ export interface TiledImageInitOptions {
     placeholderFillStyle?: string | CanvasGradient | CanvasPattern | ((
         tiledImage: TiledImage,
         context: CanvasRenderingContext2D,
-    ) => string | CanvasGradient | CanvasPattern);
+    ) => string | CanvasGradient | CanvasPattern) | null;
     subPixelRoundingForTransparency?: number | { [key: string]: number };
     crossOriginPolicy?: string | boolean;
     ajaxWithCredentials?: boolean;

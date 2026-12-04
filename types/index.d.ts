@@ -1,6 +1,7 @@
-// Classes implemented in TypeScript (src/). The `var X`/`type X` alias pairs
-// in the namespace below are replaced by declarations generated from the
-// source when the published types are bundled (scripts/build-types.mjs).
+// The published namespace: an alias for every export of the sources in src/
+// (the `var X`/`type X` lines below), each replaced by the declarations tsc
+// generates for its source when the published types are bundled
+// (scripts/build-types.mjs), plus the callable namespace function at the end.
 import { Mat3 as TS$Mat3 } from "../src/matrix3";
 import { Point as TS$Point } from "../src/point";
 import { Rect as TS$Rect } from "../src/rectangle";
@@ -45,22 +46,29 @@ import { Viewer as TS$Viewer, RequestDrawerOptions as TS$RequestDrawerOptions } 
 import { Navigator as TS$Navigator, NavigatorOptions as TS$NavigatorOptions } from "../src/navigator";
 
 import { extend as TS$extend, freezeObject as TS$freezeObject, isArray as TS$isArray, isEmptyObject as TS$isEmptyObject, isFunction as TS$isFunction, isPlainObject as TS$isPlainObject, isWindow as TS$isWindow, type as TS$type } from "../src/util/types";
+import { DEFAULT_SETTINGS as TS$DEFAULT_SETTINGS } from "../src/util/settings";
 import { getCurrentPixelDensityRatio as TS$getCurrentPixelDensityRatio, isCanvasTainted as TS$isCanvasTainted } from "../src/util/support";
 import { BROWSERS as TS$BROWSERS, SUBPIXEL_ROUNDING_OCCURRENCES as TS$SUBPIXEL_ROUNDING_OCCURRENCES } from "../src/util/enums";
 import { addClass as TS$addClass, capitalizeFirstLetter as TS$capitalizeFirstLetter, delegate as TS$delegate, getCssPropertyWithVendorPrefix as TS$getCssPropertyWithVendorPrefix, getElement as TS$getElement, getElementOffset as TS$getElementOffset, getElementPosition as TS$getElementPosition, getElementSize as TS$getElementSize, getElementStyle as TS$getElementStyle, getMousePosition as TS$getMousePosition, getPageScroll as TS$getPageScroll, getViewer as TS$getViewer, getWindowSize as TS$getWindowSize, makeCenteredNode as TS$makeCenteredNode, makeNeutralElement as TS$makeNeutralElement, makeTransparentImage as TS$makeTransparentImage, pointInElement as TS$pointInElement, positiveModulo as TS$positiveModulo, removeClass as TS$removeClass, setElementOpacity as TS$setElementOpacity, setElementPointerEvents as TS$setElementPointerEvents, setElementPointerEventsNone as TS$setElementPointerEventsNone, setElementTouchAction as TS$setElementTouchAction, setElementTouchActionNone as TS$setElementTouchActionNone, setPageScroll as TS$setPageScroll, MousePositionEvent as TS$MousePositionEvent } from "../src/util/dom";
 import { cancelEvent as TS$cancelEvent, eventIsCanceled as TS$eventIsCanceled, normalizeEventListenerOptions as TS$normalizeEventListenerOptions, stopEvent as TS$stopEvent, EventListenerOptionsArgument as TS$EventListenerOptionsArgument } from "../src/util/events";
 import { createFromDZI as TS$createFromDZI, getUrlParameter as TS$getUrlParameter, imageFormatSupported as TS$imageFormatSupported, jsonp as TS$jsonp, makeAjaxRequest as TS$makeAjaxRequest, parseJSON as TS$parseJSON, parseXml as TS$parseXml, setImageFormatsSupported as TS$setImageFormatsSupported, AjaxRequestOptions as TS$AjaxRequestOptions, JsonpOptions as TS$JsonpOptions } from "../src/util/net";
 import { indexOf as TS$indexOf, now as TS$now, trace as TS$trace } from "../src/util/misc";
-declare namespace OpenSeadragon {
-    interface Browser {
-        vendor: BROWSERS;
-        version: number;
-        alpha: boolean;
-    }
-    /** The detected browser; an instance, not a constructor. */
-    var Browser: Browser;
+import { Browser as TS$Browser, pixelDensityRatio as TS$pixelDensityRatio, supportsAddEventListener as TS$supportsAddEventListener, supportsCanvas as TS$supportsCanvas, supportsEventListenerOptions as TS$supportsEventListenerOptions, supportsRemoveEventListener as TS$supportsRemoveEventListener, version as TS$version, addEvent as TS$addEvent, removeEvent as TS$removeEvent } from "../src/types/namespace";
+import { GestureSettings as TS$GestureSettings, NavImagesValues as TS$NavImagesValues, NavImages as TS$NavImages, DrawerType as TS$DrawerType, DrawerConstructor as TS$DrawerConstructor, Options as TS$Options, DrawerOptions as TS$DrawerOptions, Issue as TS$Issue, ImageOptions as TS$ImageOptions, TileSourceSpecifier as TS$TileSourceSpecifier, SimpleImageOptions as TS$SimpleImageOptions } from "../src/types/options";
+import { MouseTrackerOptions as TS$MouseTrackerOptions, MouseTrackerEvent as TS$MouseTrackerEvent, PreProcessMouseTrackerEvent as TS$PreProcessMouseTrackerEvent, KeyMouseTrackerEvent as TS$KeyMouseTrackerEvent, ContextMenuMouseTrackerEvent as TS$ContextMenuMouseTrackerEvent, SimulatedWheelEvent as TS$SimulatedWheelEvent, ScrollMouseTrackerEvent as TS$ScrollMouseTrackerEvent, StopMouseTrackerEvent as TS$StopMouseTrackerEvent, PointerMouseTrackerEvent as TS$PointerMouseTrackerEvent, EnterLeaveMouseTrackerEvent as TS$EnterLeaveMouseTrackerEvent, ReleaseMouseTrackerEvent as TS$ReleaseMouseTrackerEvent, NonPrimaryPressMouseTrackerEvent as TS$NonPrimaryPressMouseTrackerEvent, ClickMouseTrackerEvent as TS$ClickMouseTrackerEvent, DblClickMouseTrackerEvent as TS$DblClickMouseTrackerEvent, DragMouseTrackerEvent as TS$DragMouseTrackerEvent, DragEndMouseTrackerEvent as TS$DragEndMouseTrackerEvent, PinchMouseTrackerEvent as TS$PinchMouseTrackerEvent, PointerType as TS$PointerType, EventPhase as TS$EventPhase, WheelDeltaMode as TS$WheelDeltaMode } from "../src/types/mousetracker-events";
+import { ButtonEventMap as TS$ButtonEventMap, TiledImageEventMap as TS$TiledImageEventMap, TileSourceEventMap as TS$TileSourceEventMap, ViewerEventMap as TS$ViewerEventMap, WorldEventMap as TS$WorldEventMap, OSDEvent as TS$OSDEvent, ButtonEvent as TS$ButtonEvent, TiledImageEvent as TS$TiledImageEvent, CompositeOperationChangeTiledImageEvent as TS$CompositeOperationChangeTiledImageEvent, FullyLoadedChangeTiledImageEvent as TS$FullyLoadedChangeTiledImageEvent, OpacityChangeTiledImageEvent as TS$OpacityChangeTiledImageEvent, TileSourceEvent as TS$TileSourceEvent, OpenFailedTileSourceEvent as TS$OpenFailedTileSourceEvent, ReadyTileSourceEvent as TS$ReadyTileSourceEvent, ViewerEvent as TS$ViewerEvent, AddItemFailedEvent as TS$AddItemFailedEvent, AddOverlayEvent as TS$AddOverlayEvent, AfterResizeEvent as TS$AfterResizeEvent, CanvasOriginalEvent as TS$CanvasOriginalEvent, CanvasOriginalKeyEvent as TS$CanvasOriginalKeyEvent, CanvasOriginalPointerEvent as TS$CanvasOriginalPointerEvent, CanvasTrackerEvent as TS$CanvasTrackerEvent, CanvasEvent as TS$CanvasEvent, CanvasClickEvent as TS$CanvasClickEvent, CanvasContextMenuEvent as TS$CanvasContextMenuEvent, CanvasCooperativeGestureEvent as TS$CanvasCooperativeGestureEvent, CanvasDoubleClickEvent as TS$CanvasDoubleClickEvent, CanvasDragEvent as TS$CanvasDragEvent, CanvasEnterExitEvent as TS$CanvasEnterExitEvent, CanvasKeyEvent as TS$CanvasKeyEvent, CanvasNonPrimaryButtonEvent as TS$CanvasNonPrimaryButtonEvent, CanvasPinchEvent as TS$CanvasPinchEvent, CanvasPressEvent as TS$CanvasPressEvent, CanvasReleaseEvent as TS$CanvasReleaseEvent, CanvasScrollEvent as TS$CanvasScrollEvent, ConstrainEvent as TS$ConstrainEvent, ContainerEvent as TS$ContainerEvent, ControlsEnabledEvent as TS$ControlsEnabledEvent, ControlsFadeEvent as TS$ControlsFadeEvent, DrawerErrorEvent as TS$DrawerErrorEvent, FlipEvent as TS$FlipEvent, FullPageEvent as TS$FullPageEvent, FullScreenEvent as TS$FullScreenEvent, FullyLoadedChangeEvent as TS$FullyLoadedChangeEvent, HomeEvent as TS$HomeEvent, JobQueueFullEvent as TS$JobQueueFullEvent, KeyboardEnabledEvent as TS$KeyboardEnabledEvent, MouseEnabledEvent as TS$MouseEnabledEvent, NavigatorEvent as TS$NavigatorEvent, NavigatorClickEvent as TS$NavigatorClickEvent, NavigatorDragEvent as TS$NavigatorDragEvent, NavigatorScrollEvent as TS$NavigatorScrollEvent, OpenEvent as TS$OpenEvent, OpenFailedEvent as TS$OpenFailedEvent, PageEvent as TS$PageEvent, PanEvent as TS$PanEvent, PreFullPageEvent as TS$PreFullPageEvent, PreFullScreenEvent as TS$PreFullScreenEvent, RemoveOverlayEvent as TS$RemoveOverlayEvent, ResetSizeEvent as TS$ResetSizeEvent, ResizeEvent as TS$ResizeEvent, RotateEvent as TS$RotateEvent, TileEvent as TS$TileEvent, TileDrawingEvent as TS$TileDrawingEvent, TiledImageDrawnEvent as TS$TiledImageDrawnEvent, TileInvalidatedEvent as TS$TileInvalidatedEvent, TileLoadFailedEvent as TS$TileLoadFailedEvent, TileLoadedEvent as TS$TileLoadedEvent, TileUnloadedEvent as TS$TileUnloadedEvent, UpdateLevelEvent as TS$UpdateLevelEvent, UpdateOverlayEvent as TS$UpdateOverlayEvent, VisibleEvent as TS$VisibleEvent, ZoomEvent as TS$ZoomEvent, WebGLContextRecoveredEvent as TS$WebGLContextRecoveredEvent, WebGLContextRecoveryFailedEvent as TS$WebGLContextRecoveryFailedEvent, WorldEvent as TS$WorldEvent, AddItemWorldEvent as TS$AddItemWorldEvent, ItemIndexChangeWorldEvent as TS$ItemIndexChangeWorldEvent, RemoveItemWorldEvent as TS$RemoveItemWorldEvent } from "../src/types/events";
 
-    const DEFAULT_SETTINGS: Options;
+declare namespace OpenSeadragon {
+    var Browser: typeof TS$Browser;
+    type Browser = TS$Browser;
+    var pixelDensityRatio: typeof TS$pixelDensityRatio;
+    var supportsAddEventListener: typeof TS$supportsAddEventListener;
+    var supportsCanvas: typeof TS$supportsCanvas;
+    var supportsEventListenerOptions: typeof TS$supportsEventListenerOptions;
+    var supportsRemoveEventListener: typeof TS$supportsRemoveEventListener;
+    var version: typeof TS$version;
+    var addEvent: typeof TS$addEvent;
+    var removeEvent: typeof TS$removeEvent;
 
     var wasmStatus: typeof TS$wasmStatus;
     type WasmStatus = TS$WasmStatus;
@@ -83,50 +91,16 @@ declare namespace OpenSeadragon {
     var OverlayRotationMode: typeof TS$OverlayRotationMode;
     type OverlayRotationMode = TS$OverlayRotationMode;
 
-    const pixelDensityRatio: number;
-
     var Placement: typeof TS$Placement;
     type Placement = TS$Placement;
     type PlacementProperties = TS$PlacementProperties;
 
-    const supportsAddEventListener: boolean;
-
-    const supportsCanvas: boolean;
-
-    const supportsEventListenerOptions: boolean;
-
-    const supportsRemoveEventListener: boolean;
-
-    const version: {
-        versionStr: string;
-        major: number;
-        minor: number;
-        revision: number;
-    };
-
-    function addEvent(
-        element: EventTarget | string,
-        eventName: string,
-        handler: (event: Event) => void,
-        useCapture?:
-            | boolean
-            | { capture?: boolean; passive?: boolean; once?: boolean },
-    ): void;
-
     var getString: typeof TS$getString;
-
-    // (missing jquery functions)
-
-    function removeEvent(
-        element: EventTarget | string,
-        eventName: string,
-        handler: EventHandler<any>,
-        useCapture?: boolean | { capture?: boolean },
-    ): void;
 
     var setString: typeof TS$setString;
 
     // The namespace utilities (src/util/), attached by src/openseadragon.ts.
+    var DEFAULT_SETTINGS: typeof TS$DEFAULT_SETTINGS;
     var extend: typeof TS$extend;
     var freezeObject: typeof TS$freezeObject;
     var isArray: typeof TS$isArray;
@@ -191,253 +165,19 @@ declare namespace OpenSeadragon {
     var indexOf: typeof TS$indexOf;
     var now: typeof TS$now;
     var trace: typeof TS$trace;
-    interface GestureSettings {
-        dragToPan?: boolean;
-        scrollToZoom?: boolean;
-        clickToZoom?: boolean;
-        dblClickToZoom?: boolean;
-        dblClickDragToZoom?: boolean;
-        pinchToZoom?: boolean;
-        zoomToRefPoint?: boolean;
-        flickEnabled?: boolean;
-        flickMinSpeed?: number;
-        flickMomentum?: number;
-        pinchRotate?: boolean;
-    }
-
-    interface NavImagesValues {
-        REST: string;
-        GROUP: string;
-        HOVER: string;
-        DOWN: string;
-    }
-
-    interface NavImages {
-        zoomIn: NavImagesValues;
-        zoomOut: NavImagesValues;
-        home: NavImagesValues;
-        fullpage: NavImagesValues;
-        rotateleft: NavImagesValues;
-        rotateright: NavImagesValues;
-        flip: NavImagesValues;
-        previous: NavImagesValues;
-        next: NavImagesValues;
-    }
-
-    type DrawerType = "auto" | "html" | "canvas" | "webgl";
-    type DrawerConstructor = new (
-        options: DrawerConstructorParameters,
-    ) => DrawerBase;
+    type GestureSettings = TS$GestureSettings;
+    type NavImagesValues = TS$NavImagesValues;
+    type NavImages = TS$NavImages;
+    type DrawerType = TS$DrawerType;
+    type DrawerConstructor = TS$DrawerConstructor;
+    type Options = TS$Options;
+    type DrawerOptions = TS$DrawerOptions;
+    type Issue = TS$Issue;
+    type ImageOptions = TS$ImageOptions;
+    type TileSourceSpecifier = TS$TileSourceSpecifier;
+    type SimpleImageOptions = TS$SimpleImageOptions;
     type TypeConverter<TIn = any, TOut = any> = TS$TypeConverter<TIn, TOut>;
     type TypeDestructor<TIn = any, TOut = any> = TS$TypeDestructor<TIn, TOut>;
-
-    interface Options {
-        id?: string;
-        element?: HTMLElement;
-        tileSources?:
-            | string
-            | TileSourceOptions
-            | {
-                  type: string;
-                  levels?: Array<{
-                      url: string;
-                      height: number;
-                      width: number;
-                  }>;
-              }
-            | {
-                  Image: {
-                      xmlns?: string;
-                      Url: string;
-                      Format: string;
-                      Overlap: string;
-                      TileSize: string;
-                      Size: {
-                          Width: string;
-                          Height: string;
-                      };
-                  };
-              }
-            | Array<string | TileSource | { type: "openstreetmaps" }>
-            | (() => string)
-            | { getTileUrl: (level: number, x: number, y: number) => string };
-        tabIndex?: number;
-        overlays?: any[];
-        toolbar?: string | HTMLElement;
-        xmlPath?: string;
-        prefixUrl?: string;
-        buttonColors?: { background?: string; icon?: string };
-        navImages?: Partial<NavImages>;
-        debugMode?: boolean;
-        debugGridColor?: string | string[];
-        silenceMultiImageWarnings?: boolean;
-        blendTime?: number;
-        alwaysBlend?: boolean;
-        autoHideControls?: boolean;
-        immediateRender?: boolean;
-        defaultZoomLevel?: number;
-        drawer?:
-            | DrawerType
-            | DrawerConstructor
-            | Array<DrawerType | DrawerConstructor>;
-        drawerOptions?: DrawerOptions;
-        opacity?: number;
-        preload?: boolean;
-        compositeOperation?:
-            | "source-over"
-            | "source-atop"
-            | "source-in"
-            | "source-out"
-            | "destination-over"
-            | "destination-atop"
-            | "destination-in"
-            | "destination-out"
-            | "lighter"
-            | "copy"
-            | "xor"
-            | "multiply"
-            | "screen"
-            | "overlay"
-            | "darken"
-            | "lighten"
-            | "color-dodge"
-            | "color-burn"
-            | "hard-light"
-            | "soft-light"
-            | "difference"
-            | "exclusion"
-            | "hue"
-            | "saturation"
-            | "color"
-            | "luminosity";
-        imageSmoothingEnabled?: boolean;
-        placeholderFillStyle?: string | CanvasGradient | CanvasPattern;
-        subPixelRoundingForTransparency?: object;
-        degrees?: number;
-        flipped?: boolean;
-        overlayPreserveContentDirection?: boolean;
-        minZoomLevel?: number;
-        maxZoomLevel?: number;
-        homeFillsViewer?: boolean;
-        panHorizontal?: boolean;
-        panVertical?: boolean;
-        constrainDuringPan?: boolean;
-        wrapHorizontal?: boolean;
-        wrapVertical?: boolean;
-        minZoomImageRatio?: number;
-        maxZoomPixelRatio?: number;
-        smoothTileEdgesMinZoom?: number;
-        iOSDevice?: boolean;
-        autoResize?: boolean;
-        preserveImageSizeOnResize?: boolean;
-        minScrollDeltaTime?: number;
-        rotationIncrement?: number;
-        maxTilesPerFrame?: number;
-        discardLevelsBelowDownsampleRatio?: number;
-        pixelsPerWheelLine?: number;
-        pixelsPerArrowPress?: number;
-        visibilityRatio?: number;
-        viewportMargins?: object;
-        imageLoaderLimit?: number;
-        clickTimeThreshold?: number;
-        clickDistThreshold?: number;
-        dblClickTimeThreshold?: number;
-        dblClickDistThreshold?: number;
-        springStiffness?: number;
-        animationTime?: number;
-        loadDestinationTilesOnAnimation?: boolean;
-        cooperativeGestures?: boolean;
-        gestureSettingsMouse?: GestureSettings;
-        gestureSettingsTouch?: GestureSettings;
-        gestureSettingsPen?: GestureSettings;
-        gestureSettingsUnknown?: GestureSettings;
-        zoomPerClick?: number;
-        zoomPerScroll?: number;
-        zoomPerDblClickDrag?: number;
-        zoomPerSecond?: number;
-        showNavigator?: boolean;
-        navigatorElement?: HTMLElement;
-        navigatorId?: string;
-        navigatorPosition?:
-            | "TOP_LEFT"
-            | "TOP_RIGHT"
-            | "BOTTOM_LEFT"
-            | "BOTTOM_RIGHT"
-            | "ABSOLUTE";
-        navigatorSizeRatio?: number;
-        navigatorMaintainSizeRatio?: boolean;
-        navigatorTop?: number | string;
-        navigatorLeft?: number | string;
-        navigatorHeight?: number | string;
-        navigatorWidth?: number | string;
-        navigatorAutoFade?: boolean;
-        navigatorRotate?: boolean;
-        navigatorBackground?: string;
-        navigatorOpacity?: number;
-        navigatorBorderColor?: string;
-        navigatorDisplayRegionColor?: string;
-        navigatorDrawer?: string | string[];
-        controlsFadeDelay?: number;
-        controlsFadeLength?: number;
-        maxImageCacheCount?: number;
-        wasm?: WasmMode;
-        wasmUrl?: string | null;
-        timeout?: number;
-        tileRetryMax?: number;
-        tileRetryDelay?: number;
-        /**
-         * @deprecated Use the `drawer` option to specify preferred renderer.
-         */
-        useCanvas?: boolean;
-        minPixelRatio?: number;
-        mouseNavEnabled?: boolean;
-        keyboardNavEnabled?: boolean;
-        showNavigationControl?: boolean;
-        navigationControlAnchor?: ControlAnchor;
-        showZoomControl?: boolean;
-        showHomeControl?: boolean;
-        showFullPageControl?: boolean;
-        showRotationControl?: boolean;
-        showFlipControl?: boolean;
-        showSequenceControl?: boolean;
-        sequenceControlAnchor?: ControlAnchor;
-        navPrevNextWrap?: boolean;
-        zoomInButton?: string | Element;
-        zoomOutButton?: string | Element;
-        homeButton?: string | Element;
-        fullPageButton?: string | Element;
-        rotateLeftButton?: string | Element;
-        rotateRightButton?: string | Element;
-        previousButton?: string | Element;
-        nextButton?: string | Element;
-        sequenceMode?: boolean;
-        /**
-         * If sequenceMode is true, display this page initially.
-         * @default 0
-         */
-        initialPage?: number;
-        preserveViewport?: boolean;
-        preserveOverlays?: boolean;
-        showReferenceStrip?: boolean;
-        referenceStripScroll?: string;
-        referenceStripElement?: HTMLElement;
-        referenceStripHeight?: number;
-        referenceStripWidth?: number;
-        referenceStripPosition?: string;
-        referenceStripSizeRatio?: number;
-        collectionMode?: boolean;
-        collectionRows?: number;
-        collectionColumns?: number;
-        collectionLayout?: "horizontal" | "vertical";
-        collectionTileSize?: number;
-        collectionTileMargin?: number;
-        crossOriginPolicy?: "Anonymous" | "use-credentials" | false;
-        ajaxWithCredentials?: boolean;
-        loadTilesWithAjax?: boolean;
-        ajaxHeaders?: object;
-        splitHashDataForPost?: boolean;
-        callTileLoadedWithCachedData?: boolean;
-    }
 
     type TileSourceOptions = TS$TileSourceOptions;
 
@@ -477,14 +217,6 @@ declare namespace OpenSeadragon {
     type BaseDrawerOptions = TS$BaseDrawerOptions;
     type DrawerConstructorParameters = TS$DrawerConstructorParameters;
     type WebGLDrawerOptions = TS$WebGLDrawerOptions;
-
-    interface DrawerOptions {
-        webgl?: WebGLDrawerOptions;
-        canvas?: BaseDrawerOptions;
-        html?: BaseDrawerOptions;
-        custom?: BaseDrawerOptions;
-        [key: string]: BaseDrawerOptions | undefined;
-    }
 
     var DrawerBase: typeof TS$DrawerBase;
     type DrawerBase = TS$DrawerBase;
@@ -537,44 +269,26 @@ declare namespace OpenSeadragon {
 
     var Mat3: typeof TS$Mat3;
     type Mat3 = TS$Mat3;
-
-    interface MouseTrackerOptions {
-        element: Element | string;
-        startDisabled?: boolean;
-        clickTimeThreshold?: number;
-        clickDistThreshold?: number;
-        dblClickTimeThreshold?: number;
-        dblClickDistThreshold?: number;
-        stopDelay?: number;
-        userData?: unknown;
-        cooperativeGestureHandling?: boolean;
-
-        preProcessEventHandler?: EventHandler<PreProcessMouseTrackerEvent>;
-        keyDownHandler?: EventHandler<KeyMouseTrackerEvent>;
-        keyUpHandler?: EventHandler<KeyMouseTrackerEvent>;
-        keyHandler?: EventHandler<KeyMouseTrackerEvent>;
-        focusHandler?: EventHandler<MouseTrackerEvent<FocusEvent>>;
-        blurHandler?: EventHandler<MouseTrackerEvent<FocusEvent>>;
-        contextMenuHandler?: EventHandler<ContextMenuMouseTrackerEvent>;
-        scrollHandler?: EventHandler<ScrollMouseTrackerEvent>;
-        enterHandler?: EventHandler<EnterLeaveMouseTrackerEvent>;
-        /** @deprecated use leaveHandler instead */
-        exitHandler?: EventHandler<EnterLeaveMouseTrackerEvent>;
-        leaveHandler?: EventHandler<EnterLeaveMouseTrackerEvent>;
-        overHandler?: EventHandler<EnterLeaveMouseTrackerEvent>;
-        outHandler?: EventHandler<EnterLeaveMouseTrackerEvent>;
-        pressHandler?: EventHandler<PointerMouseTrackerEvent>;
-        releaseHandler?: EventHandler<ReleaseMouseTrackerEvent>;
-        nonPrimaryPressHandler?: EventHandler<NonPrimaryPressMouseTrackerEvent>;
-        nonPrimaryReleaseHandler?: EventHandler<NonPrimaryPressMouseTrackerEvent>;
-        moveHandler?: EventHandler<PointerMouseTrackerEvent>;
-        clickHandler?: EventHandler<ClickMouseTrackerEvent>;
-        dblClickHandler?: EventHandler<DblClickMouseTrackerEvent>;
-        dragHandler?: EventHandler<DragMouseTrackerEvent>;
-        dragEndHandler?: EventHandler<DragEndMouseTrackerEvent>;
-        pinchHandler?: EventHandler<PinchMouseTrackerEvent>;
-        stopHandler?: EventHandler<StopMouseTrackerEvent>;
-    }
+    type MouseTrackerOptions = TS$MouseTrackerOptions;
+    type MouseTrackerEvent<T> = TS$MouseTrackerEvent<T>;
+    type PreProcessMouseTrackerEvent = TS$PreProcessMouseTrackerEvent;
+    type KeyMouseTrackerEvent = TS$KeyMouseTrackerEvent;
+    type ContextMenuMouseTrackerEvent = TS$ContextMenuMouseTrackerEvent;
+    type SimulatedWheelEvent = TS$SimulatedWheelEvent;
+    type ScrollMouseTrackerEvent = TS$ScrollMouseTrackerEvent;
+    type StopMouseTrackerEvent = TS$StopMouseTrackerEvent;
+    type PointerMouseTrackerEvent = TS$PointerMouseTrackerEvent;
+    type EnterLeaveMouseTrackerEvent = TS$EnterLeaveMouseTrackerEvent;
+    type ReleaseMouseTrackerEvent = TS$ReleaseMouseTrackerEvent;
+    type NonPrimaryPressMouseTrackerEvent = TS$NonPrimaryPressMouseTrackerEvent;
+    type ClickMouseTrackerEvent = TS$ClickMouseTrackerEvent;
+    type DblClickMouseTrackerEvent = TS$DblClickMouseTrackerEvent;
+    type DragMouseTrackerEvent = TS$DragMouseTrackerEvent;
+    type DragEndMouseTrackerEvent = TS$DragEndMouseTrackerEvent;
+    type PinchMouseTrackerEvent = TS$PinchMouseTrackerEvent;
+    type PointerType = TS$PointerType;
+    type EventPhase = TS$EventPhase;
+    type WheelDeltaMode = TS$WheelDeltaMode;
 
     var MouseTracker: typeof TS$MouseTracker;
     type MouseTracker = TS$MouseTracker;
@@ -627,8 +341,6 @@ declare namespace OpenSeadragon {
     type TiledImageInitOptions = TS$TiledImageInitOptions;
     type DrawTileInfo = TS$DrawTileInfo;
 
-    type Issue = "webgl";
-
     type ConfigureOptions = TS$ConfigureOptions;
 
     var TileSource: typeof TS$TileSource;
@@ -638,44 +350,9 @@ declare namespace OpenSeadragon {
     type TmsTileSource = TS$TmsTileSource;
     type TmsTileSourceOptions = TS$TmsTileSourceOptions;
 
-    interface ImageOptions {
-        index?: number;
-        replace?: boolean;
-        x?: number;
-        y?: number;
-        width?: number;
-        height?: number;
-        fitBounds?: Rect;
-        fitBoundsPlacement?: Placement;
-        clip?: Rect;
-        opacity?: number;
-        preload?: boolean;
-        zombieCache?: boolean;
-        degrees?: number;
-        flipped?: boolean;
-        compositeOperation?: string;
-        crossOriginPolicy?: string;
-        ajaxWithCredentials?: boolean;
-        loadTilesWithAjax?: boolean;
-        ajaxHeaders?: object;
-        success?: (event: Event) => void;
-        error?: (error: Error) => void;
-        collectionImmediately?: boolean;
-        placeholderFillStyle?: string | CanvasGradient | CanvasPattern;
-    }
-
-    interface TileSourceSpecifier extends ImageOptions {
-        tileSource: string | object;
-    }
-
-    interface SimpleImageOptions extends ImageOptions {
-        url: string;
-    }
-
     var Viewer: typeof TS$Viewer;
     type Viewer = TS$Viewer;
     type RequestDrawerOptions = TS$RequestDrawerOptions;
-
 
     var Viewport: typeof TS$Viewport;
     type Viewport = TS$Viewport;
@@ -696,716 +373,85 @@ declare namespace OpenSeadragon {
 
     type EventHandler<T> = TS$EventHandler<T>;
     type AsyncEventHandler<T> = TS$AsyncEventHandler<T>;
-
-    interface ButtonEventMap {
-        blur: ButtonEvent<FocusEvent>;
-        click: ButtonEvent<
-            MouseEvent | TouchEvent | PointerEvent | KeyboardEvent
-        >;
-        enter: ButtonEvent<MouseEvent | TouchEvent | PointerEvent>;
-        exit: ButtonEvent<MouseEvent | TouchEvent | PointerEvent>;
-        focus: ButtonEvent<FocusEvent>;
-        press: ButtonEvent<MouseEvent | TouchEvent | PointerEvent>;
-        release: ButtonEvent<
-            MouseEvent | TouchEvent | PointerEvent | KeyboardEvent
-        >;
-    }
-
-    interface TiledImageEventMap {
-        "bounds-change": TiledImageEvent;
-        "clip-change": TiledImageEvent;
-        "composite-operation-change": CompositeOperationChangeTiledImageEvent;
-        "fully-loaded-change": FullyLoadedChangeTiledImageEvent;
-        "opacity-change": OpacityChangeTiledImageEvent;
-    }
-
-    interface TileSourceEventMap {
-        "open-failed": OpenFailedTileSourceEvent;
-        ready: ReadyTileSourceEvent;
-    }
-
-    interface ViewerEventMap {
-        "add-item-failed": AddItemFailedEvent;
-        "add-overlay": AddOverlayEvent;
-        "after-resize": AfterResizeEvent;
-        animation: ViewerEvent;
-        "animation-finish": ViewerEvent;
-        "animation-start": ViewerEvent;
-        "before-destroy": ViewerEvent;
-        "canvas-blur": CanvasTrackerEvent;
-        "canvas-click": CanvasClickEvent;
-        "canvas-contextmenu": CanvasContextMenuEvent;
-        "canvas-cooperative-gesture": CanvasCooperativeGestureEvent;
-        "canvas-double-click": CanvasDoubleClickEvent;
-        "canvas-drag": CanvasDragEvent;
-        "canvas-drag-end": Omit<CanvasDragEvent, "delta">;
-        "canvas-enter": CanvasEnterExitEvent;
-        "canvas-exit": CanvasEnterExitEvent;
-        "canvas-focus": CanvasTrackerEvent;
-        "canvas-key": CanvasKeyEvent;
-        "canvas-key-press": CanvasOriginalKeyEvent;
-        "canvas-nonprimary-press": CanvasNonPrimaryButtonEvent;
-        "canvas-nonprimary-release": CanvasNonPrimaryButtonEvent;
-        "canvas-pinch": CanvasPinchEvent;
-        "canvas-press": CanvasPressEvent;
-        "canvas-release": CanvasReleaseEvent;
-        "canvas-scroll": CanvasScrollEvent;
-        "clear-overlay": ViewerEvent;
-        close: ViewerEvent;
-        constrain: ConstrainEvent;
-        "container-enter": ContainerEvent;
-        "container-exit": ContainerEvent;
-        "controls-enabled": ControlsEnabledEvent;
-        "controls-fade": ControlsFadeEvent;
-        destroy: ViewerEvent;
-        "drawer-error": DrawerErrorEvent;
-        flip: FlipEvent;
-        "full-page": FullPageEvent;
-        "full-screen": FullScreenEvent;
-        "fully-loaded-change": FullyLoadedChangeEvent;
-        home: HomeEvent;
-        "job-queue-full": JobQueueFullEvent;
-        "keyboard-enabled": KeyboardEnabledEvent;
-        "mouse-enabled": MouseEnabledEvent;
-        "navigator-click": NavigatorClickEvent;
-        "navigator-drag": NavigatorDragEvent;
-        "navigator-scroll": NavigatorScrollEvent;
-        open: OpenEvent;
-        "open-failed": OpenFailedEvent;
-        page: PageEvent;
-        pan: PanEvent;
-        "pre-full-page": PreFullPageEvent;
-        "pre-full-screen": PreFullScreenEvent;
-        "remove-overlay": RemoveOverlayEvent;
-        "reset-size": ResetSizeEvent;
-        resize: ResizeEvent;
-        rotate: RotateEvent;
-        "tile-drawing": TileDrawingEvent;
-        "tile-drawn": TileEvent;
-        "tile-invalidated": TileInvalidatedEvent;
-        "tile-load-failed": TileLoadFailedEvent;
-        "tile-loaded": TileLoadedEvent;
-        "tile-unloaded": TileUnloadedEvent;
-        "tiled-image-drawn": TiledImageDrawnEvent;
-        "update-level": UpdateLevelEvent;
-        "update-overlay": UpdateOverlayEvent;
-        "update-tile": TileEvent;
-        "update-viewport": ViewerEvent;
-        "viewport-change": ViewerEvent;
-        visible: VisibleEvent;
-        "webgl-context-recovered": WebGLContextRecoveredEvent;
-        "webgl-context-recovery-failed": WebGLContextRecoveryFailedEvent;
-        zoom: ZoomEvent;
-    }
-
-    interface WorldEventMap {
-        "add-item": AddItemWorldEvent;
-        "item-index-change": ItemIndexChangeWorldEvent;
-        "metrics-change": WorldEvent;
-        "remove-item": RemoveItemWorldEvent;
-    }
-
-    interface OSDEvent<T extends EventSource> {
-        eventSource: T;
-        userData: unknown;
-        stopPropagation?: boolean | (() => boolean);
-    }
-
-    interface ButtonEvent<T extends UIEvent> extends OSDEvent<Button> {
-        originalEvent: T;
-    }
-
-    // -- TILED IMAGE EVENTS --
-    interface TiledImageEvent extends OSDEvent<TiledImage> {}
-
-    interface CompositeOperationChangeTiledImageEvent extends TiledImageEvent {
-        compositeOperation: string;
-    }
-
-    interface FullyLoadedChangeTiledImageEvent extends TiledImageEvent {
-        fullyLoaded: boolean;
-    }
-
-    interface OpacityChangeTiledImageEvent extends TiledImageEvent {
-        opacity: number;
-    }
-
-    // -- TILE SOURCE EVENTS --
-    interface TileSourceEvent extends OSDEvent<TileSource> {}
-
-    interface OpenFailedTileSourceEvent extends TileSourceEvent {
-        message: string;
-        source: string;
-        postData?: string;
-        status?: number;
-    }
-
-    interface ReadyTileSourceEvent extends TileSourceEvent {
-        tileSource: TileSource;
-    }
-
-    // -- VIEWER EVENTS --
-    interface ViewerEvent extends OSDEvent<Viewer> {}
-
-    interface AddItemFailedEvent extends ViewerEvent {
-        message: string;
-        source: string;
-        options: object;
-    }
-
-    interface AddOverlayEvent extends ViewerEvent {
-        element: HTMLElement;
-        location: Point | Rect;
-        placement: Placement;
-    }
-
-    interface AfterResizeEvent extends ViewerEvent {
-        newContainerSize: Point;
-        maintain: boolean;
-    }
-
-    interface CanvasOriginalEvent extends ViewerEvent {
-        originalEvent: Event;
-    }
-
-    interface CanvasOriginalKeyEvent extends ViewerEvent {
-        originalEvent: KeyboardEvent;
-    }
-
-    interface CanvasOriginalPointerEvent extends ViewerEvent {
-        originalEvent: MouseEvent | PointerEvent | TouchEvent;
-    }
-
-    interface CanvasTrackerEvent extends CanvasOriginalEvent {
-        tracker: MouseTracker;
-    }
-
-    interface CanvasEvent extends CanvasTrackerEvent {
-        position: Point;
-    }
-
-    interface CanvasClickEvent extends CanvasEvent {
-        quick: boolean;
-        shift: boolean;
-        originalTarget: HTMLElement;
-        preventDefaultAction: boolean;
-    }
-
-    interface CanvasContextMenuEvent extends CanvasEvent {
-        preventDefault: boolean;
-    }
-
-    interface CanvasCooperativeGestureEvent extends CanvasEvent {
-        pointerType: PointerType;
-        gesture: "drag" | "scroll";
-        message: string;
-        preventDefaultAction: boolean;
-    }
-
-    interface CanvasDoubleClickEvent extends CanvasEvent {
-        shift: boolean;
-        preventDefaultAction: boolean;
-    }
-
-    interface CanvasDragEvent extends CanvasEvent {
-        pointerType: PointerType;
-        delta: Point;
-        speed: number;
-        direction: number;
-        shift: boolean;
-        preventDefaultAction: boolean;
-    }
-
-    interface CanvasEnterExitEvent extends CanvasEvent {
-        pointerType: PointerType;
-        buttons: number;
-        pointers: number;
-        insideElementPressed: boolean;
-        /**
-         * @deprecated Use `buttons` instead
-         */
-        buttonDownAny: boolean;
-    }
-
-    interface CanvasKeyEvent extends CanvasOriginalKeyEvent {
-        preventDefaultAction: boolean;
-        preventVerticalPan: boolean;
-        preventHorizontalPan: boolean;
-    }
-
-    interface CanvasNonPrimaryButtonEvent extends CanvasEvent {
-        pointerType: PointerType;
-        button: number;
-        buttons: number;
-        originalEvent: MouseEvent | PointerEvent;
-    }
-
-    interface CanvasPinchEvent extends CanvasTrackerEvent {
-        pointerType: PointerType;
-        gesturePoints: GesturePoint[];
-        lastCenter: Point;
-        center: Point;
-        lastDistance: number;
-        distance: number;
-        shift: boolean;
-        preventDefaultPanAction: boolean;
-        preventDefaultZoomAction: boolean;
-        preventDefaultRotateAction: boolean;
-    }
-
-    interface CanvasPressEvent extends CanvasEvent {
-        pointerType: PointerType;
-    }
-
-    interface CanvasReleaseEvent extends CanvasPressEvent {
-        insideElementPressed: boolean;
-        insideElementReleased: boolean;
-    }
-
-    interface CanvasScrollEvent extends CanvasEvent {
-        scroll: number;
-        shift: boolean;
-        preventDefaultAction: boolean;
-        preventDefault: boolean;
-    }
-
-    interface ConstrainEvent extends ViewerEvent {
-        immediately: boolean;
-    }
-
-    interface ContainerEvent extends ViewerEvent {
-        tracker: MouseTracker;
-        pointerType: PointerType;
-        position: Point;
-        buttons: number;
-        pointers: number;
-        insideElementPressed: boolean;
-        /**
-         * @deprecated Use `buttons` instead
-         */
-        buttonDownAny: boolean;
-        originalEvent: MouseEvent | PointerEvent | TouchEvent;
-    }
-
-    interface ControlsEnabledEvent extends ViewerEvent {
-        enabled: boolean;
-    }
-
-    interface ControlsFadeEvent extends ViewerEvent {
-        opacity: number;
-    }
-
-    interface DrawerErrorEvent extends ViewerEvent {
-        tiledImage: TiledImage;
-        drawer: DrawerBase;
-        error: string;
-    }
-
-    interface FlipEvent extends ViewerEvent {
-        flipped: boolean;
-    }
-
-    interface FullPageEvent extends ViewerEvent {
-        fullPage: boolean;
-    }
-
-    interface FullScreenEvent extends ViewerEvent {
-        fullScreen: boolean;
-    }
-
-    interface FullyLoadedChangeEvent extends ViewerEvent {
-        fullyLoaded: boolean;
-    }
-
-    interface HomeEvent extends ViewerEvent {
-        immediately: boolean;
-    }
-
-    interface JobQueueFullEvent extends TileEvent {
-        time: number;
-    }
-
-    interface KeyboardEnabledEvent extends ViewerEvent {
-        enabled: boolean;
-    }
-
-    interface MouseEnabledEvent extends ViewerEvent {
-        enabled: boolean;
-    }
-
-    interface NavigatorEvent extends ViewerEvent {
-        tracker: MouseTracker;
-        position: Point;
-        shift: boolean;
-        originalEvent: MouseEvent | PointerEvent | TouchEvent;
-    }
-
-    interface NavigatorClickEvent extends NavigatorEvent {
-        quick: boolean;
-        preventDefaultAction: boolean;
-    }
-
-    interface NavigatorDragEvent extends NavigatorEvent {
-        delta: Point;
-        speed: number;
-        direction: number;
-        preventDefaultAction: boolean;
-    }
-
-    interface NavigatorScrollEvent extends NavigatorEvent {
-        scroll: number;
-        preventDefault: boolean;
-    }
-
-    interface OpenEvent extends ViewerEvent {
-        source: TileSource;
-    }
-
-    interface OpenFailedEvent extends OpenEvent {
-        message: string;
-        status?: number;
-    }
-
-    interface PageEvent extends ViewerEvent {
-        page: number;
-    }
-
-    interface PanEvent extends ViewerEvent {
-        center: Point;
-        immediately: boolean;
-    }
-
-    interface PreFullPageEvent extends ViewerEvent {
-        fullPage: boolean;
-        preventDefaultAction: boolean;
-    }
-
-    interface PreFullScreenEvent extends ViewerEvent {
-        fullScreen: boolean;
-        preventDefaultAction: boolean;
-    }
-
-    interface RemoveOverlayEvent extends ViewerEvent {
-        element: HTMLElement;
-    }
-
-    interface ResetSizeEvent extends ViewerEvent {
-        contentSize: Point;
-        contentBounds: Rect;
-        homeBounds: Rect;
-        contentFactor: number;
-    }
-
-    interface ResizeEvent extends ViewerEvent {
-        newContainerSize: Point;
-        maintain: boolean;
-    }
-
-    interface RotateEvent extends ViewerEvent {
-        degrees: number;
-        immediately: boolean;
-        pivot: Point;
-    }
-
-    interface TileEvent extends ViewerEvent {
-        tile: Tile;
-        tiledImage: TiledImage;
-    }
-
-    interface TileDrawingEvent extends TileEvent {
-        context: CanvasRenderingContext2D;
-        rendered: CanvasRenderingContext2D;
-    }
-
-    interface TiledImageDrawnEvent extends ViewerEvent {
-        tiledImage: TiledImage;
-        tiles: Tile[];
-    }
-
-    interface TileInvalidatedEvent extends TileEvent {
-        outdated: () => Promise<boolean>;
-        getData: (type: string) => Promise<any>;
-        setData: (data: any, type: string) => Promise<undefined>;
-        resetData: () => void;
-    }
-
-    interface TileLoadFailedEvent extends TileEvent {
-        time: number;
-        message: string;
-        tileRequest: XMLHttpRequest;
-        tries: number;
-        maxReached: boolean;
-    }
-
-    interface TileLoadedEvent extends TileEvent {
-        tileRequest: XMLHttpRequest;
-        promise: Promise<unknown>;
-    }
-
-    interface TileUnloadedEvent extends TileEvent {
-        destroyed: boolean;
-    }
-
-    interface UpdateLevelEvent extends ViewerEvent {
-        tiledImage: TiledImage;
-        havedrawn: object;
-        level: object;
-        opacity: object;
-        visibility: object;
-        drawArea: Rect;
-        /**
-         * @deprecated use `drawArea` instead
-         */
-        topleft: object;
-        /**
-         * @deprecated use `drawArea` instead
-         */
-        bottomright: object;
-        currenttime: object;
-        best: object;
-    }
-
-    interface UpdateOverlayEvent extends ViewerEvent {
-        element: HTMLElement;
-        location: Point | Rect;
-        placement: Placement;
-    }
-
-    interface VisibleEvent extends ViewerEvent {
-        visible: boolean;
-    }
-
-    interface ZoomEvent extends ViewerEvent {
-        zoom: number;
-        refPoint: Point;
-        immediately: boolean;
-    }
-
-    interface WebGLContextRecoveredEvent extends ViewerEvent {
-        drawer: WebGLDrawer; // Same instance, context recreated
-        error: Error;
-    }
-
-    interface WebGLContextRecoveryFailedEvent extends ViewerEvent {
-        drawer: WebGLDrawer;
-        canvasDrawer: CanvasDrawer | null;
-        error: Error;
-    }
-
-    // -- WORLD EVENTS --
-    interface WorldEvent extends OSDEvent<World> {}
-
-    interface AddItemWorldEvent extends WorldEvent {
-        item: TiledImage;
-    }
-
-    interface ItemIndexChangeWorldEvent extends WorldEvent {
-        item: TiledImage;
-        previousIndex: number;
-        newIndex: number;
-    }
-
-    interface RemoveItemWorldEvent extends WorldEvent {
-        item: TiledImage;
-    }
-
-    // -- MOUSE TRACKER EVENTS --
-    interface MouseTrackerEvent<T> {
-        eventSource: MouseTracker;
-        originalEvent: T;
-        userData: unknown;
-    }
-
-    interface PreProcessMouseTrackerEvent extends MouseTrackerEvent<
-        | KeyboardEvent
-        | FocusEvent
-        | WheelEvent
-        | SimulatedWheelEvent
-        | MouseEvent
-        | TouchEvent
-        | PointerEvent
-    > {
-        eventPhase: EventPhase;
-        eventType:
-            | "keydown"
-            | "keyup"
-            | "keypress"
-            | "focus"
-            | "blur"
-            | "contextmenu"
-            | "gotpointercapture"
-            | "lostpointercapture"
-            | "pointerenter"
-            | "pointerleave"
-            | "pointerover"
-            | "pointerout"
-            | "pointerdown"
-            | "pointerup"
-            | "pointermove"
-            | "pointercancel"
-            | "wheel"
-            | "click"
-            | "dblclick";
-        pointerType: string;
-        isEmulated: boolean;
-        isStoppable: boolean;
-        isCancelable: boolean;
-        defaultPrevented: boolean;
-        preventDefault: boolean;
-        preventGesture: boolean;
-        stopPropagation: boolean;
-        stopImmediatePropagation: boolean;
-        shouldCapture: boolean;
-        shouldReleaseCapture: boolean;
-    }
-
-    interface KeyMouseTrackerEvent extends MouseTrackerEvent<KeyboardEvent> {
-        keyCode: number;
-        ctrl: boolean;
-        shift: boolean;
-        alt: boolean;
-        meta: boolean;
-        preventDefault: boolean;
-    }
-
-    interface ContextMenuMouseTrackerEvent extends MouseTrackerEvent<
-        MouseEvent | PointerEvent
-    > {
-        position: Point;
-        preventDefault: boolean;
-    }
-
-    interface SimulatedWheelEvent {
-        target: EventTarget;
-        type: "wheel";
-        shiftKey: boolean;
-        clientX: number;
-        clientY: number;
-        pageX: number;
-        pageY: number;
-        deltaMode: WheelDeltaMode;
-        deltaX: number;
-        deltaY: number;
-        deltaZ: number;
-    }
-
-    interface ScrollMouseTrackerEvent extends MouseTrackerEvent<
-        WheelEvent | SimulatedWheelEvent
-    > {
-        pointerType: "mouse";
-        position: Point;
-        scroll: number;
-        shift: boolean;
-        isTouchEvent: false;
-        preventDefault: boolean;
-    }
-
-    interface StopMouseTrackerEvent extends MouseTrackerEvent<
-        MouseEvent | PointerEvent
-    > {
-        pointerType: "mouse";
-        position: Point;
-        /** Combination of bit flags 0: none, 1: primary (or touch contact), 2: secondary, 4: aux (often middle), 8: X1 (often back), 16: X2 (often forward), 32: pen eraser. */
-        buttons: number;
-        /** @deprecated Use `pointerType` and/or `originalEvent` instead */
-        isTouchEvent: false;
-    }
-
-    interface PointerMouseTrackerEvent extends MouseTrackerEvent<
-        MouseEvent | TouchEvent | PointerEvent
-    > {
-        pointerType: PointerType;
-        position: Point;
-        /** Combination of bit flags 0: none, 1: primary (or touch contact), 2: secondary, 4: aux (often middle), 8: X1 (often back), 16: X2 (often forward), 32: pen eraser */
-        buttons: number;
-        /** @deprecated Use `pointerType` and/or `originalEvent` instead */
-        isTouchEvent: boolean;
-    }
-
-    interface EnterLeaveMouseTrackerEvent extends PointerMouseTrackerEvent {
-        pointers: number;
-        insideElementPressed: boolean;
-        buttonDownAny: boolean;
-    }
-
-    interface ReleaseMouseTrackerEvent extends PointerMouseTrackerEvent {
-        insideElementPressed: boolean;
-        insideElementReleased: boolean;
-    }
-
-    interface NonPrimaryPressMouseTrackerEvent extends PointerMouseTrackerEvent {
-        /** -1: none, 0: primary/left, 1: aux/middle, 2: secondary/right, 3: X1/back, 4: X2/forward, 5: pen eraser */
-        button: number;
-    }
-
-    interface ClickMouseTrackerEvent extends MouseTrackerEvent<
-        MouseEvent | TouchEvent | PointerEvent
-    > {
-        pointerType: PointerType;
-        position: Point;
-        quick: boolean;
-        shift: boolean;
-        originalTarget: Element;
-        /** @deprecated Use `pointerType` and/or `originalEvent` instead */
-        isTouchEvent: boolean;
-    }
-
-    interface DblClickMouseTrackerEvent extends MouseTrackerEvent<
-        MouseEvent | TouchEvent | PointerEvent
-    > {
-        pointerType: PointerType;
-        position: Point;
-        shift: boolean;
-        /** @deprecated Use `pointerType` and/or `originalEvent` instead */
-        isTouchEvent: boolean;
-    }
-
-    interface DragMouseTrackerEvent extends MouseTrackerEvent<
-        MouseEvent | TouchEvent | PointerEvent
-    > {
-        pointerType: PointerType;
-        position: Point;
-        /** Combination of bit flags 0: none, 1: primary (or touch contact), 2: secondary, 4: aux (often middle), 8: X1 (often back), 16: X2 (often forward), 32: pen eraser */
-        buttons: number;
-        delta: Point;
-        speed: number;
-        direction: number;
-        shift: boolean;
-        /** @deprecated Use `pointerType` and/or `originalEvent` instead */
-        isTouchEvent: boolean;
-    }
-
-    interface DragEndMouseTrackerEvent extends MouseTrackerEvent<
-        MouseEvent | TouchEvent | PointerEvent
-    > {
-        pointerType: PointerType;
-        position: Point;
-        speed: number;
-        direction: number;
-        shift: boolean;
-        /** @deprecated Use `pointerType` and/or `originalEvent` instead */
-        isTouchEvent: boolean;
-    }
-
-    interface PinchMouseTrackerEvent extends MouseTrackerEvent<
-        MouseEvent | TouchEvent | PointerEvent
-    > {
-        pointerType: PointerType;
-        gesturePoints: GesturePoint[];
-        lastCenter: Point;
-        center: Point;
-        lastDistance: number;
-        distance: number;
-        shift: boolean;
-    }
-
-    type PointerType = "mouse" | "touch" | "pen";
-
-    /** 0=NONE, 1=CAPTURING_PHASE, 2=AT_TARGET, 2=BUBBLING_PHASE */
-    type EventPhase = 0 | 1 | 2 | 3;
-
-    /** 0=DOM_DELTA_PIXEL, 1=DOM_DELTA_LINE, 2=DOM_DELTA_PAGE */
-    type WheelDeltaMode = 0 | 1 | 2;
+    type ButtonEventMap = TS$ButtonEventMap;
+    type TiledImageEventMap = TS$TiledImageEventMap;
+    type TileSourceEventMap = TS$TileSourceEventMap;
+    type ViewerEventMap = TS$ViewerEventMap;
+    type WorldEventMap = TS$WorldEventMap;
+    type OSDEvent<T extends EventSource> = TS$OSDEvent<T>;
+    type ButtonEvent<T extends UIEvent> = TS$ButtonEvent<T>;
+    type TiledImageEvent = TS$TiledImageEvent;
+    type CompositeOperationChangeTiledImageEvent = TS$CompositeOperationChangeTiledImageEvent;
+    type FullyLoadedChangeTiledImageEvent = TS$FullyLoadedChangeTiledImageEvent;
+    type OpacityChangeTiledImageEvent = TS$OpacityChangeTiledImageEvent;
+    type TileSourceEvent = TS$TileSourceEvent;
+    type OpenFailedTileSourceEvent = TS$OpenFailedTileSourceEvent;
+    type ReadyTileSourceEvent = TS$ReadyTileSourceEvent;
+    type ViewerEvent = TS$ViewerEvent;
+    type AddItemFailedEvent = TS$AddItemFailedEvent;
+    type AddOverlayEvent = TS$AddOverlayEvent;
+    type AfterResizeEvent = TS$AfterResizeEvent;
+    type CanvasOriginalEvent = TS$CanvasOriginalEvent;
+    type CanvasOriginalKeyEvent = TS$CanvasOriginalKeyEvent;
+    type CanvasOriginalPointerEvent = TS$CanvasOriginalPointerEvent;
+    type CanvasTrackerEvent = TS$CanvasTrackerEvent;
+    type CanvasEvent = TS$CanvasEvent;
+    type CanvasClickEvent = TS$CanvasClickEvent;
+    type CanvasContextMenuEvent = TS$CanvasContextMenuEvent;
+    type CanvasCooperativeGestureEvent = TS$CanvasCooperativeGestureEvent;
+    type CanvasDoubleClickEvent = TS$CanvasDoubleClickEvent;
+    type CanvasDragEvent = TS$CanvasDragEvent;
+    type CanvasEnterExitEvent = TS$CanvasEnterExitEvent;
+    type CanvasKeyEvent = TS$CanvasKeyEvent;
+    type CanvasNonPrimaryButtonEvent = TS$CanvasNonPrimaryButtonEvent;
+    type CanvasPinchEvent = TS$CanvasPinchEvent;
+    type CanvasPressEvent = TS$CanvasPressEvent;
+    type CanvasReleaseEvent = TS$CanvasReleaseEvent;
+    type CanvasScrollEvent = TS$CanvasScrollEvent;
+    type ConstrainEvent = TS$ConstrainEvent;
+    type ContainerEvent = TS$ContainerEvent;
+    type ControlsEnabledEvent = TS$ControlsEnabledEvent;
+    type ControlsFadeEvent = TS$ControlsFadeEvent;
+    type DrawerErrorEvent = TS$DrawerErrorEvent;
+    type FlipEvent = TS$FlipEvent;
+    type FullPageEvent = TS$FullPageEvent;
+    type FullScreenEvent = TS$FullScreenEvent;
+    type FullyLoadedChangeEvent = TS$FullyLoadedChangeEvent;
+    type HomeEvent = TS$HomeEvent;
+    type JobQueueFullEvent = TS$JobQueueFullEvent;
+    type KeyboardEnabledEvent = TS$KeyboardEnabledEvent;
+    type MouseEnabledEvent = TS$MouseEnabledEvent;
+    type NavigatorEvent = TS$NavigatorEvent;
+    type NavigatorClickEvent = TS$NavigatorClickEvent;
+    type NavigatorDragEvent = TS$NavigatorDragEvent;
+    type NavigatorScrollEvent = TS$NavigatorScrollEvent;
+    type OpenEvent = TS$OpenEvent;
+    type OpenFailedEvent = TS$OpenFailedEvent;
+    type PageEvent = TS$PageEvent;
+    type PanEvent = TS$PanEvent;
+    type PreFullPageEvent = TS$PreFullPageEvent;
+    type PreFullScreenEvent = TS$PreFullScreenEvent;
+    type RemoveOverlayEvent = TS$RemoveOverlayEvent;
+    type ResetSizeEvent = TS$ResetSizeEvent;
+    type ResizeEvent = TS$ResizeEvent;
+    type RotateEvent = TS$RotateEvent;
+    type TileEvent = TS$TileEvent;
+    type TileDrawingEvent = TS$TileDrawingEvent;
+    type TiledImageDrawnEvent = TS$TiledImageDrawnEvent;
+    type TileInvalidatedEvent = TS$TileInvalidatedEvent;
+    type TileLoadFailedEvent = TS$TileLoadFailedEvent;
+    type TileLoadedEvent = TS$TileLoadedEvent;
+    type TileUnloadedEvent = TS$TileUnloadedEvent;
+    type UpdateLevelEvent = TS$UpdateLevelEvent;
+    type UpdateOverlayEvent = TS$UpdateOverlayEvent;
+    type VisibleEvent = TS$VisibleEvent;
+    type ZoomEvent = TS$ZoomEvent;
+    type WebGLContextRecoveredEvent = TS$WebGLContextRecoveredEvent;
+    type WebGLContextRecoveryFailedEvent = TS$WebGLContextRecoveryFailedEvent;
+    type WorldEvent = TS$WorldEvent;
+    type AddItemWorldEvent = TS$AddItemWorldEvent;
+    type ItemIndexChangeWorldEvent = TS$ItemIndexChangeWorldEvent;
+    type RemoveItemWorldEvent = TS$RemoveItemWorldEvent;
 }
 
 export as namespace OpenSeadragon;
