@@ -853,4 +853,82 @@ describe('TiledImage', function() {
         );
     });
 
+    describe('computeVisibleTiles (pure, per level)', function() {
+        // A 4 x 2 grid of 0.25 tiles: the image is 1 wide and 0.5 high.
+        function grid(overrides: Partial<OpenSeadragon.VisibleTilesParams>): OpenSeadragon.VisibleTilesParams {
+            return OpenSeadragon.extend({
+                area: new OpenSeadragon.Rect(0, 0, 1, 0.5),
+                topLeftTile: { x: 0, y: 0 },
+                bottomRightTile: { x: 3, y: 1 },
+                numTiles: { x: 4, y: 2 },
+                flip: false,
+                wrapHorizontal: false,
+                tileBounds: (x: number, y: number) => new OpenSeadragon.Rect(x * 0.25, y * 0.25, 0.25, 0.25)
+            }, overrides);
+        }
+        const keys = (result: { tiles: { x: number; y: number }[] }) => result.tiles.map(t => t.x + ',' + t.y);
+
+        test('visits columns, then rows, of the corner box; edges count as touching', function() {
+            const all = OpenSeadragon.TiledImage.computeVisibleTiles(grid({}));
+            expect(keys(all), 'every tile, x outer').toStrictEqual(['0,0', '0,1', '1,0', '1,1', '2,0', '2,1', '3,0', '3,1']);
+            // Pinned: the count is that of the corner box without its last row and column
+            // (a size hint for the tile array), (3 - 0) * (1 - 0).
+            expect(all.total, 'total').toBe(3);
+
+            const edge = OpenSeadragon.TiledImage.computeVisibleTiles(grid({
+                area: new OpenSeadragon.Rect(0.25, 0, 0.25, 0.25),
+                bottomRightTile: { x: 2, y: 1 }
+            }));
+            expect(keys(edge), 'tiles sharing an edge with the area are visible').toStrictEqual(['0,0', '0,1', '1,0', '1,1', '2,0', '2,1']);
+
+            const inside = OpenSeadragon.TiledImage.computeVisibleTiles(grid({
+                area: new OpenSeadragon.Rect(0.3, 0.05, 0.3, 0.1),
+                topLeftTile: { x: 1, y: 0 },
+                bottomRightTile: { x: 2, y: 0 }
+            }));
+            expect(keys(inside), 'inside two tiles').toStrictEqual(['1,0', '2,0']);
+            expect(inside.total, 'one row: total 0').toBe(0);
+        });
+
+        test('flipped: columns are mirrored, with an extra column (kept in the grid unless wrapping)', function() {
+            const flipped = OpenSeadragon.TiledImage.computeVisibleTiles(grid({ flip: true, bottomRightTile: { x: 3, y: 0 },
+                area: new OpenSeadragon.Rect(0, 0, 1, 0.2) }));
+            expect(keys(flipped), 'mirrored').toStrictEqual(['3,0', '2,0', '1,0', '0,0']);
+
+            const partial = OpenSeadragon.TiledImage.computeVisibleTiles(grid({ flip: true, bottomRightTile: { x: 2, y: 1 } }));
+            expect(partial.total, 'one extra column').toBe(3);
+            const wrapped = OpenSeadragon.TiledImage.computeVisibleTiles(grid({ flip: true, wrapHorizontal: true }));
+            expect(wrapped.total, 'beyond the grid when wrapping').toBe(4);
+            expect(keys(wrapped), 'the extra column (x 4 → 7) is outside the area').toStrictEqual(
+                ['3,0', '3,1', '2,0', '2,1', '1,0', '1,1', '0,0', '0,1']);
+        });
+
+        test('a rotated or zero-size area uses Rect.intersection', function() {
+            for (const area of [new OpenSeadragon.Rect(0.4, 0, 0.3, 0.3, 45), new OpenSeadragon.Rect(0.25, 0.1, 0, 0.2)]) {
+                const params = grid({ area });
+                const expected = [];
+                for (let x = 0; x <= 3; x++) {
+                    for (let y = 0; y <= 1; y++) {
+                        if (area.intersection(params.tileBounds(x, y)) !== null) {
+                            expected.push(x + ',' + y);
+                        }
+                    }
+                }
+                expect(expected.length, 'some tiles').toBeGreaterThan(0);
+                expect(keys(OpenSeadragon.TiledImage.computeVisibleTiles(params)), area.toString()).toStrictEqual(expected);
+            }
+        });
+
+        test('forEachVisibleTile stops when the visitor returns false', function() {
+            const seen = [];
+            const result = OpenSeadragon.TiledImage.forEachVisibleTile(grid({}), (x, y, total) => {
+                seen.push([x, y, total]);
+                return seen.length < 2;
+            });
+            expect(result, 'stopped').toBe(false);
+            expect(seen, 'two visits, with the total').toStrictEqual([[0, 0, 3], [0, 1, 3]]);
+            expect(OpenSeadragon.TiledImage.forEachVisibleTile(grid({}), () => undefined), 'not stopped').toBe(true);
+        });
+    });
+
 });

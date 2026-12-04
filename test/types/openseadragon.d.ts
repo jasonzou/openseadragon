@@ -29,6 +29,21 @@ declare module "../../types/index" {
     var __FailTestTileSource: any;
 
     // ---- statics ----
+    /** Parameters of the visible-tile functions in src/tiledimage.js. */
+    interface VisibleTilesParams {
+        area: Rect;
+        topLeftTile: { x: number; y: number };
+        bottomRightTile: { x: number; y: number };
+        numTiles: { x: number; y: number };
+        flip: boolean;
+        wrapHorizontal: boolean;
+        tileBounds: (x: number, y: number) => Rect;
+    }
+    namespace TiledImage {
+        function forEachVisibleTile(params: VisibleTilesParams,
+            visit: (x: number, y: number, total: number) => boolean | void): boolean;
+        function computeVisibleTiles(params: VisibleTilesParams): { tiles: { x: number; y: number }[]; total: number };
+    }
     namespace MouseTracker {
         let subscribeEvents: string[];
         let wheelEventName: string;

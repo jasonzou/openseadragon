@@ -1991,59 +1991,15 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
     _visitTiles: function(level, area, callback) {
         const bbox = area.getBoundingBox();
         const drawCornerTiles = this._getCornerTiles(level, bbox.getTopLeft(), bbox.getBottomRight());
-        const drawTopLeftTile = drawCornerTiles.topLeft;
-        const drawBottomRightTile = drawCornerTiles.bottomRight;
-
-        const numberOfTiles  = this.source.getNumTiles(level);
-
-        if (this.getFlip()) {
-            // The right-most tile can be narrower than the others. When flipped,
-            // this tile is now on the left. Because it is narrower than the normal
-            // left-most tile, the subsequent tiles may not be wide enough to completely
-            // fill the viewport. Fix this by rendering an extra column of tiles. If we
-            // are not wrapping, make sure we never render more than the number of tiles
-            // in the image.
-            drawBottomRightTile.x += 1;
-            if (!this.wrapHorizontal) {
-                drawBottomRightTile.x  = Math.min(drawBottomRightTile.x, numberOfTiles.x - 1);
-            }
-        }
-        const numTiles = Math.max(0, (drawBottomRightTile.x - drawTopLeftTile.x) * (drawBottomRightTile.y - drawTopLeftTile.y));
-
-        // Rect.intersection clips arbitrary rotated rectangles and allocates heavily, so use a plain
-        // box overlap test when nothing is rotated. Zero-size areas stay on the general path because
-        // its containsPoint ignores the zero-length axis, which a box test would not.
-        const axisAligned = area.degrees === 0 && area.width > 0 && area.height > 0;
-        const areaRight = area.x + area.width;
-        const areaBottom = area.y + area.height;
-
-        for (let x = drawTopLeftTile.x; x <= drawBottomRightTile.x; x++) {
-            for (let y = drawTopLeftTile.y; y <= drawBottomRightTile.y; y++) {
-                let flippedX;
-                if (this.getFlip()) {
-                    const xMod = ( numberOfTiles.x + ( x % numberOfTiles.x ) ) % numberOfTiles.x;
-                    flippedX = x + numberOfTiles.x - xMod - xMod - 1;
-                } else {
-                    flippedX = x;
-                }
-
-                const tileBounds = this.getTileBounds(level, flippedX, y);
-                const visible = axisAligned ?
-                    tileBounds.x <= areaRight && area.x <= tileBounds.x + tileBounds.width &&
-                    tileBounds.y <= areaBottom && area.y <= tileBounds.y + tileBounds.height :
-                    area.intersection(tileBounds) !== null;
-                if (!visible) {
-                    // This tile is not in the draw area
-                    continue;
-                }
-
-                // If callback returns false, we exit all loops immediately
-                if (callback(flippedX, y, numTiles) === false) {
-                    return false;
-                }
-            }
-        }
-        return true;
+        return forEachVisibleTile({
+            area: area,
+            topLeftTile: drawCornerTiles.topLeft,
+            bottomRightTile: drawCornerTiles.bottomRight,
+            numTiles: this.source.getNumTiles(level),
+            flip: this.getFlip(),
+            wrapHorizontal: this.wrapHorizontal,
+            tileBounds: (x, y) => this.getTileBounds(level, x, y)
+        }, callback);
     },
 
     /**
@@ -2740,5 +2696,129 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
 });
 
 
+
+/**
+ * @private
+ * @inner
+ * Visits the tiles of one level that a draw area touches. A pure function of
+ * its parameters (it calls only `tileBounds` and `visit`): the level choice
+ * around it depends on tile coverage, that is on load state, so the pure
+ * boundary is per level.
+ * @param {Object} params
+ * @param {OpenSeadragon.Rect} params.area - The area, in the tiled image's
+ *   normalized coordinates (image width 1); may be rotated.
+ * @param {{x: Number, y: Number}} params.topLeftTile - The tile at the area's
+ *   top left corner (from the bounding box; outside the grid when wrapping).
+ * @param {{x: Number, y: Number}} params.bottomRightTile - The tile at its
+ *   bottom right corner.
+ * @param {{x: Number, y: Number}} params.numTiles - The level's tile counts.
+ * @param {Boolean} params.flip - Whether the image is flipped horizontally.
+ * @param {Boolean} params.wrapHorizontal - Whether it wraps horizontally.
+ * @param {Function} params.tileBounds - (x, y) → the tile's bounds
+ *   ({@link OpenSeadragon.Rect}, normalized coordinates), x already flipped.
+ * @param {Function} visit - (x, y, total) for each tile, x flipped; total is
+ *   the tile count of the corner box. Returning false stops the visit.
+ * @returns {Boolean} false if `visit` stopped it, otherwise true.
+ */
+function forEachVisibleTile(params, visit) {
+    const area = params.area;
+    const numberOfTiles = params.numTiles;
+    const flip = params.flip;
+    const range = visibleTileRange(params);
+    const left = range.left;
+    const top = range.top;
+    const right = range.right;
+    const bottom = range.bottom;
+    const numTiles = range.total;
+
+    // Rect.intersection clips arbitrary rotated rectangles and allocates heavily, so use a plain
+    // box overlap test when nothing is rotated. Zero-size areas stay on the general path because
+    // its containsPoint ignores the zero-length axis, which a box test would not.
+    const axisAligned = area.degrees === 0 && area.width > 0 && area.height > 0;
+    const areaRight = area.x + area.width;
+    const areaBottom = area.y + area.height;
+
+    for (let x = left; x <= right; x++) {
+        for (let y = top; y <= bottom; y++) {
+            let flippedX;
+            if (flip) {
+                const xMod = ( numberOfTiles.x + ( x % numberOfTiles.x ) ) % numberOfTiles.x;
+                flippedX = x + numberOfTiles.x - xMod - xMod - 1;
+            } else {
+                flippedX = x;
+            }
+
+            const tileBounds = params.tileBounds(flippedX, y);
+            const visible = axisAligned ?
+                tileBounds.x <= areaRight && area.x <= tileBounds.x + tileBounds.width &&
+                tileBounds.y <= areaBottom && area.y <= tileBounds.y + tileBounds.height :
+                area.intersection(tileBounds) !== null;
+            if (!visible) {
+                // This tile is not in the draw area
+                continue;
+            }
+
+            // If visit returns false, we exit all loops immediately
+            if (visit(flippedX, y, numTiles) === false) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+/**
+ * @private
+ * @inner
+ * The column and row range {@link forEachVisibleTile} scans, and its tile count.
+ * @param {Object} params - See {@link forEachVisibleTile}.
+ * @returns {{left: Number, top: Number, right: Number, bottom: Number, total: Number}}
+ */
+function visibleTileRange(params) {
+    let right = params.bottomRightTile.x;
+    const left = params.topLeftTile.x;
+    const top = params.topLeftTile.y;
+    const bottom = params.bottomRightTile.y;
+    if (params.flip) {
+        // The right-most tile can be narrower than the others. When flipped,
+        // this tile is now on the left. Because it is narrower than the normal
+        // left-most tile, the subsequent tiles may not be wide enough to completely
+        // fill the viewport. Fix this by rendering an extra column of tiles. If we
+        // are not wrapping, make sure we never render more than the number of tiles
+        // in the image.
+        right += 1;
+        if (!params.wrapHorizontal) {
+            right = Math.min(right, params.numTiles.x - 1);
+        }
+    }
+    return {
+        left: left,
+        top: top,
+        right: right,
+        bottom: bottom,
+        total: Math.max(0, (right - left) * (bottom - top))
+    };
+}
+
+/**
+ * @private
+ * @inner
+ * The tiles of one level that a draw area touches, in visiting order (see
+ * {@link forEachVisibleTile} for the parameters). The W3 boundary.
+ * @param {Object} params
+ * @returns {{tiles: Array<{x: Number, y: Number}>, total: Number}} The
+ *   visible tiles (x flipped) and the tile count of the corner box.
+ */
+function computeVisibleTiles(params) {
+    const tiles = [];
+    forEachVisibleTile(params, function(x, y) {
+        tiles.push({ x: x, y: y });
+    });
+    return { tiles: tiles, total: visibleTileRange(params).total };
+}
+
+// Private statics, for the tests (and the W3 experiment).
+$.TiledImage.forEachVisibleTile = forEachVisibleTile;
+$.TiledImage.computeVisibleTiles = computeVisibleTiles;
 
 }( OpenSeadragon ));
