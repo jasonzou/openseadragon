@@ -321,6 +321,36 @@ expectNotAssignable<OpenSeadragon.OverlayRotationMode>(0);
 expectType<typeof OpenSeadragon.Placement>(OpenSeadragon.OverlayPlacement);
 expectAssignable<OpenSeadragon.OverlayPlacement>(OpenSeadragon.OverlayPlacement.LEFT);
 
+// ControlAnchor: the runtime values (the old enum had BOTTOM_LEFT/BOTTOM_RIGHT swapped)
+expectType<3>(OpenSeadragon.ControlAnchor.BOTTOM_RIGHT);
+expectType<4>(OpenSeadragon.ControlAnchor.BOTTOM_LEFT);
+expectAssignable<OpenSeadragon.ControlAnchor>(5);
+expectNotAssignable<OpenSeadragon.ControlAnchor>(6);
+
+// Control
+const controlElement = document.createElement("button");
+const control = new OpenSeadragon.Control(controlElement, { anchor: OpenSeadragon.ControlAnchor.ABSOLUTE, top: 10, left: "1em", width: 100, height: "50%" }, div);
+expectType<OpenSeadragon.ControlAnchor>(control.anchor);
+expectType<HTMLElement>(control.wrapper);
+expectType<boolean>(control.isVisible());
+expectType<void>(control.setVisible(false));
+expectType<void>(control.setOpacity(0.5));
+expectAssignable<OpenSeadragon.TControlOptions>({ anchor: OpenSeadragon.ControlAnchor.TOP_LEFT, attachToViewer: false, autoFade: false });
+
+// ControlDock
+const dock = new OpenSeadragon.ControlDock();
+expectType<OpenSeadragon.ControlDock>(new OpenSeadragon.ControlDock({ element: "toolbar", id: "dock", anything: 1 }));
+expectType<string>(dock.id);
+expectType<OpenSeadragon.Control>(dock.controls[0]);
+expectType<HTMLElement>(dock.controls.bottomleft);
+expectType<void>(dock.addControl(controlElement, { anchor: OpenSeadragon.ControlAnchor.TOP_RIGHT }));
+expectType<OpenSeadragon.ControlDock>(dock.removeControl("button-id"));
+expectType<OpenSeadragon.ControlDock>(dock.clearControls().setControlsEnabled(true));
+expectType<boolean>(dock.areControlsEnabled());
+// The viewer is a ControlDock: the chainable methods return it
+expectType<OpenSeadragon.Viewer>(viewer.removeControl(controlElement));
+expectType<OpenSeadragon.Viewer>(viewer.setControlsEnabled(false));
+
 // Button
 const button = new OpenSeadragon.Button({
     tooltip: "Zoom In",

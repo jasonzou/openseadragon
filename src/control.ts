@@ -32,7 +32,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-(function( $ ){
+import $ from "./openseadragon.js";
 
 /**
  * An enumeration of supported locations where controls can be anchored.
@@ -48,14 +48,44 @@
  * @property {Number} BOTTOM_RIGHT
  * @property {Number} ABSOLUTE
  */
-$.ControlAnchor = {
+// Not frozen, as in the JavaScript version: freezing it would be a runtime
+// change (`as const` only makes the type read-only).
+export const ControlAnchor = {
     NONE: 0,
     TOP_LEFT: 1,
     TOP_RIGHT: 2,
     BOTTOM_RIGHT: 3,
     BOTTOM_LEFT: 4,
     ABSOLUTE: 5
-};
+} as const;
+export type ControlAnchor = (typeof ControlAnchor)[keyof typeof ControlAnchor];
+$.ControlAnchor = ControlAnchor;
+
+/**
+ * Options of a {@link OpenSeadragon.Control} and of
+ * {@link OpenSeadragon.ControlDock#addControl}.
+ */
+export interface TControlOptions {
+    /** Where the control is anchored; see {@link OpenSeadragon.ControlAnchor}. */
+    anchor?: ControlAnchor;
+    /** Whether the control is added to the container (default) or next to the element. */
+    attachToViewer?: boolean;
+    /** Whether the control fades with the other controls (default true). */
+    autoFade?: boolean;
+    /** With `ControlAnchor.ABSOLUTE`: the wrapper's top, in pixels (a number) or any CSS length. */
+    top?: number | string;
+    /** With `ControlAnchor.ABSOLUTE`: the wrapper's left, in pixels (a number) or any CSS length. */
+    left?: number | string;
+    /** With `ControlAnchor.ABSOLUTE`: the wrapper's width, in pixels (a number) or any CSS length. */
+    width?: number | string;
+    /** With `ControlAnchor.ABSOLUTE`: the wrapper's height, in pixels (a number) or any CSS length. */
+    height?: number | string;
+}
+
+/** A number is taken as pixels; anything else is used as the CSS value. */
+function cssLength(value: number | string | undefined): string {
+    return (typeof value === "number" ? value + "px" : value) as string;
+}
 
 /**
  * @class Control
@@ -73,129 +103,134 @@ $.ControlAnchor = {
  * @param {Boolean} [options.autoFade=true] - Whether the control should have the autofade behavior
  * @param {Element} container - the element to control will be anchored too.
  */
-$.Control = function ( element, options, container ) {
-
-    const parent = element.parentNode;
-    if (typeof options === 'number')
-    {
-        $.console.error("Passing an anchor directly into the OpenSeadragon.Control constructor is deprecated; " +
-                        "please use an options object instead.  " +
-                        "Support for this deprecated variant is scheduled for removal in December 2013");
-         options = {anchor: options};
-    }
-    options.attachToViewer = (typeof options.attachToViewer === 'undefined') ? true : options.attachToViewer;
+export class Control {
     /**
      * True if the control should have autofade behavior.
      * @member {Boolean} autoFade
      * @memberof OpenSeadragon.Control#
      */
-    this.autoFade = (typeof options.autoFade === 'undefined') ? true : options.autoFade;
+    declare autoFade: boolean;
     /**
      * The element providing the user interface with some type of control (e.g. a zoom-in button).
      * @member {Element} element
      * @memberof OpenSeadragon.Control#
      */
-    this.element    = element;
+    declare element: HTMLElement;
     /**
      * The position of the Control relative to its container.
      * @member {OpenSeadragon.ControlAnchor} anchor
      * @memberof OpenSeadragon.Control#
      */
-    this.anchor     = options.anchor;
+    declare anchor: ControlAnchor;
     /**
      * The Control's containing element.
      * @member {Element} container
      * @memberof OpenSeadragon.Control#
      */
-    this.container  = container;
+    declare container: HTMLElement;
     /**
      * A neutral element surrounding the control element.
      * @member {Element} wrapper
      * @memberof OpenSeadragon.Control#
      */
-    if ( this.anchor === $.ControlAnchor.ABSOLUTE ) {
-        this.wrapper    = $.makeNeutralElement( "div" );
-        this.wrapper.style.position = "absolute";
-        this.wrapper.style.top = typeof (options.top) === "number" ? (options.top + 'px') : options.top;
-        this.wrapper.style.left  = typeof (options.left) === "number" ? (options.left + 'px') : options.left;
-        this.wrapper.style.height = typeof (options.height) === "number" ? (options.height + 'px') : options.height;
-        this.wrapper.style.width  = typeof (options.width) === "number" ? (options.width + 'px') : options.width;
-        this.wrapper.style.margin = "0px";
-        this.wrapper.style.padding = "0px";
+    declare wrapper: HTMLElement;
 
-        this.element.style.position = "relative";
-        this.element.style.top = "0px";
-        this.element.style.left = "0px";
-        this.element.style.height = "100%";
-        this.element.style.width = "100%";
-    } else {
-        this.wrapper    = $.makeNeutralElement( "div" );
-        this.wrapper.style.display = "inline-block";
-        if ( this.anchor === $.ControlAnchor.NONE ) {
-            // IE6 fix
-            this.wrapper.style.width = this.wrapper.style.height = "100%";
+    constructor(element: Element, options: TControlOptions, container: Element) {
+        const parent = element.parentNode;
+        if (typeof options === 'number') {
+            $.console.error("Passing an anchor directly into the OpenSeadragon.Control constructor is deprecated; " +
+                            "please use an options object instead.  " +
+                            "Support for this deprecated variant is scheduled for removal in December 2013");
+            options = {anchor: options};
         }
-    }
-    this.wrapper.appendChild( this.element );
+        // Written back into the caller's options, as before.
+        options.attachToViewer = (typeof options.attachToViewer === 'undefined') ? true : options.attachToViewer;
+        this.autoFade = (typeof options.autoFade === 'undefined') ? true : options.autoFade;
+        this.element    = element as HTMLElement;
+        // Left undefined when no anchor is given (ControlDock treats that as NONE).
+        this.anchor     = options.anchor as ControlAnchor;
+        this.container  = container as HTMLElement;
 
-    if (options.attachToViewer ) {
-        if ( this.anchor === $.ControlAnchor.TOP_RIGHT ||
-             this.anchor === $.ControlAnchor.BOTTOM_RIGHT ) {
-            this.container.insertBefore(
-                this.wrapper,
-                this.container.firstChild
-            );
+        if ( this.anchor === ControlAnchor.ABSOLUTE ) {
+            this.wrapper    = $.makeNeutralElement( "div" ) as HTMLElement;
+            this.wrapper.style.position = "absolute";
+            this.wrapper.style.top = cssLength(options.top);
+            this.wrapper.style.left  = cssLength(options.left);
+            this.wrapper.style.height = cssLength(options.height);
+            this.wrapper.style.width  = cssLength(options.width);
+            this.wrapper.style.margin = "0px";
+            this.wrapper.style.padding = "0px";
+
+            this.element.style.position = "relative";
+            this.element.style.top = "0px";
+            this.element.style.left = "0px";
+            this.element.style.height = "100%";
+            this.element.style.width = "100%";
         } else {
-            this.container.appendChild( this.wrapper );
+            this.wrapper    = $.makeNeutralElement( "div" ) as HTMLElement;
+            this.wrapper.style.display = "inline-block";
+            if ( this.anchor === ControlAnchor.NONE ) {
+                // IE6 fix
+                this.wrapper.style.width = this.wrapper.style.height = "100%";
+            }
         }
-    } else {
-        parent.appendChild( this.wrapper );
+        this.wrapper.appendChild( this.element );
+
+        if (options.attachToViewer ) {
+            if ( this.anchor === ControlAnchor.TOP_RIGHT ||
+                 this.anchor === ControlAnchor.BOTTOM_RIGHT ) {
+                this.container.insertBefore(
+                    this.wrapper,
+                    this.container.firstChild
+                );
+            } else {
+                this.container.appendChild( this.wrapper );
+            }
+        } else {
+            // Throws when the element has no parent, as before.
+            (parent as Node).appendChild( this.wrapper );
+        }
     }
-
-};
-
-/** @lends OpenSeadragon.Control.prototype */
-$.Control.prototype = {
 
     /**
      * Removes the control from the container.
      * @function
      */
-    destroy: function() {
+    destroy(): void {
         this.wrapper.removeChild( this.element );
         if (this.wrapper.parentNode) {
             this.wrapper.parentNode.removeChild(this.wrapper);
         }
-    },
+    }
 
     /**
      * Determines if the control is currently visible.
      * @function
      * @returns {Boolean} true if currently visible, false otherwise.
      */
-    isVisible: function() {
+    isVisible(): boolean {
         return this.wrapper.style.display !== "none";
-    },
+    }
 
     /**
      * Toggles the visibility of the control.
      * @function
      * @param {Boolean} visible - true to make visible, false to hide.
      */
-    setVisible: function( visible ) {
+    setVisible( visible: boolean ): void {
         this.wrapper.style.display = visible ?
-            ( this.anchor === $.ControlAnchor.ABSOLUTE ? 'block' : 'inline-block' ) :
+            ( this.anchor === ControlAnchor.ABSOLUTE ? 'block' : 'inline-block' ) :
             "none";
-    },
+    }
 
     /**
      * Sets the opacity level for the control.
      * @function
      * @param {Number} opactiy - a value between 1 and 0 inclusively.
      */
-    setOpacity: function( opacity ) {
+    setOpacity( opacity: number ): void {
         $.setElementOpacity( this.wrapper, opacity, true );
     }
-};
+}
 
-}( OpenSeadragon ));
+$.Control = Control;

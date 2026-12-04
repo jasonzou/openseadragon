@@ -1,12 +1,8 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { Dom } from "../helpers/dom";
 
-// types/index.d.ts declares neither `id` nor `element`, and types `controls`
-// as `any[]` (it also has the four named corner divs).
-type Dock = OpenSeadragon.ControlDock & { id: string; element?: HTMLElement; controls: any };
-
-function makeDock(options: object): Dock {
-    return new OpenSeadragon.ControlDock(options) as Dock;
+function makeDock(options: OpenSeadragon.ControlDockOptions): OpenSeadragon.ControlDock {
+    return new OpenSeadragon.ControlDock(options);
 }
 
 describe('ControlDock', function() {
@@ -51,7 +47,6 @@ describe('ControlDock', function() {
     });
 
     test('works without options', function() {
-        // @ts-expect-error -- types/index.d.ts: the options are optional
         const dock = new OpenSeadragon.ControlDock();
         expect(dock.controls.length, 'no controls').toBe(0);
     });
@@ -81,14 +76,14 @@ describe('ControlDock', function() {
 
     test('addControl puts each anchor in its corner, with its styles', function() {
         const dock = makeDock({ element: host });
-        const cases: [number, HTMLElement, Record<string, string>][] = [
+        const cases: [OpenSeadragon.ControlAnchor, HTMLElement, Record<string, string>][] = [
             [Anchor.TOP_LEFT, dock.controls.topleft, { position: 'relative', paddingLeft: '0px', paddingTop: '0px' }],
             [Anchor.TOP_RIGHT, dock.controls.topright, { position: 'relative', paddingRight: '0px', paddingTop: '0px' }],
             [Anchor.BOTTOM_RIGHT, dock.controls.bottomright, { position: 'relative', paddingRight: '0px', paddingBottom: '0px' }],
             [Anchor.BOTTOM_LEFT, dock.controls.bottomleft, { position: 'relative', paddingLeft: '0px', paddingBottom: '0px' }],
             [Anchor.ABSOLUTE, dock.container, { margin: '0px', padding: '0px' }],
             [Anchor.NONE, dock.container, { margin: '0px', padding: '0px' }],
-            [99, dock.container, { margin: '0px', padding: '0px' }]
+            [99 as OpenSeadragon.ControlAnchor, dock.container, { margin: '0px', padding: '0px' }]
         ];
         for (const [anchor, corner, styles] of cases) {
             const element = button();
@@ -139,14 +134,12 @@ describe('ControlDock', function() {
         dock.addControl(removed, { anchor: Anchor.TOP_LEFT });
         const wrapper = dock.controls[1].wrapper;
 
-        // @ts-expect-error -- types/index.d.ts: removeControl takes the element (or its id), not a Control
         expect(dock.removeControl('dock-removed'), 'chainable').toBe(dock);
         expect(dock.controls.length, 'one left').toBe(1);
         expect(dock.controls[0].element, 'the other one').toBe(kept);
         expect(wrapper.parentNode, 'wrapper detached').toBe(null);
         expect(removed.parentNode, 'element out of the wrapper').toBe(null);
 
-        // @ts-expect-error -- types/index.d.ts: removeControl takes the element (or its id), not a Control
         expect(dock.removeControl(document.createElement('div')), 'an unknown element: chainable').toBe(dock);
         expect(dock.controls.length, 'nothing removed').toBe(1);
     });
@@ -182,7 +175,7 @@ describe('ControlDock', function() {
     });
 
     test('works as a mixin: called on another object and copied with $.extend (the Viewer pattern)', function() {
-        function Host(this: Record<string, unknown>, options: object) {
+        function Host(this: Record<string, unknown>, options: OpenSeadragon.ControlDockOptions) {
             OpenSeadragon.ControlDock.call(this as unknown as OpenSeadragon.ControlDock, options);
         }
         OpenSeadragon.extend(Host.prototype, OpenSeadragon.ControlDock.prototype);
@@ -190,11 +183,42 @@ describe('ControlDock', function() {
         for (const name of methods) {
             expect(Host.prototype[name], name + ' copied').toBe(OpenSeadragon.ControlDock.prototype[name as 'addControl']);
         }
-        const mixed = new (Host as unknown as new (options: object) => Dock)({ element: host });
+        const mixed = new (Host as unknown as new (options: OpenSeadragon.ControlDockOptions) => OpenSeadragon.ControlDock)({ element: host });
         expect(mixed.container.parentNode, 'container attached').toBe(host);
         const element = button();
         mixed.addControl(element, { anchor: Anchor.BOTTOM_LEFT });
         expect(mixed.controls[0].wrapper.parentNode, 'works').toBe(mixed.controls.bottomleft);
         expect(mixed.setControlsEnabled(false), 'chainable on the host').toBe(mixed);
+    });
+
+    test('keeps the ES5 runtime shape legacy code and plugins rely on', function() {
+        // ControlAnchor: the runtime values (the published enum numbered
+        // BOTTOM_LEFT/BOTTOM_RIGHT the other way round), not frozen.
+        expect({ ...Anchor }, 'values').toStrictEqual({
+            NONE: 0, TOP_LEFT: 1, TOP_RIGHT: 2, BOTTOM_RIGHT: 3, BOTTOM_LEFT: 4, ABSOLUTE: 5
+        });
+        expect(Object.isFrozen(Anchor), 'not frozen, as before').toBe(false);
+
+        const shapes: [Function, string[]][] = [
+            [OpenSeadragon.Control, ['destroy', 'isVisible', 'setVisible', 'setOpacity']],
+            [OpenSeadragon.ControlDock, ['addControl', 'removeControl', 'clearControls', 'areControlsEnabled', 'setControlsEnabled']]
+        ];
+        for (const [Ctor, methods] of shapes) {
+            expect(Object.keys(Ctor.prototype), Ctor.name + ': enumerable methods').toStrictEqual(methods);
+            expect(Ctor.prototype.constructor, Ctor.name + ': prototype.constructor (was Object)').toBe(Ctor);
+            expect(Object.getOwnPropertyDescriptor(Ctor.prototype, 'constructor').enumerable,
+                Ctor.name + ': constructor not enumerable').toBe(false);
+        }
+
+        // Callable without `new`, as Viewer does with ControlDock.
+        const target = {} as OpenSeadragon.ControlDock;
+        OpenSeadragon.ControlDock.call(target, { id: 'called' });
+        expect(target.id, 'ControlDock.call').toBe('called');
+        expect(target.controls.topleft, 'corners').toBeInstanceOf(HTMLElement);
+
+        const wrapped = {} as OpenSeadragon.Control;
+        const container = document.createElement('div');
+        OpenSeadragon.Control.call(wrapped, button(), { anchor: Anchor.TOP_LEFT }, container);
+        expect(wrapped.wrapper.parentNode, 'Control.call').toBe(container);
     });
 });

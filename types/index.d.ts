@@ -32,6 +32,8 @@ import { WebGLDrawer as TS$WebGLDrawer, WebGLDrawerOptions as TS$WebGLDrawerOpti
 import { wasmStatus as TS$wasmStatus, WasmStatus as TS$WasmStatus, WasmModuleStatus as TS$WasmModuleStatus, WasmMode as TS$WasmMode } from "../src/wasm/loader";
 import { fullScreenApi as TS$fullScreenApi, FullScreenApi as TS$FullScreenApi, supportsFullScreen as TS$supportsFullScreen, isFullScreen as TS$isFullScreen, getFullScreenElement as TS$getFullScreenElement, requestFullScreen as TS$requestFullScreen, exitFullScreen as TS$exitFullScreen, cancelFullScreen as TS$cancelFullScreen, fullScreenEventName as TS$fullScreenEventName, fullScreenErrorEventName as TS$fullScreenErrorEventName } from "../src/fullscreen";
 import { Tile as TS$Tile } from "../src/tile";
+import { Control as TS$Control, ControlAnchor as TS$ControlAnchor, TControlOptions as TS$TControlOptions } from "../src/control";
+import { ControlDock as TS$ControlDock, ControlDockOptions as TS$ControlDockOptions, ControlDockControls as TS$ControlDockControls, ControlDockCorners as TS$ControlDockCorners } from "../src/controldock";
 
 declare namespace OpenSeadragon {
     interface Browser {
@@ -58,15 +60,6 @@ declare namespace OpenSeadragon {
         GROUP,
         HOVER,
         DOWN,
-    }
-
-    enum ControlAnchor {
-        NONE,
-        TOP_LEFT,
-        TOP_RIGHT,
-        BOTTOM_LEFT,
-        BOTTOM_RIGHT,
-        ABSOLUTE,
     }
 
     const DEFAULT_SETTINGS: Options;
@@ -594,46 +587,16 @@ declare namespace OpenSeadragon {
     var CacheRecord: typeof TS$CacheRecord;
     type CacheRecord = TS$CacheRecord;
 
-    interface TControlOptions {
-        anchor?: ControlAnchor;
-        attachToViewer?: boolean;
-        autoFade?: boolean;
-    }
-
-    class Control {
-        anchor: ControlAnchor;
-        autoFade: boolean;
-        container: HTMLElement;
-        element: HTMLElement;
-        wrapper: HTMLElement;
-
-        constructor(
-            element: Element,
-            options: TControlOptions,
-            container: Element,
-        );
-
-        destroy(): void;
-        isVisible(): boolean;
-        setOpacity(opacity: number): void;
-        setVisible(visible: boolean): void;
-    }
-
-    class ControlDock {
-        container: HTMLElement;
-        controls: any[];
-
-        constructor(options: object);
-
-        addControl(
-            element: string | Element,
-            controlOptions: TControlOptions,
-        ): void;
-        areControlsEnabled(): boolean;
-        clearControls(): ControlDock;
-        removeControl(element: Control): ControlDock;
-        setControlsEnabled(enabled: boolean): ControlDock;
-    }
+    var Control: typeof TS$Control;
+    type Control = TS$Control;
+    var ControlAnchor: typeof TS$ControlAnchor;
+    type ControlAnchor = TS$ControlAnchor;
+    type TControlOptions = TS$TControlOptions;
+    var ControlDock: typeof TS$ControlDock;
+    type ControlDock = TS$ControlDock;
+    type ControlDockOptions = TS$ControlDockOptions;
+    type ControlDockControls = TS$ControlDockControls;
+    type ControlDockCorners = TS$ControlDockCorners;
 
     type ConversionStep = TS$ConversionStep;
     var DataTypeConverter: typeof TS$DataTypeConverter;

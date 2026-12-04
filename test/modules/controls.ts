@@ -738,7 +738,6 @@ import { Dom } from "../helpers/dom";
             var element = document.createElement('div');
             var control = new OpenSeadragon.Control(element, {
                 anchor: OpenSeadragon.ControlAnchor.ABSOLUTE,
-                // @ts-expect-error -- types/index.d.ts: TControlOptions lacks top/left/width/height
                 top: 10,
                 left: 20,
                 width: 100,

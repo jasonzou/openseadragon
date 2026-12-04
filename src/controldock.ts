@@ -32,15 +32,54 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-(function( $ ){
-    /**
-     * @class ControlDock
-     * @classdesc Provides a container element (a &lt;form&gt; element) with support for the layout of control elements.
-     *
-     * @memberof OpenSeadragon
-     */
-    $.ControlDock = function( options ){
-        const layouts = [ 'topleft', 'topright', 'bottomright', 'bottomleft'];
+import $ from "./openseadragon.js";
+import { Control, ControlAnchor, type TControlOptions } from "./control";
+
+/** The four corner containers a dock lays its anchored controls out in. */
+export interface ControlDockCorners {
+    topleft: HTMLElement;
+    topright: HTMLElement;
+    bottomright: HTMLElement;
+    bottomleft: HTMLElement;
+}
+
+/**
+ * The controls of a {@link OpenSeadragon.ControlDock}: an array of
+ * {@link OpenSeadragon.Control}s that also holds the corner containers as
+ * named properties.
+ */
+export type ControlDockControls = Control[] & ControlDockCorners;
+
+/** Options of a {@link OpenSeadragon.ControlDock}; every option is copied onto the dock. */
+export interface ControlDockOptions {
+    /** The element (or its id) the dock's container is added to. */
+    element?: string | Element;
+    /** The dock's id; generated when omitted. */
+    id?: string;
+    /** The container to lay the controls out in; a new div when omitted. */
+    container?: HTMLElement;
+    /** Any other option is deep-copied onto the dock, as the Viewer's options are. */
+    [option: string]: unknown;
+}
+
+/**
+ * @class ControlDock
+ * @classdesc Provides a container element (a &lt;form&gt; element) with support for the layout of control elements.
+ *
+ * @memberof OpenSeadragon
+ */
+export class ControlDock {
+    /** The dock's id. */
+    declare id: string;
+    /** The element the controls are laid out in. */
+    declare container: HTMLElement;
+    /** The controls, plus the corner containers as named properties. */
+    declare controls: ControlDockControls;
+    /** The element the container was added to, if one was given. */
+    declare element?: HTMLElement;
+
+    constructor( options?: ControlDockOptions ) {
+        const layouts = [ 'topleft', 'topright', 'bottomright', 'bottomleft'] as const;
 
         $.extend( true, this, {
             id: 'controldock-' + $.now() + '-' + Math.floor(Math.random() * 1000000),
@@ -55,7 +94,7 @@
         };
 
         if( this.element ){
-            this.element = $.getElement( this.element );
+            this.element = $.getElement( this.element ) as HTMLElement;
             this.element.appendChild( this.container );
             if( $.getElementStyle(this.element).position === 'static' ){
                 this.element.style.position = 'relative';
@@ -65,20 +104,21 @@
         }
 
         for( let i = 0; i < layouts.length; i++ ){
-            let layout = layouts[ i ];
-            this.controls[ layout ] = $.makeNeutralElement( "div" );
-            this.controls[ layout ].style.position = 'absolute';
+            const layout = layouts[ i ];
+            const corner = $.makeNeutralElement( "div" ) as HTMLElement;
+            this.controls[ layout ] = corner;
+            corner.style.position = 'absolute';
             if ( layout.match( 'left' ) ){
-                this.controls[ layout ].style.left = '0px';
+                corner.style.left = '0px';
             }
             if ( layout.match( 'right' ) ){
-                this.controls[ layout ].style.right = '0px';
+                corner.style.right = '0px';
             }
             if ( layout.match( 'top' ) ){
-                this.controls[ layout ].style.top = '0px';
+                corner.style.top = '0px';
             }
             if ( layout.match( 'bottom' ) ){
-                this.controls[ layout ].style.bottom = '0px';
+                corner.style.bottom = '0px';
             }
         }
 
@@ -86,139 +126,143 @@
         this.container.appendChild( this.controls.topright );
         this.container.appendChild( this.controls.bottomright );
         this.container.appendChild( this.controls.bottomleft );
-    };
-
-    /** @lends OpenSeadragon.ControlDock.prototype */
-    $.ControlDock.prototype = {
-
-        /**
-         * @function
-         */
-        addControl: function ( element, controlOptions ) {
-            element = $.getElement( element );
-            let div;
-
-            if ( getControlIndex( this, element ) >= 0 ) {
-                return;     // they're trying to add a duplicate control
-            }
-
-            switch ( controlOptions.anchor ) {
-                case $.ControlAnchor.TOP_RIGHT:
-                    div = this.controls.topright;
-                    element.style.position = "relative";
-                    element.style.paddingRight = "0px";
-                    element.style.paddingTop = "0px";
-                    break;
-                case $.ControlAnchor.BOTTOM_RIGHT:
-                    div = this.controls.bottomright;
-                    element.style.position = "relative";
-                    element.style.paddingRight = "0px";
-                    element.style.paddingBottom = "0px";
-                    break;
-                case $.ControlAnchor.BOTTOM_LEFT:
-                    div = this.controls.bottomleft;
-                    element.style.position = "relative";
-                    element.style.paddingLeft = "0px";
-                    element.style.paddingBottom = "0px";
-                    break;
-                case $.ControlAnchor.TOP_LEFT:
-                    div = this.controls.topleft;
-                    element.style.position = "relative";
-                    element.style.paddingLeft = "0px";
-                    element.style.paddingTop = "0px";
-                    break;
-                case $.ControlAnchor.ABSOLUTE:
-                    div = this.container;
-                    element.style.margin = "0px";
-                    element.style.padding = "0px";
-                    break;
-                default:
-                case $.ControlAnchor.NONE:
-                    div = this.container;
-                    element.style.margin = "0px";
-                    element.style.padding = "0px";
-                    break;
-            }
-
-            this.controls.push(
-                new $.Control( element, controlOptions, div )
-            );
-            element.style.display = "inline-block";
-        },
-
-
-        /**
-         * @function
-         * @returns {OpenSeadragon.ControlDock} Chainable.
-         */
-        removeControl: function ( element ) {
-            element = $.getElement( element );
-            const i = getControlIndex( this, element );
-
-            if ( i >= 0 ) {
-                this.controls[ i ].destroy();
-                this.controls.splice( i, 1 );
-            }
-
-            return this;
-        },
-
-        /**
-         * @function
-         * @returns {OpenSeadragon.ControlDock} Chainable.
-         */
-        clearControls: function () {
-            while ( this.controls.length > 0 ) {
-                this.controls.pop().destroy();
-            }
-
-            return this;
-        },
-
-
-        /**
-         * @function
-         * @returns {Boolean}
-         */
-        areControlsEnabled: function () {
-            for ( let i = this.controls.length - 1; i >= 0; i-- ) {
-                if ( this.controls[ i ].isVisible() ) {
-                    return true;
-                }
-            }
-
-            return false;
-        },
-
-
-        /**
-         * @function
-         * @returns {OpenSeadragon.ControlDock} Chainable.
-         */
-        setControlsEnabled: function( enabled ) {
-            for (let i = this.controls.length - 1; i >= 0; i-- ) {
-                this.controls[ i ].setVisible( enabled );
-            }
-
-            return this;
-        }
-
-    };
-
-
-    ///////////////////////////////////////////////////////////////////////////////
-    // Utility methods
-    ///////////////////////////////////////////////////////////////////////////////
-    function getControlIndex( dock, element ) {
-        const controls = dock.controls;
-
-        for (let i = controls.length - 1; i >= 0; i-- ) {
-            if ( controls[ i ].element === element ) {
-                return i;
-            }
-        }
-
-        return -1;
     }
 
-}( OpenSeadragon ));
+    /**
+     * Adds a control, laid out by its anchor. An element that is already a
+     * control of this dock is ignored.
+     * @function
+     * @param {Element|String} element - the control's element, or its id.
+     * @param {Object} controlOptions - see {@link OpenSeadragon.Control}.
+     */
+    addControl( element: string | Element, controlOptions: TControlOptions ): void {
+        const target = $.getElement( element ) as HTMLElement;
+        let div;
+
+        if ( getControlIndex( this, target ) >= 0 ) {
+            return;     // they're trying to add a duplicate control
+        }
+
+        switch ( controlOptions.anchor ) {
+            case ControlAnchor.TOP_RIGHT:
+                div = this.controls.topright;
+                target.style.position = "relative";
+                target.style.paddingRight = "0px";
+                target.style.paddingTop = "0px";
+                break;
+            case ControlAnchor.BOTTOM_RIGHT:
+                div = this.controls.bottomright;
+                target.style.position = "relative";
+                target.style.paddingRight = "0px";
+                target.style.paddingBottom = "0px";
+                break;
+            case ControlAnchor.BOTTOM_LEFT:
+                div = this.controls.bottomleft;
+                target.style.position = "relative";
+                target.style.paddingLeft = "0px";
+                target.style.paddingBottom = "0px";
+                break;
+            case ControlAnchor.TOP_LEFT:
+                div = this.controls.topleft;
+                target.style.position = "relative";
+                target.style.paddingLeft = "0px";
+                target.style.paddingTop = "0px";
+                break;
+            case ControlAnchor.ABSOLUTE:
+                div = this.container;
+                target.style.margin = "0px";
+                target.style.padding = "0px";
+                break;
+            default:
+            case ControlAnchor.NONE:
+                div = this.container;
+                target.style.margin = "0px";
+                target.style.padding = "0px";
+                break;
+        }
+
+        // Through the namespace, as before, so a replaced OpenSeadragon.Control is used.
+        this.controls.push(
+            new $.Control( target, controlOptions, div )
+        );
+        target.style.display = "inline-block";
+    }
+
+    /**
+     * Removes a control and destroys it; an element that is not a control
+     * of this dock is ignored.
+     * @function
+     * @param {Element|String} element - the control's element, or its id.
+     * @returns {OpenSeadragon.ControlDock} Chainable.
+     */
+    removeControl( element: string | Element ): this {
+        const target = $.getElement( element );
+        const i = getControlIndex( this, target );
+
+        if ( i >= 0 ) {
+            this.controls[ i ].destroy();
+            this.controls.splice( i, 1 );
+        }
+
+        return this;
+    }
+
+    /**
+     * Removes and destroys every control.
+     * @function
+     * @returns {OpenSeadragon.ControlDock} Chainable.
+     */
+    clearControls(): this {
+        while ( this.controls.length > 0 ) {
+            (this.controls.pop() as Control).destroy();
+        }
+
+        return this;
+    }
+
+    /**
+     * Whether any control is visible.
+     * @function
+     * @returns {Boolean}
+     */
+    areControlsEnabled(): boolean {
+        for ( let i = this.controls.length - 1; i >= 0; i-- ) {
+            if ( this.controls[ i ].isVisible() ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Shows or hides every control.
+     * @function
+     * @param {Boolean} enabled
+     * @returns {OpenSeadragon.ControlDock} Chainable.
+     */
+    setControlsEnabled( enabled: boolean ): this {
+        for (let i = this.controls.length - 1; i >= 0; i-- ) {
+            this.controls[ i ].setVisible( enabled );
+        }
+
+        return this;
+    }
+}
+
+///////////////////////////////////////////////////////////////////////////////
+// Utility methods
+///////////////////////////////////////////////////////////////////////////////
+function getControlIndex( dock: ControlDock, element: Element | null ): number {
+    const controls = dock.controls;
+
+    for (let i = controls.length - 1; i >= 0; i-- ) {
+        if ( controls[ i ].element === element ) {
+            return i;
+        }
+    }
+
+    return -1;
+}
+
+$.ControlDock = ControlDock;
