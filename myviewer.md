@@ -748,6 +748,17 @@ Plan:
 4. **Go/no-go:** keep only if `world.update()` time drops ≥30% **(target)** at 500 images with no regression at 1 image. Otherwise delete the Rust function and keep the TS extraction, which is still a refactoring improvement.
 5. Parity test: random viewports (fixed seed) → identical tile lists from TS and WASM.
 
+**Profiled 2026-12-04: no-go, before writing the Rust version** (§7: profile first). `test/modules/tile-selection-benchmark.ts` pans collections of N Deep Zoom images (the test pattern, canvas drawer, 1000×700 viewer) for 240 frames, times `world.update()` per frame, records every `_visitTiles` call, and replays them with an empty visitor: that is the selection a WebAssembly function could take over (corner tiles, the scan, `getTileBounds`), while the visitor (`getTile`, coverage, cache lookups) stays in TypeScript. Two runs, Chromium:
+
+| Images | `world.update()` ms/frame | Selection ms/frame | Share | Visits/frame |
+| --- | --- | --- | --- | --- |
+| 1 | 0.30–0.35 | 0.015 | 4–5% | 1 |
+| 100 | 2.1–2.2 | 0.05–0.06 | 2.5–2.8% | 24 |
+| 500 | 4.4–4.6 | 0.054–0.058 | 1.2–1.3% | 28 |
+| 1,000 | 5.5–5.7 | 0.04 | 0.7–0.8% | 24 |
+
+Even a free selection would save ~1.3% at 500 images against the ≥30% gate, so no Rust function was written; the TS extraction stays. The time grows with the image count while the visited images stay near 25: it is the per-item `TiledImage.update()` (springs, viewport and level bookkeeping), ~5 µs an image at 1,000, all of it outside tile selection. That, in TypeScript (e.g. a cheap early exit for items outside the viewport), is where a gain could be.
+
 ### Stays TypeScript for good
 `Viewer`, `Viewport` springs, `MouseTracker`, all drawers (Canvas/WebGL calls), controls, events, tile-source URL/info logic, `TileCache` bookkeeping, `Point`/`Rect`/`Mat3`.
 
