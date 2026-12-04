@@ -387,7 +387,11 @@ expectType<OpenSeadragon.Rect>(tile.sourceBounds);
 expectType<boolean>(tile.loadWithAjax);
 // null when the tile is not loaded with AJAX / has no POST data
 expectType<object | null>(tile.ajaxHeaders);
-expectType<string | null>(tile.postData);
+expectType<string | object | null>(tile.postData);
+// getTilePostData may return a FormData
+expectType<OpenSeadragon.Tile>(new OpenSeadragon.Tile(0, 0, 0, new OpenSeadragon.Rect(0, 0, 1, 1), true, "t.jpg", undefined, true, {}, new OpenSeadragon.Rect(0, 0, 1, 1), new FormData(), "k"));
+// processing was published before the conversion and still is
+expectType<boolean | number>(tile.processing);
 // undefined when the key has no cache; null without one
 expectType<OpenSeadragon.CacheRecord | undefined>(tile.getCache());
 expectType<OpenSeadragon.CacheRecord | undefined>(tile.getCache("other"));

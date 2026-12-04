@@ -62,8 +62,8 @@ function tileCacheOf(tile: Tile): $.TileCache {
  * @param {OpenSeadragon.Rect} sourceBounds The portion of the tile to use as the source of the
  *      drawing operation, in pixels. Note that this only works when drawing with canvas; when drawing
  *      with HTML the entire tile is always used.
- * @param {String} postData HTTP POST data (usually but not necessarily in k=v&k2=v2... form,
- *      see TileSource::getTilePostData) or null
+ * @param {String|Object} postData HTTP POST data (usually but not necessarily in k=v&k2=v2... form,
+ *      see TileSource::getTilePostData, which may also return e.g. a FormData) or null
  * @param {String} cacheKey key to act as a tile cache, must be unique for tiles with unique image data
  */
 export class Tile {
@@ -122,11 +122,11 @@ export class Tile {
     /**
      * Post parameters for this tile. For example, it can be an URL-encoded string
      * in k1=v1&k2=v2... format, or a JSON, or a FormData instance... or null if no POST request used
-     * @member {String} postData HTTP POST data (usually but not necessarily in k=v&k2=v2... form,
+     * @member {String|Object} postData HTTP POST data (usually but not necessarily in k=v&k2=v2... form,
      *      see TileSource::getTilePostData) or null
      * @memberof OpenSeadragon.Tile#
      */
-    declare postData: string | null;
+    declare postData: string | object | null;
     /**
      * Whether to load this tile's image with an AJAX request.
      * @member {Boolean} loadWithAjax
@@ -258,7 +258,6 @@ export class Tile {
      * Processing flag, exempt the tile from removal when there are ongoing updates
      * @member {Boolean|Number}
      * @private
-     * @internal
      */
     declare processing: boolean | number;
     /**
@@ -288,7 +287,7 @@ export class Tile {
         loadWithAjax?: boolean,
         ajaxHeaders?: object | null,
         sourceBounds?: $.Rect,
-        postData?: string | null,
+        postData?: string | object | null,
         cacheKey?: string | null,
     ) {
         this.level   = level;
@@ -302,7 +301,7 @@ export class Tile {
         this.sourceBounds = sourceBounds as $.Rect;
         this.exists  = exists;
         this._url     = url;
-        this.postData  = postData as string | null;
+        this.postData  = postData as string | object | null;
         if (context2D) {
             this.context2D = context2D;
         }
