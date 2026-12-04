@@ -43,6 +43,13 @@ declare module "../types/index" {
         crossOriginPolicy: string | boolean;
         /** Whether unused tile data is kept as zombie caches. */
         _zombieCache: boolean;
+        /** Current opacity of the image (a getter). */
+        opacity: number;
+        /** Fill style drawn while no tile is available; a function receives (tiledImage, context). */
+        placeholderFillStyle?: string | CanvasGradient | CanvasPattern | ((
+            tiledImage: TiledImage,
+            context: CanvasRenderingContext2D,
+        ) => string | CanvasGradient | CanvasPattern);
     }
     interface Tile {
         /** False once the tile is known to be missing; it is not loaded again. */

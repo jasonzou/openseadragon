@@ -26,6 +26,7 @@ import { TypeConverter as TS$TypeConverter, TypeDestructor as TS$TypeDestructor,
 import { CacheRecord as TS$CacheRecord, InternalCacheRecord as TS$InternalCacheRecord, TileCache as TS$TileCache, TileCacheOptions as TS$TileCacheOptions, CacheTileOptions as TS$CacheTileOptions } from "../src/tilecache";
 import { Overlay as TS$Overlay, OverlayOptions as TS$OverlayOptions, OnDrawCallback as TS$OnDrawCallback, OverlayPlacement as TS$OverlayPlacement, OverlayRotationMode as TS$OverlayRotationMode } from "../src/overlay";
 import { DrawerBase as TS$DrawerBase, BaseDrawerOptions as TS$BaseDrawerOptions, DrawerConstructorParameters as TS$DrawerConstructorParameters } from "../src/drawerbase";
+import { HTMLDrawer as TS$HTMLDrawer } from "../src/htmldrawer";
 import { wasmStatus as TS$wasmStatus, WasmStatus as TS$WasmStatus, WasmModuleStatus as TS$WasmModuleStatus, WasmMode as TS$WasmMode } from "../src/wasm/loader";
 import { fullScreenApi as TS$fullScreenApi, FullScreenApi as TS$FullScreenApi, supportsFullScreen as TS$supportsFullScreen, isFullScreen as TS$isFullScreen, getFullScreenElement as TS$getFullScreenElement, requestFullScreen as TS$requestFullScreen, exitFullScreen as TS$exitFullScreen, cancelFullScreen as TS$cancelFullScreen, fullScreenEventName as TS$fullScreenEventName, fullScreenErrorEventName as TS$fullScreenErrorEventName } from "../src/fullscreen";
 
@@ -677,11 +678,8 @@ declare namespace OpenSeadragon {
     var EventSource: typeof TS$EventSource;
     type EventSource<EventMap extends Record<string, any> = any> = TS$EventSource<EventMap>;
 
-    class HTMLDrawer extends DrawerBase {
-        container: HTMLElement;
-        constructor(options: DrawerConstructorParameters);
-        get canvas(): HTMLCanvasElement;
-    }
+    var HTMLDrawer: typeof TS$HTMLDrawer;
+    type HTMLDrawer = TS$HTMLDrawer;
 
     var IIIFTileSource: typeof TS$IIIFTileSource;
     type IIIFTileSource = TS$IIIFTileSource;

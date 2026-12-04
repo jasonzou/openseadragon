@@ -22,7 +22,7 @@
  * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
  * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
  * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
- * A PARTICULAR PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT
+ * A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
  * OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
  * SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED
  * TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
@@ -31,24 +31,35 @@
  * NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
+import $ from "./openseadragon.js";
+import { DrawerBase, type DrawerConstructorParameters } from "./drawerbase";
+import { keepEs5PrototypeShape } from "./internal/inherit";
 
-(function( $ ){
-
-const OpenSeadragon = $; // alias back for JSDoc
+/** What this drawer's private caches hold: the tile's DOM nodes, wrapped for positioning. */
+interface HtmlTileCacheData {
+    /** The positioned wrapper element. */
+    element: HTMLDivElement;
+    /** The element that renders the tile. */
+    imgElement: HTMLImageElement | HTMLCanvasElement;
+    /** The wrapper's style. */
+    style: CSSStyleDeclaration;
+    /** The data the cache owns: the same element. */
+    data: HTMLImageElement | HTMLCanvasElement;
+}
 
 /**
- * @class OpenSeadragon.HTMLDrawer
- * @extends OpenSeadragon.DrawerBase
+ * @class HTMLDrawer
  * @classdesc HTML-based implementation of DrawerBase for an {@link OpenSeadragon.Viewer}.
  * @param {Object} options - Options for this Drawer.
  * @param {OpenSeadragon.Viewer} options.viewer - The Viewer that owns this Drawer.
  * @param {OpenSeadragon.Viewport} options.viewport - Reference to Viewer viewport.
  * @param {Element} options.element - Parent element.
  * @param {Number} [options.debugGridColor] - See debugGridColor in {@link OpenSeadragon.Options} for details.
+ * @memberof OpenSeadragon
+ * @extends OpenSeadragon.DrawerBase
  */
-
-class HTMLDrawer extends OpenSeadragon.DrawerBase{
-    constructor(options){
+export class HTMLDrawer extends DrawerBase{
+    constructor(options: DrawerConstructorParameters) {
         super(options);
 
         /**
@@ -71,9 +82,11 @@ class HTMLDrawer extends OpenSeadragon.DrawerBase{
 
         // Wrap the node to be placed in the DOM: the positioning happens at draw time, but the elements
         // themselves are built here, when the cache is created.
-        function _wrapTile(imgElement, data) {
-            const element = $.makeNeutralElement( "div" );
-            imgElement.style.msInterpolationMode = "nearest-neighbor";
+        function _wrapTile(imgElement: HTMLImageElement | HTMLCanvasElement,
+                           data: HTMLImageElement | HTMLCanvasElement): HtmlTileCacheData {
+            const element = $.makeNeutralElement( "div" ) as HTMLDivElement;
+            const ieStyle = imgElement.style as CSSStyleDeclaration & { msInterpolationMode: string };
+            ieStyle.msInterpolationMode = "nearest-neighbor";
             imgElement.style.width = "100%";
             imgElement.style.height = "100%";
 
@@ -89,15 +102,15 @@ class HTMLDrawer extends OpenSeadragon.DrawerBase{
         // src, so the clone has to load all over again - and by the time it does, the conversion has
         // already destroyed the source, which releases the object URL a Blob-decoded image loads from.
         // The element is already decoded, so reusing it needs no URL and no second decode.
-        function _prepareImageTile(tile, data) {
+        function _prepareImageTile(tile: $.Tile, data: HTMLImageElement): HtmlTileCacheData {
             return _wrapTile(data, data);
         }
 
-        function _copyCanvas(source) {
+        function _copyCanvas(source: HTMLCanvasElement): HTMLCanvasElement {
             const canvas = document.createElement( "canvas" );
             canvas.width = source.width;
             canvas.height = source.height;
-            canvas.getContext('2d').drawImage(source, 0, 0);
+            canvas.getContext('2d')!.drawImage(source, 0, 0);
             return canvas;
         }
 
@@ -105,7 +118,7 @@ class HTMLDrawer extends OpenSeadragon.DrawerBase{
         // only and never the bitmap, and the source context2d is destroyed - its canvas resized to zero -
         // as soon as this conversion step returns. So the pixels have to be copied out right here, and
         // that copy is then both the node placed in the DOM and the data this cache holds.
-        function _prepareCanvasTile(tile, context) {
+        function _prepareCanvasTile(tile: $.Tile, context: CanvasRenderingContext2D): HtmlTileCacheData {
             const canvas = _copyCanvas(context.canvas);
             return _wrapTile(canvas, canvas);
         }
@@ -113,8 +126,8 @@ class HTMLDrawer extends OpenSeadragon.DrawerBase{
         // Going back has to copy as well, rather than handing out a context on the canvas that is live in
         // the DOM: the receiver owns what it gets, and the context2d destructor resizes its canvas to zero,
         // which would blank the tile this drawer is currently displaying.
-        function _canvasTileToContext(tile, data) {
-            return _copyCanvas(data.data).getContext('2d');
+        function _canvasTileToContext(tile: $.Tile, data: HtmlTileCacheData): CanvasRenderingContext2D {
+            return _copyCanvas(data.data as HTMLCanvasElement).getContext('2d')!;
         }
 
         // Accepting context2d directly matters for performance: reaching the image type from a canvas
@@ -123,9 +136,9 @@ class HTMLDrawer extends OpenSeadragon.DrawerBase{
         $.converter.learn("image", HTMLDrawer.imageCacheType, _prepareImageTile, 1, 1);
         // Also learn how to move back, since these elements can be just used as-is
         $.converter.learn(HTMLDrawer.canvasCacheType, "context2d", _canvasTileToContext, 1, 3);
-        $.converter.learn(HTMLDrawer.imageCacheType, "image", (t, d) => d.data, 1, 3);
+        $.converter.learn(HTMLDrawer.imageCacheType, "image", (tile, data) => (data as HtmlTileCacheData).data, 1, 3);
 
-        function _freeTile(data) {
+        function _freeTile(data: HtmlTileCacheData): void {
             if ( data.imgElement && data.imgElement.parentNode ) {
                 data.imgElement.parentNode.removeChild( data.imgElement );
             }
@@ -138,19 +151,20 @@ class HTMLDrawer extends OpenSeadragon.DrawerBase{
         // bitmap can be released here. Detaching the node only makes it collectable eventually, and
         // Safari holds canvas memory until width and height are set to zero.
         $.converter.learnDestroy(HTMLDrawer.canvasCacheType, data => {
-            _freeTile(data);
-            data.data.width = 0;
-            data.data.height = 0;
+            const tileData = data as HtmlTileCacheData;
+            _freeTile(tileData);
+            (tileData.data as HTMLCanvasElement).width = 0;
+            (tileData.data as HTMLCanvasElement).height = 0;
         });
         // The image type holds an element owned by the 'image' cache it came from, so it is only detached.
         $.converter.learnDestroy(HTMLDrawer.imageCacheType, _freeTile);
     }
 
-    static get imageCacheType() {
+    static get imageCacheType(): string {
         return 'htmlDrawer[image]';
     }
 
-    static get canvasCacheType() {
+    static get canvasCacheType(): string {
         return 'htmlDrawer[canvas]';
     }
 
@@ -158,7 +172,7 @@ class HTMLDrawer extends OpenSeadragon.DrawerBase{
      * @param {Object} options - Options for this drawer.
      * @returns {Boolean} always true
      */
-    static isSupported(options) {
+    static override isSupported(options?: unknown): boolean {
         return true;
     }
 
@@ -166,11 +180,11 @@ class HTMLDrawer extends OpenSeadragon.DrawerBase{
      *
      * @returns 'html'
      */
-    getType(){
+    override getType(): string {
         return 'html';
     }
 
-    getSupportedDataFormats() {
+    override getSupportedDataFormats(): string[] {
         return [HTMLDrawer.imageCacheType, HTMLDrawer.canvasCacheType];
     }
 
@@ -179,27 +193,28 @@ class HTMLDrawer extends OpenSeadragon.DrawerBase{
      * @returns {Boolean} Whether this drawer requires enforcing minimum tile overlap to avoid showing seams.
      * @private
      */
-    minimumOverlapRequired(tiledImage) {
+    override minimumOverlapRequired(tiledImage: $.TiledImage): boolean {
         return true;
     }
 
     /**
      * create the HTML element (e.g. canvas, div) that the image will be drawn into
      * @returns {Element} the div to draw into
+     * @private
      */
-    _createDrawingElement(){
-        return $.makeNeutralElement("div");
+    /** @internal */
+    override _createDrawingElement(): HTMLDivElement {
+        return $.makeNeutralElement("div") as HTMLDivElement;
     }
 
     /**
      * Draws the TiledImages
      */
-    draw(tiledImages) {
-        const _this = this;
+    override draw(tiledImages: $.TiledImage[]): void {
         this._prepareNewFrame(); // prepare to draw a new frame
-        tiledImages.forEach(function(tiledImage){
+        tiledImages.forEach(tiledImage => {
             if (tiledImage.opacity !== 0) {
-                _this._drawTiles(tiledImage);
+                this._drawTiles(tiledImage);
             }
         });
 
@@ -208,14 +223,14 @@ class HTMLDrawer extends OpenSeadragon.DrawerBase{
     /**
      * @returns {Boolean} False - rotation is not supported.
      */
-    canRotate() {
+    override canRotate(): boolean {
         return false;
     }
 
     /**
      * Destroy the drawer (unload current loaded tiles)
      */
-    destroy() {
+    override destroy(): void {
         super.destroy();
         this.container.removeChild(this.canvas);
     }
@@ -226,7 +241,7 @@ class HTMLDrawer extends OpenSeadragon.DrawerBase{
      * drawn smoothly on the canvas; see imageSmoothingEnabled in
      * {@link OpenSeadragon.Options} for more explanation.
      */
-    setImageSmoothingEnabled(){
+    override setImageSmoothingEnabled(): void {
         // noop - HTML Drawer does not deal with this property
     }
 
@@ -235,7 +250,8 @@ class HTMLDrawer extends OpenSeadragon.DrawerBase{
      * @private
      *
      */
-    _prepareNewFrame() {
+    /** @internal */
+    _prepareNewFrame(): void {
         this.canvas.innerHTML = "";
     }
 
@@ -244,7 +260,8 @@ class HTMLDrawer extends OpenSeadragon.DrawerBase{
      * @private
      *
      */
-    _drawTiles( tiledImage ) {
+    /** @internal */
+    _drawTiles( tiledImage: $.TiledImage ): void {
         const lastDrawn = tiledImage.getTilesToDraw().map(info => info.tile);
         if (tiledImage.opacity === 0 || (lastDrawn.length === 0 && !tiledImage.placeholderFillStyle)) {
             return;
@@ -280,14 +297,15 @@ class HTMLDrawer extends OpenSeadragon.DrawerBase{
     /**
      * Draws the given tile.
      * @private
-     * @param {OpenSeadragon.Tile} tile - The tile to draw.
+     * @param {Tile} tile - The tile to draw.
      * @param {Function} drawingHandler - Method for firing the drawing event if using canvas.
      * drawingHandler({context, tile, rendered})
      */
-    _drawTile( tile ) {
+    /** @internal */
+    _drawTile( tile: $.Tile ): void {
         $.console.assert(tile, '[Drawer._drawTile] tile is required');
 
-        let container = this.canvas;
+        const container = this.canvas;
 
         if ( !tile.loaded ) {
             $.console.warn(
@@ -300,7 +318,7 @@ class HTMLDrawer extends OpenSeadragon.DrawerBase{
         //EXPERIMENTAL - trying to figure out how to scale the container
         //               content during animation of the container size.
 
-        const dataObject = this.getDataToDraw(tile);
+        const dataObject = this.getDataToDraw(tile) as HtmlTileCacheData | undefined;
         if (!dataObject) {
             return;
         }
@@ -312,18 +330,17 @@ class HTMLDrawer extends OpenSeadragon.DrawerBase{
             dataObject.element.appendChild( dataObject.imgElement );
         }
 
-        dataObject.style.top     = tile.position.y + "px";
-        dataObject.style.left    = tile.position.x + "px";
-        dataObject.style.height  = tile.size.y + "px";
-        dataObject.style.width   = tile.size.x + "px";
+        dataObject.style.top     = tile.position!.y + "px";
+        dataObject.style.left    = tile.position!.x + "px";
+        dataObject.style.height  = tile.size!.y + "px";
+        dataObject.style.width   = tile.size!.x + "px";
 
         dataObject.style.transform = tile.flipped ? "scaleX(-1)" : "";
 
-        $.setElementOpacity( dataObject.element, tile.opacity );
+        $.setElementOpacity( dataObject.element, tile.opacity! );
     }
 }
 
+keepEs5PrototypeShape(HTMLDrawer);
+
 $.HTMLDrawer = HTMLDrawer;
-
-
-}( OpenSeadragon ));
