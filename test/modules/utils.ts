@@ -45,7 +45,6 @@ describe("utils", function() {
         const timeWatcher = Util.timeWatcher();
 
         OpenSeadragon.makeAjaxRequest('/test/data/testpattern.dzi',
-            // @ts-expect-error -- types/index.d.ts: misses the legacy (url, onSuccess, onError) signature
             function(xhr) {
                 expect.soft(xhr.status, 'Success callback called for HTTP 200').toBe(200);
                 expect.soft(/deepzoom/.test(xhr.responseText), 'Success function called').toBeTruthy();
@@ -63,7 +62,6 @@ describe("utils", function() {
         const timeWatcher = Util.timeWatcher();
 
         OpenSeadragon.makeAjaxRequest('not-a-real-dzi-file',
-            // @ts-expect-error -- types/index.d.ts: misses the legacy (url, onSuccess, onError) signature
             function(xhr) {
                 expect.soft(false, 'Success function should not be called for errors').toBeTruthy();
                 timeWatcher.done();

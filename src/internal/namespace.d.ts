@@ -34,20 +34,6 @@ declare module "../../types/index" {
         error(...args: unknown[]): void;
         assert(condition: unknown, message: string, ...args: unknown[]): void;
     };
-    /** The type of a value: "array", "function", "promise", ... (jQuery-style). */
-    var type: (obj: unknown) => string;
-    /** True for a function. */
-    var isFunction: (obj: unknown) => obj is (...args: any[]) => any;
-    /** True for an array. */
-    var isArray: (obj: unknown) => obj is unknown[];
-    /** True for an object created by {} or new Object (jQuery-style). */
-    var isPlainObject: (obj: unknown) => boolean;
-    /** A crude test for a window object (jQuery-style). */
-    var isWindow: (obj: unknown) => boolean;
-    /** True for an object with no enumerable property, own or inherited (jQuery-style). */
-    var isEmptyObject: (obj: object) => boolean;
-    /** True if reading pixel data from the canvas throws (a CORS-tainted canvas). */
-    var isCanvasTainted: (canvas: HTMLCanvasElement | OffscreenCanvas) => boolean;
     /** Whether Promise-based (async) code paths are available; false in environments without Promise. */
     var supportsAsync: boolean;
     /** window.Promise (replaceable, e.g. by tests). */
@@ -66,10 +52,6 @@ declare module "../../types/index" {
     var getUrlProtocol: (url: string) => string;
     /** A new XMLHttpRequest (src/util/net.ts). */
     var createAjaxRequest: () => XMLHttpRequest;
-    /** Logs trace information, batched every 2 s; debugging only (src/util/misc.ts). */
-    var trace: (tile: Tile | CacheRecord | string, stacktrace?: boolean) => void;
-    /** Throws: deprecated, use Viewer#open (src/util/net.ts). */
-    var createFromDZI: () => never;
 }
 
 export default OpenSeadragon;

@@ -112,6 +112,7 @@ const URLPARAMS: Record<string, string> = {};
  * logged and skipped.
  * @private
  * @param {String} search The query string, with its leading '?'.
+ * @internal
  */
 export function parseUrlParameters( search: string ): void {
         // ignore '?' portion of query string
@@ -154,6 +155,7 @@ export function getUrlParameter( key: string ): string | null {
  * @private
  * @param {String} url The url to retrieve the protocol from.
  * @returns {String} The protocol (http:, https:, file:, ftp: ...)
+ * @internal
  */
 export function getUrlProtocol( url: string ): string {
     const match = url.match(/^([a-z]+:)\/\//i);
@@ -171,6 +173,7 @@ export function getUrlProtocol( url: string ): string {
  * @private
  * @param {type} [local] Deprecated. Ignored (IE/ActiveXObject file protocol no longer supported).
  * @returns {XMLHttpRequest}
+ * @internal
  */
 export function createAjaxRequest(): XMLHttpRequest {
     if ( window.XMLHttpRequest ) {
@@ -204,7 +207,13 @@ export interface AjaxRequestOptions {
  * @throws {Error}
  * @returns {XMLHttpRequest}
  * @deprecated deprecated way of calling this function
- *//**
+ */
+export function makeAjaxRequest(
+    url: string,
+    onSuccess: ( request: XMLHttpRequest ) => void,
+    onError?: ( request: XMLHttpRequest, exception?: unknown ) => void
+): XMLHttpRequest;
+/**
  * Makes an AJAX request.
  * @function makeAjaxRequest
  * @memberof OpenSeadragon
@@ -220,6 +229,7 @@ export interface AjaxRequestOptions {
  * @throws {Error}
  * @returns {XMLHttpRequest}
  */
+export function makeAjaxRequest( options: AjaxRequestOptions ): XMLHttpRequest;
 export function makeAjaxRequest(
     url: string | AjaxRequestOptions,
     onSuccess?: ( request: XMLHttpRequest ) => void,

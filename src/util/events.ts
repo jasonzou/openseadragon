@@ -127,7 +127,9 @@ export function normalizeEventListenerOptions( options?: EventListenerOptionsArg
     return opts;
 }
 
-/** The signature of addEvent and removeEvent. */
+/** The signature of addEvent and removeEvent.
+ * @internal
+ */
 export type EventFunction = (
     element: EventTarget | string,
     eventName: string,
@@ -147,6 +149,7 @@ export type EventFunction = (
  * @param {Boolean} [options.capture]
  * @param {Boolean} [options.passive]
  * @param {Boolean} [options.once]
+ * @internal
  */
 export function selectAddEvent(): EventFunction {
     if ( $.supportsAddEventListener ) {
@@ -178,6 +181,7 @@ export function selectAddEvent(): EventFunction {
  * @param {Function} handler
  * @param {Boolean|Object} [options] Boolean useCapture, or if [supportsEventListenerOptions]{@link OpenSeadragon.supportsEventListenerOptions}, can be an object
  * @param {Boolean} [options.capture]
+ * @internal
  */
 export function selectRemoveEvent(): EventFunction {
     if ( $.supportsRemoveEventListener ) {

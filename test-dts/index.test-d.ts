@@ -562,6 +562,52 @@ expectType<any>(OpenSeadragon.extend({}, { a: 1 }));
 expectType<any>(OpenSeadragon.extend(true, {}, { a: { b: 1 } }, { c: 2 }));
 expectType<Readonly<{ a: number }>>(OpenSeadragon.freezeObject({ a: 1 }));
 
+// Namespace utilities (src/util/), now generated from the sources
+const maybeFunction: unknown = () => 1;
+if (OpenSeadragon.isFunction(maybeFunction)) {
+    expectType<(...args: any[]) => any>(maybeFunction);
+}
+expectType<boolean>(OpenSeadragon.isArray([]));
+expectType<string>(OpenSeadragon.type(null));
+expectType<boolean>(OpenSeadragon.isPlainObject({}));
+expectType<boolean>(OpenSeadragon.isWindow(window));
+expectType<boolean>(OpenSeadragon.isEmptyObject({}));
+expectType<boolean>(OpenSeadragon.isCanvasTainted(document.createElement("canvas")));
+expectType<void>(OpenSeadragon.trace("message"));
+expectType<number>(OpenSeadragon.indexOf([1, 2], 2));
+expectType<never>(OpenSeadragon.createFromDZI());
+// The enum-like objects: frozen values and the union of them.
+expectType<0>(OpenSeadragon.BROWSERS.UNKNOWN);
+expectType<OpenSeadragon.BROWSERS>(OpenSeadragon.Browser.vendor);
+expectAssignable<OpenSeadragon.BROWSERS>(OpenSeadragon.BROWSERS.CHROMEEDGE);
+expectNotAssignable<OpenSeadragon.BROWSERS>(8);
+expectType<2>(OpenSeadragon.SUBPIXEL_ROUNDING_OCCURRENCES.ALWAYS);
+expectAssignable<OpenSeadragon.SUBPIXEL_ROUNDING_OCCURRENCES>(OpenSeadragon.SUBPIXEL_ROUNDING_OCCURRENCES.ONLY_AT_REST);
+expectNotAssignable<OpenSeadragon.SUBPIXEL_ROUNDING_OCCURRENCES>(3);
+// DOM and events
+expectType<OpenSeadragon.Point>(OpenSeadragon.getMousePosition(new MouseEvent("click")));
+expectType<OpenSeadragon.Point>(OpenSeadragon.getMousePosition({ pageX: 1, pageY: 2 }));
+expectAssignable<OpenSeadragon.MousePositionEvent>({ clientX: 1, clientY: 2 });
+expectType<HTMLImageElement>(OpenSeadragon.makeTransparentImage("a.png"));
+expectType<OpenSeadragon.Viewer>(OpenSeadragon.getViewer("viewer"));
+expectType<void>(OpenSeadragon.cancelEvent(new Event("click")));
+expectType<boolean>(OpenSeadragon.eventIsCanceled(new Event("click")));
+expectType<void>(OpenSeadragon.stopEvent(new Event("click")));
+expectError(OpenSeadragon.stopEvent());
+expectType<boolean | AddEventListenerOptions>(OpenSeadragon.normalizeEventListenerOptions());
+expectType<boolean | AddEventListenerOptions>(OpenSeadragon.normalizeEventListenerOptions({ passive: true }));
+expectAssignable<OpenSeadragon.EventListenerOptionsArgument>(true);
+// URLs and AJAX
+expectType<string | null>(OpenSeadragon.getUrlParameter("id"));
+expectType<XMLHttpRequest>(OpenSeadragon.makeAjaxRequest("/info.json", (request) => {
+    expectType<XMLHttpRequest>(request);
+}, (request, exception) => { expectType<unknown>(exception); }));
+expectError(OpenSeadragon.makeAjaxRequest("/info.json"));
+expectAssignable<OpenSeadragon.AjaxRequestOptions>({ url: "/info.json", postData: "a=1", withCredentials: true });
+expectAssignable<OpenSeadragon.JsonpOptions>({ url: "/info.js", callback: () => undefined });
+expectType<Document>(OpenSeadragon.parseXml("<a/>"));
+expectType<boolean>(OpenSeadragon.imageFormatSupported("png"));
+
 // strings
 expectType<string>(OpenSeadragon.getString("Errors.Dzi"));
 expectType<string>(OpenSeadragon.getString("Errors.OpenFailed", "url", 404));

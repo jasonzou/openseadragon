@@ -91,7 +91,8 @@ import {
     detectAddEventListener, detectCanvas, detectEventListenerOptions, detectRemoveEventListener,
     getCurrentPixelDensityRatio, isCanvasTainted
 } from "./util/support";
-import { BROWSERS, DEFAULT_SETTINGS, SUBPIXEL_ROUNDING_OCCURRENCES } from "./util/settings";
+import { DEFAULT_SETTINGS } from "./util/settings";
+import { BROWSERS, SUBPIXEL_ROUNDING_OCCURRENCES } from "./util/enums";
 import {
     addClass, capitalizeFirstLetter, delegate, getCssPropertyWithVendorPrefix, getElement, getElementOffset,
     getElementPosition, getElementSize, getElementStyle, getMousePosition, getPageScroll, getViewer, getWindowSize,
@@ -1102,12 +1103,10 @@ $.extend( $, {
     parseJSON,
     imageFormatSupported,
     setImageFormatsSupported
-// Only the names are checked against the declaration: several of its
-// hand-written signatures are wrong (DEFAULT_SETTINGS, SUBPIXEL_ROUNDING_OCCURRENCES,
-// getMousePosition, cancelEvent, eventIsCanceled, stopEvent,
-// normalizeEventListenerOptions, getUrlParameter), which generated
-// declarations will correct.
-} satisfies { [K in keyof Namespace]?: unknown } );
+// Checked against the declaration, which is generated from src/util/ except
+// for DEFAULT_SETTINGS: its nulls are not valid Options, so only its name is
+// checked until T8.2 settles the Options type.
+} satisfies Partial<Omit<Namespace, "DEFAULT_SETTINGS">> & { DEFAULT_SETTINGS: unknown } );
 
 // The console, browser detection and requestAnimationFrame (src/util/browser.ts).
 writable.console = selectConsole( window );

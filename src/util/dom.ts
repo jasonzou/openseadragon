@@ -122,7 +122,7 @@ export function delegate( object: object, method: ( ...args: any[] ) => any ): (
  * @param {String|Element} element Accepts an id or element.
  * @returns {Viewer} The viewer attached to the given element, or undefined.
  */
-export function getViewer( this: typeof $, element: string | Element ): $.Viewer {
+export function getViewer( this: { getElement( element: string | Element ): Element }, element: string | Element ): $.Viewer {
     return $._viewers.get( this.getElement( element ) ) as $.Viewer;
 }
 
@@ -343,8 +343,8 @@ export function pointInElement( element: Element | string, point: $.Point ): boo
 }
 
 
-/** The coordinates getMousePosition reads. */
-interface MousePositionEvent {
+/** The coordinates {@link OpenSeadragon.getMousePosition} reads: a mouse, pointer or touch event, or a touch. */
+export interface MousePositionEvent {
     pageX?: number;
     pageY?: number;
     clientX?: number;

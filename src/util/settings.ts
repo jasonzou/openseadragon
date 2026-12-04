@@ -82,7 +82,9 @@
  */
 
 
-// The default settings and the enumerations defined with them.
+// The default settings. Their declaration is still the hand-written
+// `DEFAULT_SETTINGS: Options` in types/index.d.ts: the values (nulls among
+// them) are not all valid Options, which is for the generated Options to settle.
 
 function isIOSDevice(): boolean {
     if (typeof navigator !== 'object') {
@@ -311,46 +313,4 @@ export const DEFAULT_SETTINGS = {
     debugGridColor:         ['#437AB2', '#1B9E77', '#D95F02', '#7570B3', '#E7298A', '#66A61E', '#E6AB02', '#A6761D', '#666666'],
     silenceMultiImageWarnings: false
 
-};
-
-/**
- * An enumeration of Browser vendors.
- * @member {Object} BROWSERS
- * @memberof OpenSeadragon
- * @static
- * @type {Object}
- * @property {Number} UNKNOWN
- * @property {Number} IE
- * @property {Number} FIREFOX
- * @property {Number} SAFARI
- * @property {Number} CHROME
- * @property {Number} OPERA
- * @property {Number} EDGE
- * @property {Number} CHROMEEDGE
- */
-export const BROWSERS = {
-    UNKNOWN:    0,
-    IE:         1,
-    FIREFOX:    2,
-    SAFARI:     3,
-    CHROME:     4,
-    OPERA:      5,
-    EDGE:       6,
-    CHROMEEDGE: 7
-};
-
-/**
- * An enumeration of when subpixel rounding should occur.
- * @member {Object} SUBPIXEL_ROUNDING_OCCURRENCES
- * @memberof OpenSeadragon
- * @static
- * @type {Object}
- * @property {Number} NEVER Never apply subpixel rounding for transparency.
- * @property {Number} ONLY_AT_REST Do not apply subpixel rounding for transparency during animation (panning, zoom, rotation) and apply it once animation is over.
- * @property {Number} ALWAYS Apply subpixel rounding for transparency during animation and when animation is over.
- */
-export const SUBPIXEL_ROUNDING_OCCURRENCES = {
-    NEVER:        0,
-    ONLY_AT_REST: 1,
-    ALWAYS:       2
 };

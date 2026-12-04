@@ -21,7 +21,9 @@ afterEach(() => {
 });
 
 function emit(source, text) {
-    fs.writeFileSync(path.join(emittedDir, "src", source + ".d.ts"), text);
+    const file = path.join(emittedDir, "src", source + ".d.ts");
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
 }
 
 function handWritten(imports, members) {
@@ -138,6 +140,16 @@ test("the namespace import qualifier is dropped from types, not from comments", 
     assert.match(output, /^ {8}dimensions: Point;$/m);
     assert.match(output, /^ {8}open\(viewer: Viewer, map: Record<string, Point>\): typeof Rect;$/m);
     assert.match(output, /Extends \$\.Base with \$\.extend\./, "comments are left alone");
+});
+
+test("the qualifier of the namespace imported from internal/namespace is dropped too", () => {
+    emit("util/dom", "import $ from \"../internal/namespace.js\";\n" +
+        "export declare function getElementSize(element: Element | string): $.Point;\n");
+    const output = inlineGeneratedDeclarations(handWritten(
+        ['import { getElementSize as TS$getElementSize } from "../src/util/dom";'],
+        ["var getElementSize: typeof TS$getElementSize;"]
+    ), emittedDir);
+    assert.match(output, /^ {4}function getElementSize\(element: Element \| string\): Point;$/m);
 });
 
 test("a declaration the source does not export is an error", () => {

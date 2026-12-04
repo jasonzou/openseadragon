@@ -44,6 +44,13 @@ import { MouseTracker as TS$MouseTracker, GesturePoint as TS$GesturePoint, Gestu
 import { Viewer as TS$Viewer, RequestDrawerOptions as TS$RequestDrawerOptions } from "../src/viewer";
 import { Navigator as TS$Navigator, NavigatorOptions as TS$NavigatorOptions } from "../src/navigator";
 
+import { extend as TS$extend, freezeObject as TS$freezeObject, isArray as TS$isArray, isEmptyObject as TS$isEmptyObject, isFunction as TS$isFunction, isPlainObject as TS$isPlainObject, isWindow as TS$isWindow, type as TS$type } from "../src/util/types";
+import { getCurrentPixelDensityRatio as TS$getCurrentPixelDensityRatio, isCanvasTainted as TS$isCanvasTainted } from "../src/util/support";
+import { BROWSERS as TS$BROWSERS, SUBPIXEL_ROUNDING_OCCURRENCES as TS$SUBPIXEL_ROUNDING_OCCURRENCES } from "../src/util/enums";
+import { addClass as TS$addClass, capitalizeFirstLetter as TS$capitalizeFirstLetter, delegate as TS$delegate, getCssPropertyWithVendorPrefix as TS$getCssPropertyWithVendorPrefix, getElement as TS$getElement, getElementOffset as TS$getElementOffset, getElementPosition as TS$getElementPosition, getElementSize as TS$getElementSize, getElementStyle as TS$getElementStyle, getMousePosition as TS$getMousePosition, getPageScroll as TS$getPageScroll, getViewer as TS$getViewer, getWindowSize as TS$getWindowSize, makeCenteredNode as TS$makeCenteredNode, makeNeutralElement as TS$makeNeutralElement, makeTransparentImage as TS$makeTransparentImage, pointInElement as TS$pointInElement, positiveModulo as TS$positiveModulo, removeClass as TS$removeClass, setElementOpacity as TS$setElementOpacity, setElementPointerEvents as TS$setElementPointerEvents, setElementPointerEventsNone as TS$setElementPointerEventsNone, setElementTouchAction as TS$setElementTouchAction, setElementTouchActionNone as TS$setElementTouchActionNone, setPageScroll as TS$setPageScroll, MousePositionEvent as TS$MousePositionEvent } from "../src/util/dom";
+import { cancelEvent as TS$cancelEvent, eventIsCanceled as TS$eventIsCanceled, normalizeEventListenerOptions as TS$normalizeEventListenerOptions, stopEvent as TS$stopEvent, EventListenerOptionsArgument as TS$EventListenerOptionsArgument } from "../src/util/events";
+import { createFromDZI as TS$createFromDZI, getUrlParameter as TS$getUrlParameter, imageFormatSupported as TS$imageFormatSupported, jsonp as TS$jsonp, makeAjaxRequest as TS$makeAjaxRequest, parseJSON as TS$parseJSON, parseXml as TS$parseXml, setImageFormatsSupported as TS$setImageFormatsSupported, AjaxRequestOptions as TS$AjaxRequestOptions, JsonpOptions as TS$JsonpOptions } from "../src/util/net";
+import { indexOf as TS$indexOf, now as TS$now, trace as TS$trace } from "../src/util/misc";
 declare namespace OpenSeadragon {
     interface Browser {
         vendor: BROWSERS;
@@ -52,17 +59,6 @@ declare namespace OpenSeadragon {
     }
     /** The detected browser; an instance, not a constructor. */
     var Browser: Browser;
-
-    enum BROWSERS {
-        UNKNOWN = 0,
-        IE = 1,
-        FIREFOX = 2,
-        SAFARI = 3,
-        CHROME = 4,
-        OPERA = 5,
-        EDGE = 6,
-        CHROMEEDGE = 7,
-    }
 
     const DEFAULT_SETTINGS: Options;
 
@@ -93,12 +89,6 @@ declare namespace OpenSeadragon {
     type Placement = TS$Placement;
     type PlacementProperties = TS$PlacementProperties;
 
-    class SUBPIXEL_ROUNDING_OCCURRENCES {
-        static NEVER: number;
-        static ALWAYS: number;
-        static ONLY_AT_REST: number;
-    }
-
     const supportsAddEventListener: boolean;
 
     const supportsCanvas: boolean;
@@ -114,8 +104,6 @@ declare namespace OpenSeadragon {
         revision: number;
     };
 
-    function addClass(element: Element | string, className: string): void;
-
     function addEvent(
         element: EventTarget | string,
         eventName: string,
@@ -125,107 +113,9 @@ declare namespace OpenSeadragon {
             | { capture?: boolean; passive?: boolean; once?: boolean },
     ): void;
 
-    function cancelEvent(event?: OSDEvent<any>): void;
-
-    function capitalizeFirstLetter(value: string): string;
-
-    function delegate(
-        object: object,
-        method: (...args: any[]) => void,
-    ): (object: any, ...args: any[]) => void; // REVIEW: unsure of return type
-
-    function eventIsCanceled(event: OSDEvent<any>): boolean;
-
-    /**
-     * Copies the own enumerable properties of each source onto the target (the
-     * first object, or the second when the first is `true` for a deep copy).
-     */
-    function extend(...objects: any[]): any;
-
-    /** Object.freeze, or the object unchanged where Object.freeze is missing. */
-    function freezeObject<T>(obj: T): Readonly<T>;
-
-    function getCssPropertyWithVendorPrefix(property: string): string;
-
-    function getCurrentPixelDensityRatio(): number;
-
-    function getElement(element: string | Element): Element;
-
-    function getElementOffset(element: Element | string): Point;
-
-    function getElementPosition(element: Element | string): Point;
-
-    function getElementSize(element: Element | string): Point;
-
-    function getElementStyle(element: Element | string): CSSStyleDeclaration;
-
-    function getViewer(element: string | Element): Viewer;
-
-    function getMousePosition(event?: OSDEvent<any>): Point;
-
-    function getPageScroll(): Point;
-
     var getString: typeof TS$getString;
 
-    function getUrlParameter(key: string): string;
-
-    function getWindowSize(): Point;
-
-    function imageFormatSupported(extension?: string): boolean;
-
-    function indexOf(
-        array: any[],
-        searchElement: object,
-        fromIndex?: number,
-    ): number;
-
     // (missing jquery functions)
-
-    function makeAjaxRequest(options: {
-        url: string;
-        success: (request: XMLHttpRequest) => void;
-        error: (request: XMLHttpRequest, exception?: unknown) => void;
-        headers?: object | null;
-        responseType?: XMLHttpRequestResponseType;
-        /** POST data (GET when null or missing), e.g. from TileSource#getTilePostData. */
-        postData?: unknown;
-        withCredentials?: boolean;
-    }): XMLHttpRequest;
-
-    /** Loads a script that calls back with JSONP data (from jQuery 1.6.1). */
-    function jsonp(options: {
-        url: string;
-        callback: (data: any) => void;
-        /** The URL parameter that names the callback; default "callback". */
-        param?: string;
-        callbackName?: string;
-        async?: boolean;
-        scriptCharset?: string;
-    }): void;
-
-    function makeCenteredNode(element: Element | string): HTMLElement;
-
-    function makeNeutralElement(tagName: string): HTMLElement;
-
-    function makeTransparentImage(src: string): Element;
-
-    function normalizeEventListenerOptions(
-        options:
-            | boolean
-            | { capture?: boolean; passive?: boolean; once?: boolean },
-    ): string;
-
-    function now(): number;
-
-    function parseJSON(string: string): object;
-
-    function parseXml(string: string): Document;
-
-    function pointInElement(element: Element | string, point: Point): boolean;
-
-    function positiveModulo(number: number, modulo: number): number;
-
-    function removeClass(element: Element | string, className: string): void;
 
     function removeEvent(
         element: EventTarget | string,
@@ -234,41 +124,73 @@ declare namespace OpenSeadragon {
         useCapture?: boolean | { capture?: boolean },
     ): void;
 
-    function setElementOpacity(
-        element: Element | string,
-        opacity: number,
-        usesAlpha?: boolean,
-    ): void;
-
-    function setElementPointerEvents(
-        element: Element | string,
-        value: string,
-    ): void;
-
-    function setElementPointerEventsNone(element: Element | string): void;
-
-    function setElementTouchAction(
-        element: Element | string,
-        value: string,
-    ): void;
-
-    function setElementTouchActionNone(element: Element | string): void;
-
-    function setImageFormatsSupported(formats: {
-        bmp?: boolean;
-        jpeg?: boolean;
-        jpg?: boolean;
-        png?: boolean;
-        tif?: boolean;
-        wdp?: boolean;
-    }): void;
-
-    function setPageScroll(point: Point): void;
-
     var setString: typeof TS$setString;
 
-    function stopEvent(event?: OSDEvent<any>): void;
+    // The namespace utilities (src/util/), attached by src/openseadragon.ts.
+    var extend: typeof TS$extend;
+    var freezeObject: typeof TS$freezeObject;
+    var isArray: typeof TS$isArray;
+    var isEmptyObject: typeof TS$isEmptyObject;
+    var isFunction: typeof TS$isFunction;
+    var isPlainObject: typeof TS$isPlainObject;
+    var isWindow: typeof TS$isWindow;
+    var type: typeof TS$type;
 
+    var getCurrentPixelDensityRatio: typeof TS$getCurrentPixelDensityRatio;
+    var isCanvasTainted: typeof TS$isCanvasTainted;
+
+    var BROWSERS: typeof TS$BROWSERS;
+    type BROWSERS = TS$BROWSERS;
+    var SUBPIXEL_ROUNDING_OCCURRENCES: typeof TS$SUBPIXEL_ROUNDING_OCCURRENCES;
+    type SUBPIXEL_ROUNDING_OCCURRENCES = TS$SUBPIXEL_ROUNDING_OCCURRENCES;
+
+    var addClass: typeof TS$addClass;
+    var capitalizeFirstLetter: typeof TS$capitalizeFirstLetter;
+    var delegate: typeof TS$delegate;
+    var getCssPropertyWithVendorPrefix: typeof TS$getCssPropertyWithVendorPrefix;
+    var getElement: typeof TS$getElement;
+    var getElementOffset: typeof TS$getElementOffset;
+    var getElementPosition: typeof TS$getElementPosition;
+    var getElementSize: typeof TS$getElementSize;
+    var getElementStyle: typeof TS$getElementStyle;
+    var getMousePosition: typeof TS$getMousePosition;
+    var getPageScroll: typeof TS$getPageScroll;
+    var getViewer: typeof TS$getViewer;
+    var getWindowSize: typeof TS$getWindowSize;
+    var makeCenteredNode: typeof TS$makeCenteredNode;
+    var makeNeutralElement: typeof TS$makeNeutralElement;
+    var makeTransparentImage: typeof TS$makeTransparentImage;
+    var pointInElement: typeof TS$pointInElement;
+    var positiveModulo: typeof TS$positiveModulo;
+    var removeClass: typeof TS$removeClass;
+    var setElementOpacity: typeof TS$setElementOpacity;
+    var setElementPointerEvents: typeof TS$setElementPointerEvents;
+    var setElementPointerEventsNone: typeof TS$setElementPointerEventsNone;
+    var setElementTouchAction: typeof TS$setElementTouchAction;
+    var setElementTouchActionNone: typeof TS$setElementTouchActionNone;
+    var setPageScroll: typeof TS$setPageScroll;
+    type MousePositionEvent = TS$MousePositionEvent;
+
+    var cancelEvent: typeof TS$cancelEvent;
+    var eventIsCanceled: typeof TS$eventIsCanceled;
+    var normalizeEventListenerOptions: typeof TS$normalizeEventListenerOptions;
+    var stopEvent: typeof TS$stopEvent;
+    type EventListenerOptionsArgument = TS$EventListenerOptionsArgument;
+
+    var createFromDZI: typeof TS$createFromDZI;
+    var getUrlParameter: typeof TS$getUrlParameter;
+    var imageFormatSupported: typeof TS$imageFormatSupported;
+    var jsonp: typeof TS$jsonp;
+    var makeAjaxRequest: typeof TS$makeAjaxRequest;
+    var parseJSON: typeof TS$parseJSON;
+    var parseXml: typeof TS$parseXml;
+    var setImageFormatsSupported: typeof TS$setImageFormatsSupported;
+    type AjaxRequestOptions = TS$AjaxRequestOptions;
+    type JsonpOptions = TS$JsonpOptions;
+
+    var indexOf: typeof TS$indexOf;
+    var now: typeof TS$now;
+    var trace: typeof TS$trace;
     interface GestureSettings {
         dragToPan?: boolean;
         scrollToZoom?: boolean;

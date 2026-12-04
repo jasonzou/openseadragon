@@ -26,7 +26,8 @@ function indent(text) {
 // The top level declarations of an emitted module, minus its imports: once
 // inlined into the namespace they resolve against the namespace members. A
 // TypeScript source names the types of not yet converted modules through its
-// namespace import (`import $ from "./openseadragon.js"`, then `$.Viewer`);
+// namespace import (`import $ from "./openseadragon.js"`, or for src/util/*
+// `import $ from "../internal/namespace.js"`, then `$.Viewer`);
 // inside the namespace that is plain `Viewer`, so the qualifier is dropped
 // from the declarations (not from their comments).
 function readDeclarations(file) {
@@ -34,7 +35,7 @@ function readDeclarations(file) {
     const sourceFile = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
     const namespaceImports = new Set(sourceFile.statements
         .filter(node => ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) &&
-            /(^|\/)openseadragon(\.js)?$/.test(node.moduleSpecifier.text) &&
+            /(^|\/)(openseadragon|internal\/namespace)(\.js)?$/.test(node.moduleSpecifier.text) &&
             node.importClause && node.importClause.name)
         .map(node => node.importClause.name.text));
     const statements = sourceFile.statements

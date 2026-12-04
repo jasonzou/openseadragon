@@ -273,14 +273,12 @@ describe("Namespace", function() {
             ns.supportsEventListenerOptions = true;
             expect(normalize(true), "a boolean").toEqual({ capture: true });
             expect(normalize({ passive: true }), "an object is kept").toEqual({ passive: true });
-            // @ts-expect-error -- types/index.d.ts: the options are optional
             expect(normalize(), "nothing").toEqual({ capture: false });
 
             ns.supportsEventListenerOptions = false;
             expect(normalize(true), "a boolean without options support").toBe(true);
             expect(normalize({ capture: true, passive: true }), "an object's capture").toBe(true);
             expect(normalize({ passive: true }), "an object without capture").toBe(false);
-            // @ts-expect-error -- types/index.d.ts: the options are optional
             expect(normalize(), "nothing without options support").toBe(false);
         } finally {
             ns.supportsEventListenerOptions = supported;

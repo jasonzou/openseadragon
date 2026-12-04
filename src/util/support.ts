@@ -92,6 +92,7 @@ import $ from "../internal/namespace.js";
  * True if the browser supports the HTML5 canvas element
  * @member {Boolean} supportsCanvas
  * @memberof OpenSeadragon
+ * @internal
  */
 export function detectCanvas(): boolean {
     const canvasElement = document.createElement( 'canvas' );
@@ -122,6 +123,7 @@ export function isCanvasTainted( canvas: HTMLCanvasElement | OffscreenCanvas ): 
  * True if the browser supports the EventTarget.addEventListener() method
  * @member {Boolean} supportsAddEventListener
  * @memberof OpenSeadragon
+ * @internal
  */
 export function detectAddEventListener(): boolean {
     // (missing in very old browsers, whatever the DOM typings say)
@@ -133,6 +135,7 @@ export function detectAddEventListener(): boolean {
  * True if the browser supports the EventTarget.removeEventListener() method
  * @member {Boolean} supportsRemoveEventListener
  * @memberof OpenSeadragon
+ * @internal
  */
 export function detectRemoveEventListener(): boolean {
     const element = document.documentElement as Partial<EventTarget>;
@@ -143,6 +146,7 @@ export function detectRemoveEventListener(): boolean {
  * True if the browser supports the newer EventTarget.addEventListener options argument
  * @member {Boolean} supportsEventListenerOptions
  * @memberof OpenSeadragon
+ * @internal
  */
 export function detectEventListenerOptions(): boolean {
     let supported = 0;

@@ -110,8 +110,8 @@ describe('AjaxPostData', function() {
         OpenSeadragon.ImageLoader = Loader as unknown as typeof OpenSeadragon.ImageLoader;
 
         let ajaxCounter = 0;
-        // @ts-expect-error -- types/index.d.ts: misses the legacy (url, onSuccess, onError) signature
-        OpenSeadragon.makeAjaxRequest = function( url, onSuccess, onError ) {
+        // The mock reads the options object and answers with a stand-in for the XMLHttpRequest.
+        OpenSeadragon.makeAjaxRequest = function( url: any, onSuccess, onError ) {
             let withCredentials;
             let headers;
             let responseType;
@@ -159,7 +159,7 @@ describe('AjaxPostData', function() {
 
             onSuccess(request);
             return request;
-        };
+        } as unknown as typeof OpenSeadragon.makeAjaxRequest;
     });
 
     afterEach(function () {

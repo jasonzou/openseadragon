@@ -122,14 +122,15 @@ export function now(): number {
  * @param {Number} [fromIndex=0] Index to start research.
  * @returns {Number} The index of the element in the array.
  */
-export function indexOf( this: WritableNamespace, array: unknown[], searchElement: unknown, fromIndex?: number ): number {
+export function indexOf( this: { indexOf: unknown }, array: unknown[], searchElement: unknown, fromIndex?: number ): number {
+    const host = this as unknown as { indexOf: typeof indexOf };
     // (missing in very old browsers, whatever the DOM typings say)
     if ( ( Array.prototype as { indexOf?: unknown } ).indexOf ) {
-        this.indexOf = function( array: unknown[], searchElement: unknown, fromIndex?: number ) {
+        host.indexOf = function( array: unknown[], searchElement: unknown, fromIndex?: number ) {
             return array.indexOf( searchElement, fromIndex );
-        } as typeof $.indexOf;
+        } as typeof indexOf;
     } else {
-        this.indexOf = function( array: unknown[], searchElement: unknown, fromIndex?: number ) {
+        host.indexOf = function( array: unknown[], searchElement: unknown, fromIndex?: number ) {
             let pivot = ( fromIndex ) ? fromIndex : 0;
             if ( !array ) {
                 throw new TypeError( );
@@ -150,9 +151,9 @@ export function indexOf( this: WritableNamespace, array: unknown[], searchElemen
                 }
             }
             return -1;
-        } as typeof $.indexOf;
+        } as typeof indexOf;
     }
-    return this.indexOf( array as never[], searchElement as object, fromIndex );
+    return host.indexOf( array, searchElement, fromIndex );
 }
 
 /** The namespace as trace uses it: its log lives on the namespace. */
@@ -176,16 +177,17 @@ interface TracedRecord {
  * @param {OpenSeadragon.Tile|OpenSeadragon.CacheRecord|string} tile message to log or tile to inspect
  * @param {boolean} stacktrace if true log the stacktrace
  */
-export function trace( this: TraceHost, tile: $.Tile | $.CacheRecord | string, stacktrace = false ): void {
-    this.__traceLogs = [];
+export function trace( this: { trace: unknown }, tile: $.Tile | $.CacheRecord | string, stacktrace = false ): void {
+    const host = this as unknown as TraceHost;
+    host.__traceLogs = [];
     setInterval(() => {
-        if (!this.__traceLogs.length) {
+        if (!host.__traceLogs.length) {
             return;
         }
-        console.log(this.__traceLogs.join('\n'));
-        this.__traceLogs = [];
+        console.log(host.__traceLogs.join('\n'));
+        host.__traceLogs = [];
     }, 2000);
-    this.trace = function (this: TraceHost, tile: $.Tile | $.CacheRecord | string, stacktrace = false) {
+    host.trace = function (this: TraceHost, tile: $.Tile | $.CacheRecord | string, stacktrace = false) {
         if (typeof tile === 'string') {
             this.__traceLogs.push(tile);
             if (stacktrace) {
@@ -203,5 +205,5 @@ export function trace( this: TraceHost, tile: $.Tile | $.CacheRecord | string, s
             this.__traceLogs.push(...(new Error().stack as string).split('\n').slice(1));
         }
     } as typeof $.trace;
-    this.trace(tile, stacktrace);
+    host.trace(tile, stacktrace);
 }
