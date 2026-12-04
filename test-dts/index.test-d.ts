@@ -355,6 +355,16 @@ if (viewer.navigator) {
 expectType<OpenSeadragon.DrawerBase>(viewer.drawer);
 expectType<boolean>(viewer.drawer.canRotate());
 expectType<OpenSeadragon.Point>(viewer.drawer.viewportCoordToDrawerCoord(new OpenSeadragon.Point(0, 0)));
+expectType<string>(viewer.drawer.getId());
+expectType<string[]>(viewer.drawer.getSupportedDataFormats());
+expectType<OpenSeadragon.BaseDrawerOptions>(viewer.drawer.options);
+expectType<boolean>(OpenSeadragon.HTMLDrawer.isSupported());
+expectType<string>(OpenSeadragon.HTMLDrawer.imageCacheType);
+expectType<string>(OpenSeadragon.HTMLDrawer.canvasCacheType);
+expectType<boolean>(OpenSeadragon.CanvasDrawer.isSupported());
+expectType<boolean>(OpenSeadragon.WebGLDrawer.isSupported());
+const webglDrawerOptions: OpenSeadragon.WebGLDrawerOptions = { usePrivateCache: true, unpackWithPremultipliedAlpha: false };
+expectType<OpenSeadragon.WebGLDrawerOptions>(webglDrawerOptions);
 
 // Tile
 const tile = new OpenSeadragon.Tile(0, 0, 0, new OpenSeadragon.Rect(0, 0, 256, 256), true, "tile.jpg", null as any, false, {}, new OpenSeadragon.Rect(0, 0, 256, 256), null as any, "key");
