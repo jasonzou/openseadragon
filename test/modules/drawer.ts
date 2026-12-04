@@ -61,6 +61,29 @@ const canvasPrototype = HTMLCanvasElement.prototype as unknown as {
             });
 
             // ----------
+            test('prototype shape survives the TypeScript conversion', async function() {
+                const { promise: finished, resolve: done } = Promise.withResolvers<void>();
+                createViewer();
+                const drawer = viewer.drawer;
+                const Ctor = drawer.constructor;
+
+                // The drawer classes are ES5 constructor functions again: the base methods are
+                // own properties of the subclass prototype, so a prototype copied with
+                // OpenSeadragon.extend (the plugin subclassing pattern) keeps the full API.
+                const copy: Record<string, unknown> = {};
+                OpenSeadragon.extend(copy, Ctor.prototype);
+                expect(typeof copy.draw, 'draw is copied').toBe('function');
+                expect(typeof copy.canRotate, 'canRotate is copied').toBe('function');
+                expect(typeof copy.getId, 'base getId is copied').toBe('function');
+                expect(typeof copy.viewportToDrawerRectangle, 'base utility is copied').toBe('function');
+                expect(copy.canvas, 'accessors are inherited, not copied').toBeUndefined();
+                expect(Ctor.prototype.constructor, 'constructor points at the drawer class').toBe(Ctor);
+                expect(drawer instanceof OpenSeadragon.DrawerBase, 'drawer is a DrawerBase').toBe(true);
+                done();
+                await finished;
+            });
+
+            // ----------
             test('isWebGL2', async function() {
                 const { promise: finished, resolve: done } = Promise.withResolvers<void>();
                 createViewer();

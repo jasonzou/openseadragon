@@ -9,9 +9,9 @@ import "../../types/index";
 declare module "../../types/index" {
     // ---- namespace members ----
     // `var` rather than `function`: several of these are replaced by tests.
-    // `console`, `Promise`, `type`, `isFunction` and `isArray` are declared in src/openseadragon.d.ts.
+    // `console`, `Promise`, `type`, `isFunction`, `isArray` and `isCanvasTainted`
+    // are declared in src/openseadragon.d.ts.
     var getUrlProtocol: (url: string) => string;
-    var isCanvasTainted: (canvas: HTMLCanvasElement) => boolean;
     var requestAnimationFrame: (callback: FrameRequestCallback) => number;
     var cancelAnimationFrame: (requestId: number) => void;
     var _viewers: Map<Element, Viewer>;
@@ -36,10 +36,6 @@ declare module "../../types/index" {
         let havePointerEvents: boolean;
         let mousePointerId: string;
         let havePointerCapture: boolean;
-    }
-
-    namespace WebGLDrawer {
-        let initShaderProgram: (gl: WebGLRenderingContext | WebGL2RenderingContext, vsSource: string, fsSource: string) => WebGLProgram;
     }
 
     // ---- instance members ----

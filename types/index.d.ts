@@ -25,15 +25,21 @@ import { ImageJob as TS$ImageJob, TImageJobOptions as TS$TImageJobOptions, Image
 import { TypeConverter as TS$TypeConverter, TypeDestructor as TS$TypeDestructor, ConversionStep as TS$ConversionStep, DataTypeConverter as TS$DataTypeConverter, converter as TS$converter } from "../src/datatypeconverter";
 import { CacheRecord as TS$CacheRecord, InternalCacheRecord as TS$InternalCacheRecord, TileCache as TS$TileCache, TileCacheOptions as TS$TileCacheOptions, CacheTileOptions as TS$CacheTileOptions } from "../src/tilecache";
 import { Overlay as TS$Overlay, OverlayOptions as TS$OverlayOptions, OnDrawCallback as TS$OnDrawCallback, OverlayPlacement as TS$OverlayPlacement, OverlayRotationMode as TS$OverlayRotationMode } from "../src/overlay";
+import { DrawerBase as TS$DrawerBase, BaseDrawerOptions as TS$BaseDrawerOptions, DrawerConstructorParameters as TS$DrawerConstructorParameters } from "../src/drawerbase";
+import { HTMLDrawer as TS$HTMLDrawer } from "../src/htmldrawer";
+import { CanvasDrawer as TS$CanvasDrawer } from "../src/canvasdrawer";
+import { WebGLDrawer as TS$WebGLDrawer, WebGLDrawerOptions as TS$WebGLDrawerOptions } from "../src/webgldrawer";
 import { wasmStatus as TS$wasmStatus, WasmStatus as TS$WasmStatus, WasmModuleStatus as TS$WasmModuleStatus, WasmMode as TS$WasmMode } from "../src/wasm/loader";
 import { fullScreenApi as TS$fullScreenApi, FullScreenApi as TS$FullScreenApi, supportsFullScreen as TS$supportsFullScreen, isFullScreen as TS$isFullScreen, getFullScreenElement as TS$getFullScreenElement, requestFullScreen as TS$requestFullScreen, exitFullScreen as TS$exitFullScreen, cancelFullScreen as TS$cancelFullScreen, fullScreenEventName as TS$fullScreenEventName, fullScreenErrorEventName as TS$fullScreenErrorEventName } from "../src/fullscreen";
 
 declare namespace OpenSeadragon {
-    class Browser {
+    interface Browser {
         vendor: BROWSERS;
         version: number;
         alpha: boolean;
     }
+    /** The detected browser; an instance, not a constructor. */
+    var Browser: Browser;
 
     enum BROWSERS {
         UNKNOWN = 0,
@@ -345,7 +351,7 @@ declare namespace OpenSeadragon {
         buttonColors?: { background?: string; icon?: string };
         navImages?: Partial<NavImages>;
         debugMode?: boolean;
-        debugGridColor?: string;
+        debugGridColor?: string | string[];
         silenceMultiImageWarnings?: boolean;
         blendTime?: number;
         alwaysBlend?: boolean;
@@ -636,16 +642,9 @@ declare namespace OpenSeadragon {
     var DisplayRect: typeof TS$DisplayRect;
     type DisplayRect = TS$DisplayRect;
 
-    interface BaseDrawerOptions {
-        usePrivateCache?: boolean;
-        preloadCache?: boolean;
-        offScreen?: boolean;
-        broadCastTileInvalidation?: boolean;
-    }
-
-    interface WebGLDrawerOptions extends BaseDrawerOptions {
-        unpackWithPremultipliedAlpha?: boolean;
-    }
+    type BaseDrawerOptions = TS$BaseDrawerOptions;
+    type DrawerConstructorParameters = TS$DrawerConstructorParameters;
+    type WebGLDrawerOptions = TS$WebGLDrawerOptions;
 
     interface DrawerOptions {
         webgl?: WebGLDrawerOptions;
@@ -655,61 +654,11 @@ declare namespace OpenSeadragon {
         [key: string]: BaseDrawerOptions | undefined;
     }
 
-    class DrawerBase {
-        container: HTMLElement;
-        debugGridColor: string[];
-        options: BaseDrawerOptions;
-        viewer: Viewer;
-        viewport: Viewport;
+    var DrawerBase: typeof TS$DrawerBase;
+    type DrawerBase = TS$DrawerBase;
 
-        constructor(options: {
-            viewer: Viewer;
-            viewport: Viewport;
-            element: HTMLElement;
-        });
-        static isSupported(): boolean;
-        get defaultOptions(): BaseDrawerOptions;
-        get canvas(): HTMLCanvasElement;
-        canRotate(): boolean;
-        destroy(): void;
-        destroyInternalCache(): void;
-        drawDebuggingRect(rect: Rect): void;
-        getDataToDraw(tile: Tile): any | undefined;
-        getId(): string;
-        getRequiredDataFormats(): string[];
-        getSupportedDataFormats(): string[];
-        getType(): string | undefined;
-        internalCacheCreate(cache: CacheRecord, tile: Tile): any;
-        internalCacheFree(data: any): any;
-        setImageSmoothingEnabled(imageSmoothingEnabled: boolean): void;
-        setInternalCacheNeedsRefresh(): void;
-        tiledImageCreated(tiledImage: TiledImage): void;
-        viewportCoordToDrawerCoord(point: Point): Point;
-        viewportToDrawerRectangle(rectangle: Rect): Rect;
-    }
-
-    interface DrawerConstructorParameters {
-        viewer: Viewer;
-        viewport: Viewport;
-        element: HTMLElement;
-        debugGridColor?: string | string[];
-        options: BaseDrawerOptions;
-    }
-
-    class CanvasDrawer extends DrawerBase {
-        container: HTMLElement;
-
-        constructor(options: DrawerConstructorParameters);
-
-        get canvas(): HTMLCanvasElement;
-        blendSketch(options: {
-            opacity: number;
-            scale: number;
-            translate?: Point;
-            compositeOperation?: string;
-            bounds?: Rect;
-        }): void;
-    }
+    var CanvasDrawer: typeof TS$CanvasDrawer;
+    type CanvasDrawer = TS$CanvasDrawer;
 
     var DziTileSource: typeof TS$DziTileSource;
     type DziTileSource = TS$DziTileSource;
@@ -718,11 +667,8 @@ declare namespace OpenSeadragon {
     var EventSource: typeof TS$EventSource;
     type EventSource<EventMap extends Record<string, any> = any> = TS$EventSource<EventMap>;
 
-    class HTMLDrawer extends DrawerBase {
-        container: HTMLElement;
-        constructor(options: DrawerConstructorParameters);
-        get canvas(): HTMLCanvasElement;
-    }
+    var HTMLDrawer: typeof TS$HTMLDrawer;
+    type HTMLDrawer = TS$HTMLDrawer;
 
     var IIIFTileSource: typeof TS$IIIFTileSource;
     type IIIFTileSource = TS$IIIFTileSource;
@@ -1093,12 +1039,7 @@ declare namespace OpenSeadragon {
             pixelHeight?: number,
             current?: boolean,
         ): Rect;
-        imageToViewportRectangle(
-            position: Rect,
-            pixelWidth?: number,
-            pixelHeight?: number,
-            current?: boolean,
-        ): Rect;
+        imageToViewportRectangle(position: Rect, current?: boolean): Rect;
 
         imageToViewportZoom(imageZoom: number): number;
         imageToWindowCoordinates(pixel: Point): Point;
@@ -1257,12 +1198,12 @@ declare namespace OpenSeadragon {
         removeReferenceStrip(): void;
         requestDrawer(
             drawerCandidate: string | DrawerBase,
-            options: {
+            options?: {
                 mainDrawer?: boolean;
                 redrawImmediately?: boolean;
-                drawerOptions: object;
+                drawerOptions?: object | null;
             },
-        ): object | boolean;
+        ): DrawerBase | false;
         requestInvalidate(restoreTiles?: boolean): Promise<any>;
         setAjaxHeaders(ajaxHeaders: object, propagate?: boolean): void;
         setCooperativeGestures(enabled: boolean): Viewer;
@@ -1441,19 +1382,8 @@ declare namespace OpenSeadragon {
         setHomeBounds(bounds: Rect, contentFactor: number): void;
     }
 
-    class WebGLDrawer extends DrawerBase {
-        get canvas(): HTMLCanvasElement;
-        container: HTMLElement;
-        context: CanvasRenderingContext2D;
-
-        constructor(options: DrawerConstructorParameters);
-
-        draw(tiledImages: any[]): void;
-        setContextRecoveryEnabled(enabled: boolean): void;
-        isContextRecoveryEnabled(): boolean;
-        isWebGL2(): boolean;
-        setUnpackWithPremultipliedAlpha(enabled: boolean): void;
-    }
+    var WebGLDrawer: typeof TS$WebGLDrawer;
+    type WebGLDrawer = TS$WebGLDrawer;
 
     class World extends EventSource<WorldEventMap> {
         viewer: Viewer;
