@@ -32,7 +32,85 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
-(function( $ ){
+import $ from "./openseadragon.js";
+import { EventSource } from "./eventsource";
+import { keepAccessorsEnumerable, keepEs5PrototypeShape } from "./internal/inherit";
+
+/** A '3d' dictionary [level][x][y] → Boolean: which tiles provide coverage. */
+type Coverage = Record<number, Record<number, Record<number, boolean>>>;
+
+/** The best tiles to load, best first; null before the first candidate. */
+type TileCandidates = ($.Tile | null)[] | null;
+
+/** Parameters of {@link forEachVisibleTile}. */
+interface VisibleTilesParams {
+    area: $.Rect;
+    topLeftTile: { x: number; y: number };
+    bottomRightTile: { x: number; y: number };
+    numTiles: { x: number; y: number };
+    flip: boolean;
+    wrapHorizontal: boolean;
+    tileBounds: (x: number, y: number) => $.Rect;
+}
+
+/**
+ * Ready-to-draw state of a tile (see {@link OpenSeadragon.TiledImage#getTilesToDraw}).
+ */
+export interface DrawTileInfo {
+    currentTime: number;
+    level: number;
+    levelOpacity: number;
+    tile: $.Tile;
+}
+
+/** Options of a {@link OpenSeadragon.TiledImage}; every option is copied onto the image. */
+export interface TiledImageInitOptions {
+    source: $.TileSource;
+    viewer: $.Viewer;
+    tileCache: $.TileCache;
+    drawer: $.DrawerBase;
+    imageLoader: $.ImageLoader;
+    /** The viewport of the viewer (the Viewer passes it). */
+    viewport?: $.Viewport;
+    x?: number;
+    y?: number;
+    width?: number;
+    height?: number;
+    fitBounds?: $.Rect;
+    fitBoundsPlacement?: $.Placement;
+    clip?: $.Rect;
+    degrees?: number;
+    flipped?: boolean;
+    springStiffness?: number;
+    animationTime?: number;
+    minZoomImageRatio?: number;
+    wrapHorizontal?: boolean;
+    wrapVertical?: boolean;
+    immediateRender?: boolean;
+    loadDestinationTilesOnAnimation?: boolean;
+    blendTime?: number;
+    alwaysBlend?: boolean;
+    minPixelRatio?: number;
+    discardLevelsBelowDownsampleRatio?: number;
+    maxTilesPerFrame?: number;
+    smoothTileEdgesMinZoom?: number;
+    iOSDevice?: boolean;
+    opacity?: number;
+    preload?: boolean;
+    compositeOperation?: string | null;
+    debugMode?: boolean;
+    placeholderFillStyle?: string | CanvasGradient | CanvasPattern | ((
+        tiledImage: TiledImage,
+        context: CanvasRenderingContext2D,
+    ) => string | CanvasGradient | CanvasPattern);
+    subPixelRoundingForTransparency?: number | { [key: string]: number };
+    crossOriginPolicy?: string | boolean;
+    ajaxWithCredentials?: boolean;
+    loadTilesWithAjax?: boolean;
+    ajaxHeaders?: object | null;
+    callTileLoadedWithCachedData?: boolean;
+    originalDataType?: string | string[];
+}
 
 /**
  * Object that keeps ready-to-draw tile state information. These properties might differ in time
@@ -105,204 +183,339 @@
  *      and this can optimize rendering or processing logics, for example, in case a plugin always requires a certain
  *      format to convert to.
  */
-$.TiledImage = function( options ) {
-    this._initialized = false;
-    /**
-     * The {@link OpenSeadragon.TileSource} that defines this TiledImage.
-     * @member {OpenSeadragon.TileSource} source
-     * @memberof OpenSeadragon.TiledImage#
-     */
-    $.console.assert( options.tileCache, "[TiledImage] options.tileCache is required" );
-    $.console.assert( options.drawer, "[TiledImage] options.drawer is required" );
-    $.console.assert( options.viewer, "[TiledImage] options.viewer is required" );
-    $.console.assert( options.imageLoader, "[TiledImage] options.imageLoader is required" );
-    $.console.assert( options.source, "[TiledImage] options.source is required" );
-    $.console.assert(!options.clip || options.clip instanceof $.Rect,
-        "[TiledImage] options.clip must be an OpenSeadragon.Rect if present");
+export class TiledImage extends EventSource<$.TiledImageEventMap> {
+    /** The {@link OpenSeadragon.TileSource} that defines this TiledImage. */
+    declare source: $.TileSource;
+    /** The Viewer that owns this TiledImage. */
+    declare viewer: $.Viewer;
 
-    $.EventSource.call( this );
-    // Asynchronously loaded items remember where users wanted them
-    this._optimalWorldIndex = undefined;
+    /** @internal */
+    declare viewport: $.Viewport;
+    /** Whether the constructor has finished (the accessors act only then). @internal */
+    declare _initialized: boolean;
+    /** Where an asynchronously loaded item was wanted in the world. @internal */
+    declare _optimalWorldIndex: number | undefined;
+    /** The tile cache of the owning viewer. @internal */
+    declare _tileCache: $.TileCache;
+    /** @internal */
+    declare _drawer: $.DrawerBase;
+    /** @internal */
+    declare _imageLoader: $.ImageLoader;
+    /** Image-space clip rectangle; unset or null for none. @internal */
+    declare _clip: $.Rect | null | undefined;
+    /** Ratio of zoomable image height to width. @internal */
+    declare normHeight: number;
+    /** Ratio of image width to height. @internal */
+    declare contentAspectX: number;
+    /** A '3d' dictionary [level][x][y] → Tile. @internal */
+    declare tilesMatrix: Record<string, Record<string, Record<string, $.Tile>>>;
+    /** Which areas have been drawn. @internal */
+    declare coverage: Coverage;
+    /** Which areas are loaded or are being loaded or blended. @internal */
+    declare loadingCoverage: Coverage;
+    /** Last time for which the tiledImage was reset. @internal */
+    declare lastResetTime: number;
+    /** @internal */
+    declare _needsDraw: boolean;
+    /** @internal */
+    declare _needsUpdate: boolean;
+    /** Were the tiles wiped (reset()) since the last update? @internal */
+    declare _tilesInvalidated: boolean;
+    /** Could the set of wanted tiles have changed in the last update? @internal */
+    declare _tileSelectionChanged: boolean;
+    /** Whether an opaque tile has been seen. @internal */
+    declare _hasOpaqueTile: boolean | null;
+    /** The number of pending tile requests. @internal */
+    declare _tilesLoading: number;
+    /** Whether unused tile data is kept as zombie caches. @internal */
+    declare _zombieCache: boolean;
+    /** The tiles to draw, per level: one tile or a list. @internal */
+    declare _tilesToDraw: (DrawTileInfo | DrawTileInfo[] | undefined)[];
+    /** The tiles drawn last. @internal */
+    declare _lastDrawn: DrawTileInfo[];
+    /** Arrays reused across frames, by key. @internal */
+    declare _arrayCacheMap: Record<string, unknown[]>;
+    /** @internal */
+    declare _isBlending: boolean;
+    /** @internal */
+    declare _wasBlending: boolean;
+    /** Issues by type (see setIssue). @internal */
+    declare _issues: Record<string, string>;
+    /** @internal */
+    declare springStiffness: number;
+    /** @internal */
+    declare animationTime: number;
+    /** @internal */
+    declare minZoomImageRatio: number;
+    /** @internal */
+    declare immediateRender: boolean;
+    /** @internal */
+    declare loadDestinationTilesOnAnimation: boolean;
+    /** @internal */
+    declare blendTime: number;
+    /** @internal */
+    declare alwaysBlend: boolean;
+    /** @internal */
+    declare minPixelRatio: number;
+    /** @internal */
+    declare discardLevelsBelowDownsampleRatio: number;
+    /** Zoom above which tile edges are smoothed. @internal */
+    declare smoothTileEdgesMinZoom: number;
+    /** Whether the host is an iOS device (edge smoothing is disabled there). @internal */
+    declare iOSDevice: boolean;
+    /** @internal */
+    declare ajaxWithCredentials: boolean;
+    /** @internal */
+    declare loadTilesWithAjax: boolean;
+    /** The headers tiles are loaded with: the viewer's merged with this image's. @internal */
+    declare ajaxHeaders: Record<string, string>;
+    /** This image's own headers (setAjaxHeaders). @internal */
+    declare _ownAjaxHeaders: Record<string, string>;
+    /** Fill style drawn while no tile is available; a function receives (tiledImage, context). @internal */
+    declare placeholderFillStyle: TiledImageInitOptions["placeholderFillStyle"];
+    /** Sub-pixel rounding rule for transparent tiles: a rule value, or per-browser rules. @internal */
+    declare subPixelRoundingForTransparency: number | { [key: string]: number };
+    /** @internal */
+    declare maxTilesPerFrame: number;
+    /** @internal */
+    declare _currentMaxTilesPerFrame: number;
+    /** @internal */
+    declare originalDataType: string | string[] | undefined;
+    /** @internal */
+    declare callTileLoadedWithCachedData: boolean | undefined;
+    /** @internal */
+    declare _preload: boolean;
+    /** @internal */
+    declare _fullyLoaded: boolean;
+    /** @internal */
+    declare _xSpring: $.Spring;
+    /** @internal */
+    declare _ySpring: $.Spring;
+    /** @internal */
+    declare _scaleSpring: $.Spring;
+    /** @internal */
+    declare _degreesSpring: $.Spring;
+    /** The level which covers the whole image while being cheap to load. @internal */
+    declare savedCutOffLevel: number;
+    /** @internal */
+    declare _crossOriginPolicy: string | boolean;
+    /** @internal */
+    declare _flipped: boolean;
+    /** @internal */
+    declare _wrapHorizontal: boolean;
+    /** @internal */
+    declare _wrapVertical: boolean;
+    /** @internal */
+    declare _debugMode: boolean;
+    /** @internal */
+    declare _opacity: number;
+    /** @internal */
+    declare _compositeOperation: string | null;
+    /** @internal */
+    declare _worldWidthTarget: number;
+    /** @internal */
+    declare _worldHeightTarget: number;
+    /** @internal */
+    declare _worldWidthCurrent: number;
+    /** @internal */
+    declare _worldHeightCurrent: number;
+    /** Cropping polygons in image coordinates, or null. @internal */
+    declare _croppingPolygons: { x: number; y: number }[][] | null;
 
-    this._tileCache = options.tileCache;
-    delete options.tileCache;
+    constructor( options: TiledImageInitOptions ) {
+        $.console.assert( options.tileCache, "[TiledImage] options.tileCache is required" );
+        $.console.assert( options.drawer, "[TiledImage] options.drawer is required" );
+        $.console.assert( options.viewer, "[TiledImage] options.viewer is required" );
+        $.console.assert( options.imageLoader, "[TiledImage] options.imageLoader is required" );
+        $.console.assert( options.source, "[TiledImage] options.source is required" );
+        $.console.assert(!options.clip || options.clip instanceof $.Rect,
+            "[TiledImage] options.clip must be an OpenSeadragon.Rect if present");
 
-    this._drawer = options.drawer;
-    delete options.drawer;
+        super();
+        this._initialized = false;
+        // Asynchronously loaded items remember where users wanted them
+        this._optimalWorldIndex = undefined;
 
-    this._imageLoader = options.imageLoader;
-    delete options.imageLoader;
+        this._tileCache = options.tileCache;
+        delete (options as Partial<TiledImageInitOptions>).tileCache;
 
-    if (options.clip instanceof $.Rect) {
-        this._clip = options.clip.clone();
-    }
+        this._drawer = options.drawer;
+        delete (options as Partial<TiledImageInitOptions>).drawer;
 
-    delete options.clip;
+        this._imageLoader = options.imageLoader;
+        delete (options as Partial<TiledImageInitOptions>).imageLoader;
 
-    const x = options.x || 0;
-    delete options.x;
-    const y = options.y || 0;
-    delete options.y;
+        if (options.clip instanceof $.Rect) {
+            this._clip = options.clip.clone();
+        }
 
-    // Ratio of zoomable image height to width.
-    this.normHeight = options.source.dimensions.y / options.source.dimensions.x;
-    this.contentAspectX = options.source.dimensions.x / options.source.dimensions.y;
+        delete options.clip;
 
-    let scale = 1;
-    if ( options.width ) {
-        scale = options.width;
-        delete options.width;
+        const x = options.x || 0;
+        delete options.x;
+        const y = options.y || 0;
+        delete options.y;
 
-        if ( options.height ) {
-            $.console.error( "specifying both width and height to a tiledImage is not supported" );
+        // Ratio of zoomable image height to width.
+        this.normHeight = options.source.dimensions.y / options.source.dimensions.x;
+        this.contentAspectX = options.source.dimensions.x / options.source.dimensions.y;
+
+        let scale = 1;
+        if ( options.width ) {
+            scale = options.width;
+            delete options.width;
+
+            if ( options.height ) {
+                $.console.error( "specifying both width and height to a tiledImage is not supported" );
+                delete options.height;
+            }
+        } else if ( options.height ) {
+            scale = options.height / this.normHeight;
             delete options.height;
         }
-    } else if ( options.height ) {
-        scale = options.height / this.normHeight;
-        delete options.height;
+
+        const fitBounds = options.fitBounds;
+        delete options.fitBounds;
+        const fitBoundsPlacement = options.fitBoundsPlacement || $.Placement.CENTER;
+        delete options.fitBoundsPlacement;
+
+        const degrees = options.degrees || 0;
+        delete options.degrees;
+
+        const ajaxHeaders = options.ajaxHeaders;
+        delete options.ajaxHeaders;
+
+        if (options.source.discardLevelsBelowDownsampleRatio) {
+            options.discardLevelsBelowDownsampleRatio = options.source.discardLevelsBelowDownsampleRatio;
+        }
+
+        if (!Number.isFinite(options.discardLevelsBelowDownsampleRatio) ||
+            (options.discardLevelsBelowDownsampleRatio as number) < 1) {
+            $.console.warn("discardLevelsBelowDownsampleRatio must be a positive number, defaulting to ",
+                $.DEFAULT_SETTINGS.discardLevelsBelowDownsampleRatio);
+            delete options.discardLevelsBelowDownsampleRatio;
+        }
+
+        // Setter ensures lowercase
+        this.crossOriginPolicy = options.crossOriginPolicy as string | boolean;
+        delete options.crossOriginPolicy;
+
+        $.extend( true, this, {
+
+            //internal state properties
+            viewer:         null,
+            tilesMatrix:    {},    // A '3d' dictionary [level][x][y] --> Tile.
+            coverage:       {},    // A '3d' dictionary [level][x][y] --> Boolean; shows what areas have been drawn.
+            loadingCoverage: {},   // A '3d' dictionary [level][x][y] --> Boolean; shows what areas are loaded or are being loaded/blended.
+            lastResetTime:  0,     // Last time for which the tiledImage was reset.
+            _needsDraw:     true,  // Does the tiledImage need to be drawn again?
+            _needsUpdate:   true,  // Does the tiledImage need to update the viewport again?
+            _tilesInvalidated: false, // Were the tiles wiped (reset()) since the last update?
+            _tileSelectionChanged: true, // Could the set of wanted tiles have changed in the last update?
+            _hasOpaqueTile: false,  // Do we have even one fully opaque tile?
+            _tilesLoading:  0,     // The number of pending tile requests.
+            _zombieCache:   false, // Allow cache to stay in memory upon deletion.
+            _tilesToDraw:   [],    // info about the tiles currently in the viewport, two deep: array[level][tile]
+            _lastDrawn:     [],    // array of tiles that were last fetched by the drawer
+            _arrayCacheMap: [],    // array cache to avoid constant re-creation and GC overload
+            _isBlending:    false, // Are any tiles still being blended?
+            _wasBlending:   false, // Were any tiles blending before the last draw?
+            _issues:        {},    // An issue flag map - image was marked as problematic by some entity (usually a drawer)?
+            //configurable settings
+            springStiffness:                   $.DEFAULT_SETTINGS.springStiffness,
+            animationTime:                     $.DEFAULT_SETTINGS.animationTime,
+            minZoomImageRatio:                 $.DEFAULT_SETTINGS.minZoomImageRatio,
+            wrapHorizontal:                    $.DEFAULT_SETTINGS.wrapHorizontal,
+            wrapVertical:                      $.DEFAULT_SETTINGS.wrapVertical,
+            immediateRender:                   $.DEFAULT_SETTINGS.immediateRender,
+            loadDestinationTilesOnAnimation:   $.DEFAULT_SETTINGS.loadDestinationTilesOnAnimation,
+            blendTime:                         $.DEFAULT_SETTINGS.blendTime,
+            alwaysBlend:                       $.DEFAULT_SETTINGS.alwaysBlend,
+            minPixelRatio:                     $.DEFAULT_SETTINGS.minPixelRatio,
+            discardLevelsBelowDownsampleRatio: $.DEFAULT_SETTINGS.discardLevelsBelowDownsampleRatio,
+            smoothTileEdgesMinZoom:            $.DEFAULT_SETTINGS.smoothTileEdgesMinZoom,
+            iOSDevice:                         $.DEFAULT_SETTINGS.iOSDevice,
+            debugMode:                         $.DEFAULT_SETTINGS.debugMode,
+            ajaxWithCredentials:               $.DEFAULT_SETTINGS.ajaxWithCredentials,
+            placeholderFillStyle:              $.DEFAULT_SETTINGS.placeholderFillStyle,
+            opacity:                           $.DEFAULT_SETTINGS.opacity,
+            preload:                           $.DEFAULT_SETTINGS.preload,
+            compositeOperation:                $.DEFAULT_SETTINGS.compositeOperation,
+            subPixelRoundingForTransparency:   $.DEFAULT_SETTINGS.subPixelRoundingForTransparency,
+            maxTilesPerFrame:                  $.DEFAULT_SETTINGS.maxTilesPerFrame,
+            originalDataType:                  undefined,
+            _currentMaxTilesPerFrame:          (options.maxTilesPerFrame || $.DEFAULT_SETTINGS.maxTilesPerFrame as number) * 10
+        }, options );
+
+        // preload was copied with the other options; it lives in _preload.
+        this._preload = (this as unknown as { preload: boolean }).preload;
+        delete (this as unknown as { preload?: boolean }).preload;
+
+        this._fullyLoaded = false;
+
+        this._xSpring = new $.Spring({
+            initial: x,
+            springStiffness: this.springStiffness,
+            animationTime: this.animationTime
+        });
+
+        this._ySpring = new $.Spring({
+            initial: y,
+            springStiffness: this.springStiffness,
+            animationTime: this.animationTime
+        });
+
+        this._scaleSpring = new $.Spring({
+            initial: scale,
+            springStiffness: this.springStiffness,
+            animationTime: this.animationTime
+        });
+
+        this._degreesSpring = new $.Spring({
+            initial: degrees,
+            springStiffness: this.springStiffness,
+            animationTime: this.animationTime
+        });
+
+        /**
+         * Cached cutoff level which should not change. It is THE level
+         * which covers the whole image while being cheap to load.
+         * @type {Number|*}
+         */
+        this.savedCutOffLevel = this.source.getClosestLevel();
+
+        this._updateForScale();
+
+        if (fitBounds) {
+            this.fitBounds(fitBounds, fitBoundsPlacement, true);
+        }
+
+        this._ownAjaxHeaders = {};
+        this.setAjaxHeaders(ajaxHeaders, false);
+        this._initialized = true;
+        // this.invalidatedAt = 0;
     }
 
-    const fitBounds = options.fitBounds;
-    delete options.fitBounds;
-    const fitBoundsPlacement = options.fitBoundsPlacement || OpenSeadragon.Placement.CENTER;
-    delete options.fitBoundsPlacement;
-
-    const degrees = options.degrees || 0;
-    delete options.degrees;
-
-    const ajaxHeaders = options.ajaxHeaders;
-    delete options.ajaxHeaders;
-
-    if (options.source.discardLevelsBelowDownsampleRatio) {
-        options.discardLevelsBelowDownsampleRatio = options.source.discardLevelsBelowDownsampleRatio;
-    }
-
-    if (!Number.isFinite(options.discardLevelsBelowDownsampleRatio) || options.discardLevelsBelowDownsampleRatio < 1) {
-        $.console.warn("discardLevelsBelowDownsampleRatio must be a positive number, defaulting to ",
-            $.DEFAULT_SETTINGS.discardLevelsBelowDownsampleRatio);
-        delete options.discardLevelsBelowDownsampleRatio;
-    }
-
-    // Setter ensures lowercase
-    this.crossOriginPolicy = options.crossOriginPolicy;
-    delete options.crossOriginPolicy;
-
-    $.extend( true, this, {
-
-        //internal state properties
-        viewer:         null,
-        tilesMatrix:    {},    // A '3d' dictionary [level][x][y] --> Tile.
-        coverage:       {},    // A '3d' dictionary [level][x][y] --> Boolean; shows what areas have been drawn.
-        loadingCoverage: {},   // A '3d' dictionary [level][x][y] --> Boolean; shows what areas are loaded or are being loaded/blended.
-        lastResetTime:  0,     // Last time for which the tiledImage was reset.
-        _needsDraw:     true,  // Does the tiledImage need to be drawn again?
-        _needsUpdate:   true,  // Does the tiledImage need to update the viewport again?
-        _tilesInvalidated: false, // Were the tiles wiped (reset()) since the last update?
-        _tileSelectionChanged: true, // Could the set of wanted tiles have changed in the last update?
-        _hasOpaqueTile: false,  // Do we have even one fully opaque tile?
-        _tilesLoading:  0,     // The number of pending tile requests.
-        _zombieCache:   false, // Allow cache to stay in memory upon deletion.
-        _tilesToDraw:   [],    // info about the tiles currently in the viewport, two deep: array[level][tile]
-        _lastDrawn:     [],    // array of tiles that were last fetched by the drawer
-        _arrayCacheMap: [],    // array cache to avoid constant re-creation and GC overload
-        _isBlending:    false, // Are any tiles still being blended?
-        _wasBlending:   false, // Were any tiles blending before the last draw?
-        _issues:        {},    // An issue flag map - image was marked as problematic by some entity (usually a drawer)?
-        //configurable settings
-        springStiffness:                   $.DEFAULT_SETTINGS.springStiffness,
-        animationTime:                     $.DEFAULT_SETTINGS.animationTime,
-        minZoomImageRatio:                 $.DEFAULT_SETTINGS.minZoomImageRatio,
-        wrapHorizontal:                    $.DEFAULT_SETTINGS.wrapHorizontal,
-        wrapVertical:                      $.DEFAULT_SETTINGS.wrapVertical,
-        immediateRender:                   $.DEFAULT_SETTINGS.immediateRender,
-        loadDestinationTilesOnAnimation:   $.DEFAULT_SETTINGS.loadDestinationTilesOnAnimation,
-        blendTime:                         $.DEFAULT_SETTINGS.blendTime,
-        alwaysBlend:                       $.DEFAULT_SETTINGS.alwaysBlend,
-        minPixelRatio:                     $.DEFAULT_SETTINGS.minPixelRatio,
-        discardLevelsBelowDownsampleRatio: $.DEFAULT_SETTINGS.discardLevelsBelowDownsampleRatio,
-        smoothTileEdgesMinZoom:            $.DEFAULT_SETTINGS.smoothTileEdgesMinZoom,
-        iOSDevice:                         $.DEFAULT_SETTINGS.iOSDevice,
-        debugMode:                         $.DEFAULT_SETTINGS.debugMode,
-        ajaxWithCredentials:               $.DEFAULT_SETTINGS.ajaxWithCredentials,
-        placeholderFillStyle:              $.DEFAULT_SETTINGS.placeholderFillStyle,
-        opacity:                           $.DEFAULT_SETTINGS.opacity,
-        preload:                           $.DEFAULT_SETTINGS.preload,
-        compositeOperation:                $.DEFAULT_SETTINGS.compositeOperation,
-        subPixelRoundingForTransparency:   $.DEFAULT_SETTINGS.subPixelRoundingForTransparency,
-        maxTilesPerFrame:                  $.DEFAULT_SETTINGS.maxTilesPerFrame,
-        originalDataType:                  undefined,
-        _currentMaxTilesPerFrame:          (options.maxTilesPerFrame || $.DEFAULT_SETTINGS.maxTilesPerFrame) * 10
-    }, options );
-
-    this._preload = this.preload;
-    delete this.preload;
-
-    this._fullyLoaded = false;
-
-    this._xSpring = new $.Spring({
-        initial: x,
-        springStiffness: this.springStiffness,
-        animationTime: this.animationTime
-    });
-
-    this._ySpring = new $.Spring({
-        initial: y,
-        springStiffness: this.springStiffness,
-        animationTime: this.animationTime
-    });
-
-    this._scaleSpring = new $.Spring({
-        initial: scale,
-        springStiffness: this.springStiffness,
-        animationTime: this.animationTime
-    });
-
-    this._degreesSpring = new $.Spring({
-        initial: degrees,
-        springStiffness: this.springStiffness,
-        animationTime: this.animationTime
-    });
-
-    /**
-     * Cached cutoff level which should not change. It is THE level
-     * which covers the whole image while being cheap to load.
-     * @type {Number|*}
-     */
-    this.savedCutOffLevel = this.source.getClosestLevel();
-
-    this._updateForScale();
-
-    if (fitBounds) {
-        this.fitBounds(fitBounds, fitBoundsPlacement, true);
-    }
-
-    this._ownAjaxHeaders = {};
-    this.setAjaxHeaders(ajaxHeaders, false);
-    this._initialized = true;
-    // this.invalidatedAt = 0;
-};
-
-$.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadragon.TiledImage.prototype */{
     /**
      * @returns {Boolean} Whether the TiledImage needs to be drawn.
      */
-    needsDraw: function() {
+    needsDraw(): boolean {
         return this._needsDraw;
-    },
+    }
 
     /**
      * Mark the tiled image as needing to be (re)drawn
      */
-    redraw: function() {
+    redraw(): void {
         this._needsDraw = true;
-    },
+    }
 
     /**
      * @returns {Boolean} Whether all tiles necessary for this TiledImage to draw at the current view have been loaded.
      */
-    getFullyLoaded: function() {
+    getFullyLoaded(): boolean {
         return this._fullyLoaded;
-    },
+    }
 
     /**
      * Executes the provided callback when the TiledImage is fully loaded. If already loaded,
@@ -310,7 +523,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * for the 'fully-loaded-change' event.
      * @param {Function} callback - Function to execute when loading completes
      */
-    whenFullyLoaded: function(callback) {
+    whenFullyLoaded(callback: () => void): void {
         if (this.getFullyLoaded()) {
             setTimeout(callback, 1); // Asynchronous execution
         } else {
@@ -318,10 +531,10 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
                 callback(); // Maintain context
             });
         }
-    },
+    }
 
-    // private
-    _setFullyLoaded: function(flag) {
+    /** @internal */
+    _setFullyLoaded(flag: boolean): void {
         if (flag === this._fullyLoaded) {
             return;
         }
@@ -349,7 +562,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
         this.raiseEvent('fully-loaded-change', {
             fullyLoaded: this._fullyLoaded
         });
-    },
+    }
 
     /**
      * Forces the system consider all tiles in this tiled image
@@ -361,33 +574,34 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * @param {number} [tStamp=OpenSeadragon.now()] optionally provide tStamp of the update event
      * @return {OpenSeadragon.Promise}
      */
-    requestInvalidate: function (restoreTiles = true, viewportOnly = false, tStamp = $.now()) {
+    requestInvalidate(restoreTiles = true, viewportOnly = false, tStamp: number = $.now()): Promise<void> {
         const tiles = viewportOnly ? this._lastDrawn.map(x => x.tile) : this._tileCache.getLoadedTilesFor(this);
         return this.viewer.world.requestTileInvalidateEvent(tiles, tStamp, restoreTiles);
-    },
+    }
 
     /**
      * Clears all tiles and triggers an update on the next call to
      * {@link OpenSeadragon.TiledImage#update}.
      */
-    reset: function() {
+    reset(): void {
         this._tileCache.clearTilesFor(this);
         this._boostTileLoadingRate();
         this.lastResetTime = $.now();
         this._needsDraw = true;
         this._fullyLoaded = false;
         this._tilesInvalidated = true;
-    },
+    }
 
     /**
+     * @internal
      * Temporarily raise the number of tile downloads started per frame, so that a view which just became
      * incomplete refills quickly instead of at the steady-state rate. Decays back to maxTilesPerFrame in
      * _updateLevelsForViewport(), one halving per frame.
      * @private
      */
-    _boostTileLoadingRate: function() {
+    _boostTileLoadingRate(): void {
         this._currentMaxTilesPerFrame = this.maxTilesPerFrame * 10;
-    },
+    }
 
     /**
      * Updates the TiledImage's bounds, animating if needed. Based on the new
@@ -395,7 +609,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * @param viewportChanged Whether the viewport changed meaning tiles need to be updated.
      * @returns {Boolean} Whether the TiledImage needs to be drawn.
      */
-    update: function(viewportChanged) {
+    update(viewportChanged: boolean): boolean {
         const xUpdated = this._xSpring.update();
         const yUpdated = this._ySpring.update();
         const scaleUpdated = this._scaleSpring.update();
@@ -422,7 +636,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
         }
 
         return false;
-    },
+    }
 
     /**
      * Mark this TiledImage as having been drawn, so that it will only be drawn
@@ -430,31 +644,34 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * this will have no effect.
      * @returns {Boolean} whether the item still needs to be drawn due to blending
      */
-    setDrawn: function(){
+    setDrawn(): boolean {
         this._needsDraw = this._isBlending || this._wasBlending ||
             (this.opacity > 0 && this._lastDrawn.length < 1);
         return this._needsDraw;
-    },
+    }
 
     /**
+     * @internal
      * @private
      */
-    get crossOriginPolicy(){
+    get crossOriginPolicy(): string | boolean {
         return this._crossOriginPolicy;
-    },
+    }
 
     /**
+     * @internal
      * @private
      */
-    set crossOriginPolicy(crossOriginPolicy) {
+    set crossOriginPolicy(crossOriginPolicy: string | boolean) {
         if (typeof crossOriginPolicy === 'string') {
             this._crossOriginPolicy = crossOriginPolicy.toLowerCase();
         } else {
-            this._crossOriginPolicy = $.DEFAULT_SETTINGS.crossOriginPolicy;
+            this._crossOriginPolicy = $.DEFAULT_SETTINGS.crossOriginPolicy as string | boolean;
         }
-    },
+    }
 
     /**
+     * @internal
      * Set the internal issue flag for this TiledImage. Lazy loaded - not
      * checked each time a Tile is loaded, but can be set if a consumer of the
      * tiles (e.g. a Drawer) discovers a Tile to have certain data issue so that further
@@ -464,35 +681,35 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * @param {Error|any} error
      * @private
      */
-    setIssue(issueType, description = undefined, error = undefined){
-        const errorText = error ? (error.message || error) : '';
+    setIssue(issueType: string, description: string | undefined = undefined, error: unknown = undefined): void {
+        const errorText = error ? ((error as Error).message || error) : '';
         this._issues[issueType] = (description || `TiledImage is ${issueType}}`) + errorText;
         $.console.warn(this._issues[issueType], error);
-    },
+    }
 
     /**
      * @param {OpenSeadragon.TiledImage.Issue} issueType
      * @returns {string} issue details or undefined if the issue does not apply
      */
-    getIssue(issueType) {
+    getIssue(issueType: string): string | undefined {
         return this._issues[issueType];
-    },
+    }
 
     /**
      * @param {OpenSeadragon.TiledImage.Issue} issueType
      * @returns {Boolean} whether the TiledImage has been marked with a given issue
      */
-    hasIssue(issueType){
+    hasIssue(issueType: string): boolean {
         return !!this.getIssue(issueType);
-    },
+    }
 
     /**
      * Destroy the TiledImage (unload current loaded tiles).
      */
-    destroy: function() {
+    destroy(): void {
         this.reset();
         this.source.destroy(this.viewer);
-    },
+    }
 
     /**
      * Get this TiledImage's bounds in viewport coordinates.
@@ -500,10 +717,10 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * false for target location.
      * @returns {OpenSeadragon.Rect} This TiledImage's bounds in viewport coordinates.
      */
-    getBounds: function(current) {
+    getBounds(current?: boolean): $.Rect {
         return this.getBoundsNoRotate(current)
             .rotate(this.getRotation(current), this._getRotationPoint(current));
-    },
+    }
 
     /**
      * Get this TiledImage's bounds in viewport coordinates without taking
@@ -512,7 +729,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * false for target location.
      * @returns {OpenSeadragon.Rect} This TiledImage's bounds in viewport coordinates.
      */
-    getBoundsNoRotate: function(current) {
+    getBoundsNoRotate(current?: boolean): $.Rect {
         return current ?
             new $.Rect(
                 this._xSpring.current.value,
@@ -524,13 +741,13 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
                 this._ySpring.target.value,
                 this._worldWidthTarget,
                 this._worldHeightTarget);
-    },
+    }
 
-    // deprecated
-    getWorldBounds: function() {
+    /** @deprecated Use {@link OpenSeadragon.TiledImage#getBounds}. */
+    getWorldBounds(): $.Rect {
         $.console.error('[TiledImage.getWorldBounds] is deprecated; use TiledImage.getBounds instead');
         return this.getBounds();
-    },
+    }
 
     /**
      * Get the bounds of the displayed part of the tiled image.
@@ -538,7 +755,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * false for the target location.
      * @returns {$.Rect} The clipped bounds in viewport coordinates.
      */
-    getClippedBounds: function(current) {
+    getClippedBounds(current?: boolean): $.Rect {
         let bounds = this.getBoundsNoRotate(current);
         if (this._clip) {
             const worldWidth = current ?
@@ -552,7 +769,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
                 clip.height);
         }
         return bounds.rotate(this.getRotation(current), this._getRotationPoint(current));
-    },
+    }
 
     /**
      * @function
@@ -561,7 +778,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * @param {Number} y
      * @returns {OpenSeadragon.Rect} Where this tile fits (in normalized coordinates).
      */
-    getTileBounds: function( level, x, y ) {
+    getTileBounds( level: number, x: number, y: number ): $.Rect {
         const numTiles = this.source.getNumTiles(level);
         const xMod    = ( numTiles.x + ( x % numTiles.x ) ) % numTiles.x;
         const yMod    = ( numTiles.y + ( y % numTiles.y ) ) % numTiles.y;
@@ -572,31 +789,31 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
         bounds.x += (x - xMod) / numTiles.x;
         bounds.y += (this._worldHeightCurrent / this._worldWidthCurrent) * ((y - yMod) / numTiles.y);
         return bounds;
-    },
+    }
 
     /**
      * @returns {OpenSeadragon.Point} This TiledImage's content size, in original pixels.
      */
-    getContentSize: function() {
+    getContentSize(): $.Point {
         return new $.Point(this.source.dimensions.x, this.source.dimensions.y);
-    },
+    }
 
     /**
      * @returns {OpenSeadragon.Point} The TiledImage's content size, in window coordinates.
      */
-    getSizeInWindowCoordinates: function() {
+    getSizeInWindowCoordinates(): $.Point {
         const topLeft = this.imageToWindowCoordinates(new $.Point(0, 0));
         const bottomRight = this.imageToWindowCoordinates(this.getContentSize());
         return new $.Point(bottomRight.x - topLeft.x, bottomRight.y - topLeft.y);
-    },
+    }
 
     /**
      * Get tile list that was used to draw the viewport current or last frame.
      * @return {OpenSeadragon.OpenSeadragon.TiledImage.DrawTileInfo[]}
      */
-    get lastDrawn() {
+    get lastDrawn(): DrawTileInfo[] {
         return this._lastDrawn;
-    },
+    }
 
     /**
      * Get drawer instance used to draw this tiled image. Normally,
@@ -605,16 +822,16 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * in offscreen rendering, you might need to change the reference drawer.
      * @returns {OpenSeadragon.DrawerBase} The drawer instance used to draw this tiled image.
      */
-    getDrawer: function () {
+    getDrawer(): $.DrawerBase {
         return this.viewer.drawer;
-    },
+    }
 
-    // private
-    _viewportToImageDelta: function( viewerX, viewerY, current ) {
+    /** @internal */
+    _viewportToImageDelta( viewerX: number, viewerY: number, current?: boolean ): $.Point {
         const scale = (current ? this._scaleSpring.current.value : this._scaleSpring.target.value);
         return new $.Point(viewerX * (this.source.dimensions.x / scale),
             viewerY * ((this.source.dimensions.y * this.contentAspectX) / scale));
-    },
+    }
 
     /**
      * Translates from OpenSeadragon viewer coordinate system to image coordinate system.
@@ -624,14 +841,16 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * @param {Boolean} [current=false] - Pass true to use the current location; false for target location.
      * @returns {OpenSeadragon.Point} A point representing the coordinates in the image.
      */
-    viewportToImageCoordinates: function(viewerX, viewerY, current) {
-        let point;
+    viewportToImageCoordinates(position: $.Point, current?: boolean): $.Point;
+    viewportToImageCoordinates(viewerX: number, viewerY: number, current?: boolean): $.Point;
+    viewportToImageCoordinates(viewerX: $.Point | number, viewerY?: number | boolean, current?: boolean): $.Point {
+        let point: $.Point;
         if (viewerX instanceof $.Point) {
             //they passed a point instead of individual components
-            current = viewerY;
+            current = viewerY as boolean | undefined;
             point = viewerX;
         } else {
-            point = new $.Point(viewerX, viewerY);
+            point = new $.Point(viewerX, viewerY as number);
         }
 
         point = point.rotate(-this.getRotation(current), this._getRotationPoint(current));
@@ -642,14 +861,14 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
             this._viewportToImageDelta(
                 point.x - this._xSpring.target.value,
                 point.y - this._ySpring.target.value);
-    },
+    }
 
-    // private
-    _imageToViewportDelta: function( imageX, imageY, current ) {
+    /** @internal */
+    _imageToViewportDelta( imageX: number, imageY: number, current?: boolean ): $.Point {
         const scale = (current ? this._scaleSpring.current.value : this._scaleSpring.target.value);
         return new $.Point((imageX / this.source.dimensions.x) * scale,
             (imageY / this.source.dimensions.y / this.contentAspectX) * scale);
-    },
+    }
 
     /**
      * Translates from image coordinate system to OpenSeadragon viewer coordinate system
@@ -659,15 +878,17 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * @param {Boolean} [current=false] - Pass true to use the current location; false for target location.
      * @returns {OpenSeadragon.Point} A point representing the coordinates in the viewport.
      */
-    imageToViewportCoordinates: function(imageX, imageY, current) {
+    imageToViewportCoordinates(position: $.Point, current?: boolean): $.Point;
+    imageToViewportCoordinates(imageX: number, imageY: number, current?: boolean): $.Point;
+    imageToViewportCoordinates(imageX: $.Point | number, imageY?: number | boolean, current?: boolean): $.Point {
         if (imageX instanceof $.Point) {
             //they passed a point instead of individual components
-            current = imageY;
+            current = imageY as boolean | undefined;
             imageY = imageX.y;
             imageX = imageX.x;
         }
 
-        const point = this._imageToViewportDelta(imageX, imageY, current);
+        const point = this._imageToViewportDelta(imageX, imageY as number, current);
         if (current) {
             point.x += this._xSpring.current.value;
             point.y += this._ySpring.current.value;
@@ -677,7 +898,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
         }
 
         return point.rotate(this.getRotation(current), this._getRotationPoint(current));
-    },
+    }
 
     /**
      * Translates from a rectangle which describes a portion of the image in
@@ -690,13 +911,15 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * @param {Boolean} [current=false] - Pass true to use the current location; false for target location.
      * @returns {OpenSeadragon.Rect} A rect representing the coordinates in the viewport.
      */
-    imageToViewportRectangle: function(imageX, imageY, pixelWidth, pixelHeight, current) {
+    imageToViewportRectangle(position: $.Rect, current?: boolean): $.Rect;
+    imageToViewportRectangle(imageX: number, imageY?: number, pixelWidth?: number, pixelHeight?: number, current?: boolean): $.Rect;
+    imageToViewportRectangle(imageX: $.Rect | number, imageY?: number | boolean, pixelWidth?: number, pixelHeight?: number, current?: boolean): $.Rect {
         let rect = imageX;
         if (rect instanceof $.Rect) {
             //they passed a rect instead of individual components
-            current = imageY;
+            current = imageY as boolean | undefined;
         } else {
-            rect = new $.Rect(imageX, imageY, pixelWidth, pixelHeight);
+            rect = new $.Rect(imageX as number, imageY as number, pixelWidth, pixelHeight);
         }
 
         const coordA = this.imageToViewportCoordinates(rect.getTopLeft(), current);
@@ -709,7 +932,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
             coordB.y,
             rect.degrees + this.getRotation(current)
         );
-    },
+    }
 
     /**
      * Translates from a rectangle which describes a portion of
@@ -722,13 +945,15 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * @param {Boolean} [current=false] - Pass true to use the current location; false for target location.
      * @returns {OpenSeadragon.Rect} A rect representing the coordinates in the image.
      */
-    viewportToImageRectangle: function( viewerX, viewerY, pointWidth, pointHeight, current ) {
-        let rect = viewerX;
+    viewportToImageRectangle(position: $.Rect, current?: boolean): $.Rect;
+    viewportToImageRectangle(viewerX: number, viewerY?: number, pointWidth?: number, pointHeight?: number, current?: boolean): $.Rect;
+    viewportToImageRectangle( viewerX: $.Rect | number, viewerY?: number | boolean, pointWidth?: number, pointHeight?: number, current?: boolean ): $.Rect {
+        let rect = viewerX as $.Rect;
         if (viewerX instanceof $.Rect) {
             //they passed a rect instead of individual components
-            current = viewerY;
+            current = viewerY as boolean | undefined;
         } else {
-            rect = new $.Rect(viewerX, viewerY, pointWidth, pointHeight);
+            rect = new $.Rect(viewerX as number, viewerY as number, pointWidth, pointHeight);
         }
 
         const coordA = this.viewportToImageCoordinates(rect.getTopLeft(), current);
@@ -741,7 +966,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
             coordB.y,
             rect.degrees - this.getRotation(current)
         );
-    },
+    }
 
     /**
      * Convert pixel coordinates relative to the viewer element to image
@@ -749,10 +974,10 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * @param {OpenSeadragon.Point} pixel
      * @returns {OpenSeadragon.Point}
      */
-    viewerElementToImageCoordinates: function( pixel ) {
+    viewerElementToImageCoordinates( pixel: $.Point ): $.Point {
         const point = this.viewport.pointFromPixel( pixel, true );
         return this.viewportToImageCoordinates( point );
-    },
+    }
 
     /**
      * Convert pixel coordinates relative to the image to
@@ -760,37 +985,39 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * @param {OpenSeadragon.Point} pixel
      * @returns {OpenSeadragon.Point}
      */
-    imageToViewerElementCoordinates: function( pixel ) {
+    imageToViewerElementCoordinates( pixel: $.Point ): $.Point {
         const point = this.imageToViewportCoordinates( pixel );
         return this.viewport.pixelFromPoint( point, true );
-    },
+    }
 
     /**
      * Convert pixel coordinates relative to the window to image coordinates.
      * @param {OpenSeadragon.Point} pixel
      * @returns {OpenSeadragon.Point}
      */
-    windowToImageCoordinates: function( pixel ) {
+    windowToImageCoordinates( pixel: $.Point ): $.Point {
         const viewerCoordinates = pixel.minus(
-            OpenSeadragon.getElementPosition( this.viewer.element ));
+            $.getElementPosition( this.viewer.element ));
         return this.viewerElementToImageCoordinates( viewerCoordinates );
-    },
+    }
 
     /**
      * Convert image coordinates to pixel coordinates relative to the window.
      * @param {OpenSeadragon.Point} pixel
      * @returns {OpenSeadragon.Point}
      */
-    imageToWindowCoordinates: function( pixel ) {
+    imageToWindowCoordinates( pixel: $.Point ): $.Point {
         const viewerCoordinates = this.imageToViewerElementCoordinates( pixel );
         return viewerCoordinates.plus(
-            OpenSeadragon.getElementPosition( this.viewer.element ));
-    },
+            $.getElementPosition( this.viewer.element ));
+    }
 
-    // private
-    // Convert rectangle in viewport coordinates to this tiled image point
-    // coordinates (x in [0, 1] and y in [0, aspectRatio])
-    _viewportToTiledImageRectangle: function(rect) {
+    /**
+     * Convert rectangle in viewport coordinates to this tiled image point
+     * coordinates (x in [0, 1] and y in [0, aspectRatio])
+     * @internal
+     */
+    _viewportToTiledImageRectangle(rect: $.Rect): $.Rect {
         const scale = this._scaleSpring.current.value;
         rect = rect.rotate(-this.getRotation(true), this._getRotationPoint(true));
         return new $.Rect(
@@ -799,7 +1026,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
             rect.width / scale,
             rect.height / scale,
             rect.degrees);
-    },
+    }
 
     /**
      * Convert a viewport zoom to an image zoom.
@@ -811,11 +1038,11 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * @param {Number} viewportZoom The viewport zoom
      * @returns {Number} imageZoom The image zoom
      */
-    viewportToImageZoom: function( viewportZoom ) {
+    viewportToImageZoom( viewportZoom: number ): number {
         const ratio = this._scaleSpring.current.value *
             this.viewport._containerInnerSize.x / this.source.dimensions.x;
         return ratio * viewportZoom;
-    },
+    }
 
     /**
      * Convert an image zoom to a viewport zoom.
@@ -827,11 +1054,11 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * @param {Number} imageZoom The image zoom
      * @returns {Number} viewportZoom The viewport zoom
      */
-    imageToViewportZoom: function( imageZoom ) {
+    imageToViewportZoom( imageZoom: number ): number {
         const ratio = this._scaleSpring.current.value *
             this.viewport._containerInnerSize.x / this.source.dimensions.x;
         return imageZoom / ratio;
-    },
+    }
 
     /**
      * Sets the TiledImage's position in the world.
@@ -839,7 +1066,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * @param {Boolean} [immediately=false] - Whether to animate to the new position or snap immediately.
      * @fires OpenSeadragon.TiledImage.event:bounds-change
      */
-    setPosition: function(position, immediately) {
+    setPosition(position: $.Point, immediately?: boolean): void {
         const sameTarget = (this._xSpring.target.value === position.x &&
             this._ySpring.target.value === position.y);
 
@@ -867,7 +1094,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
         if (!sameTarget) {
             this._raiseBoundsChange();
         }
-    },
+    }
 
     /**
      * Sets the TiledImage's width in the world, adjusting the height to match based on aspect ratio.
@@ -875,9 +1102,9 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * @param {Boolean} [immediately=false] - Whether to animate to the new size or snap immediately.
      * @fires OpenSeadragon.TiledImage.event:bounds-change
      */
-    setWidth: function(width, immediately) {
+    setWidth(width: number, immediately?: boolean): void {
         this._setScale(width, immediately);
-    },
+    }
 
     /**
      * Sets the TiledImage's height in the world, adjusting the width to match based on aspect ratio.
@@ -885,9 +1112,9 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * @param {Boolean} [immediately=false] - Whether to animate to the new size or snap immediately.
      * @fires OpenSeadragon.TiledImage.event:bounds-change
      */
-    setHeight: function(height, immediately) {
+    setHeight(height: number, immediately?: boolean): void {
         this._setScale(height / this.normHeight, immediately);
-    },
+    }
 
     /**
      * Sets an array of polygons to crop the TiledImage during draw tiles.
@@ -899,12 +1126,12 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      *  [{x: 321, y:201}, {x: 356, y:205}, {x: 341, y:250}] // Third polygon
      * ]
      */
-    setCroppingPolygons: function( polygons ) {
-        const isXYObject = function(obj) {
+    setCroppingPolygons( polygons: { x: number; y: number }[][] ): void {
+        const isXYObject = function(obj: { x: number; y: number }) {
             return obj instanceof $.Point || (typeof obj.x === 'number' && typeof obj.y === 'number');
         };
 
-        const objectToSimpleXYObject = function(objs) {
+        const objectToSimpleXYObject = function(objs: { x: number; y: number }[]) {
             return objs.map(function(obj) {
                 try {
                     if (isXYObject(obj)) {
@@ -913,7 +1140,9 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
                         throw new Error();
                     }
                 } catch(e) {
-                    throw new Error('A Provided cropping polygon point is not supported', { cause: e });
+                    // The options argument is ES2022; passed as before.
+                    throw new (Error as new (message: string, options: { cause: unknown }) => Error)(
+                        'A Provided cropping polygon point is not supported', { cause: e });
                 }
             });
         };
@@ -931,16 +1160,16 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
             $.console.error(e);
             this.resetCroppingPolygons();
         }
-    },
+    }
 
     /**
      * Resets the cropping polygons, thus next render will remove all cropping
      * polygon effects.
      */
-    resetCroppingPolygons: function() {
+    resetCroppingPolygons(): void {
         this._croppingPolygons = null;
         this._needsDraw = true;
-    },
+    }
 
     /**
      * Positions and scales the TiledImage to fit in the specified bounds.
@@ -953,7 +1182,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * or snap immediately.
      * @fires OpenSeadragon.TiledImage.event:bounds-change
      */
-    fitBounds: function(bounds, anchor, immediately) {
+    fitBounds(bounds: $.Rect, anchor?: $.Placement, immediately?: boolean): void {
         anchor = anchor || $.Placement.CENTER;
         const anchorProperties = $.Placement.properties[anchor];
         let aspectRatio = this.contentAspectX;
@@ -1002,19 +1231,19 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
                 immediately);
             this.setWidth(width, immediately);
         }
-    },
+    }
 
     /**
      * @returns {OpenSeadragon.Rect|null} The TiledImage's current clip rectangle,
      * in image pixels, or null if none.
      */
-    getClip: function() {
+    getClip(): $.Rect | null {
         if (this._clip) {
             return this._clip.clone();
         }
 
         return null;
-    },
+    }
 
     /**
      * @param {OpenSeadragon.Rect|null} newClip - An area, in image pixels, to clip to
@@ -1022,7 +1251,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * browsers that support the HTML5 canvas.
      * @fires OpenSeadragon.TiledImage.event:clip-change
      */
-    setClip: function(newClip) {
+    setClip(newClip: $.Rect | null): void {
         $.console.assert(!newClip || newClip instanceof $.Rect,
             "[TiledImage.setClip] newClip must be an OpenSeadragon.Rect or null");
 
@@ -1044,34 +1273,36 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
          * @property {?Object} userData - Arbitrary subscriber-defined object.
          */
         this.raiseEvent('clip-change');
-    },
+    }
 
     /**
      * @returns {Boolean} Whether the TiledImage should be flipped before rendering.
      */
-    getFlip: function() {
+    getFlip(): boolean {
         return this.flipped;
-    },
+    }
 
     /**
      * @param {Boolean} flip Whether the TiledImage should be flipped before rendering.
      * @fires OpenSeadragon.TiledImage.event:bounds-change
      */
-    setFlip: function(flip) {
+    setFlip(flip: boolean): void {
         this.flipped = flip;
-    },
+    }
 
     /**
+     * @internal
      * @private
      */
-    get flipped() {
+    get flipped(): boolean {
         return this._flipped;
-    },
+    }
 
     /**
+     * @internal
      * @private
      */
-    set flipped(flipped) {
+    set flipped(flipped: boolean) {
         const changed = this._flipped !== !!flipped;
         this._flipped = !!flipped;
         if (changed && this._initialized) {
@@ -1079,19 +1310,21 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
             this._needsDraw = true;
             this._raiseBoundsChange();
         }
-    },
+    }
 
     /**
+     * @internal
      * @private
      */
-    get wrapHorizontal(){
+    get wrapHorizontal(): boolean {
         return this._wrapHorizontal;
-    },
+    }
 
     /**
+     * @internal
      * @private
      */
-    set wrapHorizontal(wrap){
+    set wrapHorizontal(wrap: boolean) {
         const changed = this._wrapHorizontal !== !!wrap;
         this._wrapHorizontal = !!wrap;
         if(this._initialized && changed){
@@ -1099,19 +1332,21 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
             this._needsDraw = true;
             // this._raiseBoundsChange();
         }
-    },
+    }
 
     /**
+     * @internal
      * @private
      */
-    get wrapVertical(){
+    get wrapVertical(): boolean {
         return this._wrapVertical;
-    },
+    }
 
     /**
+     * @internal
      * @private
      */
-    set wrapVertical(wrap){
+    set wrapVertical(wrap: boolean) {
         const changed = this._wrapVertical !== !!wrap;
         this._wrapVertical = !!wrap;
         if(this._initialized && changed){
@@ -1119,49 +1354,53 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
             this._needsDraw = true;
             // this._raiseBoundsChange();
         }
-    },
+    }
 
     /**
+     * @internal
      * @private
      */
-    get debugMode(){
+    get debugMode(): boolean {
         return this._debugMode;
-    },
+    }
 
     /**
+     * @internal
      * @private
      */
-    set debugMode(debug){
+    set debugMode(debug: boolean) {
         this._debugMode = !!debug;
         this._needsDraw = true;
-    },
+    }
 
     /**
      * @returns {Number} The TiledImage's current opacity.
      */
-    getOpacity: function() {
+    getOpacity(): number {
         return this.opacity;
-    },
+    }
 
     /**
      * @param {Number} opacity Opacity the tiled image should be drawn at.
      * @fires OpenSeadragon.TiledImage.event:opacity-change
      */
-    setOpacity: function(opacity) {
+    setOpacity(opacity: number): void {
         this.opacity = opacity;
-    },
+    }
 
     /**
+     * @internal
      * @private
      */
-    get opacity() {
+    get opacity(): number {
         return this._opacity;
-    },
+    }
 
     /**
+     * @internal
      * @private
      */
-    set opacity(opacity) {
+    set opacity(opacity: number) {
         if (opacity === this.opacity) {
             return;
         }
@@ -1182,33 +1421,33 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
         this.raiseEvent('opacity-change', {
             opacity: this.opacity
         });
-    },
+    }
 
     /**
      * @returns {Boolean} whether the tiledImage can load its tiles even when it has zero opacity.
      */
-    getPreload: function() {
+    getPreload(): boolean {
         return this._preload;
-    },
+    }
 
     /**
      * Set true to load even when hidden. Set false to block loading when hidden.
      */
-    setPreload: function(preload) {
+    setPreload(preload: boolean): void {
         this._preload = !!preload;
         this._needsDraw = true;
-    },
+    }
 
     /**
      * Get the rotation of this tiled image in degrees.
      * @param {Boolean} [current=false] True for current rotation, false for target.
      * @returns {Number} the rotation of this tiled image in degrees.
      */
-    getRotation: function(current) {
+    getRotation(current?: boolean): number {
         return current ?
             this._degreesSpring.current.value :
             this._degreesSpring.target.value;
-    },
+    }
 
     /**
      * Set the current rotation of this tiled image in degrees.
@@ -1217,7 +1456,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * or rotate immediately.
      * @fires OpenSeadragon.TiledImage.event:bounds-change
      */
-    setRotation: function(degrees, immediately) {
+    setRotation(degrees: number, immediately?: boolean): void {
         if (this._degreesSpring.target.value === degrees &&
             this._degreesSpring.isAtTargetValue()) {
             return;
@@ -1230,20 +1469,20 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
         this._needsDraw = true;
         this._needsUpdate = true;
         this._raiseBoundsChange();
-    },
+    }
 
     /**
      * Get the region of this tiled image that falls within the viewport.
      * @returns {OpenSeadragon.Rect} the region of this tiled image that falls within the viewport.
      * Returns false for images with opacity==0 unless preload==true
      */
-    getDrawArea: function(){
+    getDrawArea(): $.Rect | null | false {
 
         if( this._opacity === 0 && !this._preload){
             return false;
         }
 
-        let drawArea = this._viewportToTiledImageRectangle(
+        let drawArea: $.Rect | null = this._viewportToTiledImageRectangle(
             this.viewport.getBoundsWithMargins(true));
 
         if (!this.wrapHorizontal && !this.wrapVertical) {
@@ -1253,10 +1492,10 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
         }
 
         return drawArea;
-    },
+    }
 
-    getLoadArea: function() {
-        let loadArea = this._viewportToTiledImageRectangle(
+    getLoadArea(): $.Rect | null {
+        let loadArea: $.Rect | null = this._viewportToTiledImageRectangle(
             this.viewport.getBoundsWithMargins(false));
 
         if (!this.wrapHorizontal && !this.wrapVertical) {
@@ -1266,14 +1505,14 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
         }
 
         return loadArea;
-    },
+    }
 
     /**
      * Get tiles that should be drawn at the current position of tiled image.
      * Note: this method should be called only once per frame.
      * @returns {OpenSeadragon.TiledImage.DrawTileInfo[]} Array of Tiles that make up the current view
      */
-    getTilesToDraw: function(){
+    getTilesToDraw(): DrawTileInfo[] {
         // start with all the tiles added to this._tilesToDraw during the most recent
         // call to this.update. Then update them so the blending and coverage properties
         // are updated based on the current time
@@ -1316,29 +1555,32 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
         }
         lastDrawn.length = insertionIndex;
         return lastDrawn;
-    },
+    }
 
     /**
+     * @internal
      * Get the point around which this tiled image is rotated
      * @private
      * @param {Boolean} current True for current rotation point, false for target.
      * @returns {OpenSeadragon.Point}
      */
-    _getRotationPoint: function(current) {
+    _getRotationPoint(current?: boolean): $.Point {
         return this.getBoundsNoRotate(current).getCenter();
-    },
+    }
 
     /**
+     * @internal
      * @private
      */
-    get compositeOperation(){
+    get compositeOperation(): string | null {
         return this._compositeOperation;
-    },
+    }
 
     /**
+     * @internal
      * @private
      */
-    set compositeOperation(compositeOperation){
+    set compositeOperation(compositeOperation: string | null) {
 
         if (compositeOperation === this._compositeOperation) {
             return;
@@ -1359,22 +1601,22 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
             compositeOperation: this._compositeOperation
         });
 
-    },
+    }
 
     /**
      * @returns {String} The TiledImage's current compositeOperation.
      */
-    getCompositeOperation: function() {
+    getCompositeOperation(): string | null {
         return this._compositeOperation;
-    },
+    }
 
     /**
      * @param {String} compositeOperation the tiled image should be drawn with this globalCompositeOperation.
      * @fires OpenSeadragon.TiledImage.event:composite-operation-change
      */
-    setCompositeOperation: function(compositeOperation) {
+    setCompositeOperation(compositeOperation: string | null): void {
         this.compositeOperation = compositeOperation; //invokes setter
-    },
+    }
 
     /**
      * Update headers to include when making AJAX requests.
@@ -1390,7 +1632,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * @param {Object} ajaxHeaders Updated AJAX headers, which will be merged over any headers specified in {@link OpenSeadragon.Options}.
      * @param {Boolean} [propagate=true] Whether to propagate updated headers to existing tiles and queued image loader jobs.
      */
-    setAjaxHeaders: function(ajaxHeaders, propagate) {
+    setAjaxHeaders(ajaxHeaders: object | null | undefined, propagate?: boolean): void {
         if (ajaxHeaders === null) {
             ajaxHeaders = {};
         }
@@ -1399,11 +1641,12 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
             return;
         }
 
-        this._ownAjaxHeaders = ajaxHeaders;
+        this._ownAjaxHeaders = ajaxHeaders as Record<string, string>;
         this._updateAjaxHeaders(propagate);
-    },
+    }
 
     /**
+     * @internal
      * Update headers to include when making AJAX requests.
      *
      * This function has the same effect as calling {@link OpenSeadragon.TiledImage#setAjaxHeaders},
@@ -1415,7 +1658,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * @function
      * @param {Boolean} [propagate=true] Whether to propagate updated headers to existing tiles and queued image loader jobs.
      */
-    _updateAjaxHeaders: function(propagate) {
+    _updateAjaxHeaders(propagate?: boolean): void {
         if (propagate === undefined) {
             propagate = true;
         }
@@ -1431,20 +1674,21 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
         if (propagate) {
             let numTiles, xMod, yMod, tile;
 
+            // The keys are strings; the arithmetic converts them, as before.
             for (const level in this.tilesMatrix) {
-                numTiles = this.source.getNumTiles(level);
+                numTiles = this.source.getNumTiles(level as unknown as number);
                 const matrixLevel = this.tilesMatrix[level];
 
                 for (const x in matrixLevel) {
-                    xMod = ( numTiles.x + ( x % numTiles.x ) ) % numTiles.x;
+                    xMod = ( numTiles.x + ( (x as unknown as number) % numTiles.x ) ) % numTiles.x;
 
                     for (const y in matrixLevel[x]) {
-                        yMod = ( numTiles.y + ( y % numTiles.y ) ) % numTiles.y;
+                        yMod = ( numTiles.y + ( (y as unknown as number) % numTiles.y ) ) % numTiles.y;
                         tile = matrixLevel[x][y];
 
                         tile.loadWithAjax = this.loadTilesWithAjax;
                         if (tile.loadWithAjax) {
-                            const tileAjaxHeaders = this.source.getTileAjaxHeaders( level, xMod, yMod );
+                            const tileAjaxHeaders = this.source.getTileAjaxHeaders( level as unknown as number, xMod, yMod );
                             tile.ajaxHeaders = $.extend({}, this.ajaxHeaders, tileAjaxHeaders);
                         } else {
                             tile.ajaxHeaders = null;
@@ -1454,12 +1698,13 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
             }
 
             for (let i = 0; i < this._imageLoader.jobQueue.length; i++) {
-                const job = this._imageLoader.jobQueue[i];
+                // As before, every queued job is taken to be a tile job.
+                const job = this._imageLoader.jobQueue[i] as $.ImageJob;
                 job.loadWithAjax = job.tile.loadWithAjax;
-                job.ajaxHeaders = job.tile.loadWithAjax ? job.tile.ajaxHeaders : null;
+                job.ajaxHeaders = job.tile.loadWithAjax ? job.tile.ajaxHeaders as Record<string, string> | null : null;
             }
         }
-    },
+    }
 
     /**
      * Enable cache preservation even without this tile image,
@@ -1469,12 +1714,12 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * TiledImages.
      * @param {boolean} allow
      */
-    allowZombieCache: function(allow) {
+    allowZombieCache(allow: boolean): void {
         this._zombieCache = allow;
-    },
+    }
 
-    // private
-    _setScale: function(scale, immediately) {
+    /** @internal */
+    _setScale(scale: number, immediately?: boolean): void {
         const sameTarget = (this._scaleSpring.target.value === scale);
         if (immediately) {
             if (sameTarget && this._scaleSpring.current.value === scale) {
@@ -1499,18 +1744,18 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
         if (!sameTarget) {
             this._raiseBoundsChange();
         }
-    },
+    }
 
-    // private
-    _updateForScale: function() {
+    /** @internal */
+    _updateForScale(): void {
         this._worldWidthTarget = this._scaleSpring.target.value;
         this._worldHeightTarget = this.normHeight * this._scaleSpring.target.value;
         this._worldWidthCurrent = this._scaleSpring.current.value;
         this._worldHeightCurrent = this.normHeight * this._scaleSpring.current.value;
-    },
+    }
 
-    // private
-    _raiseBoundsChange: function() {
+    /** @internal */
+    _raiseBoundsChange(): void {
         /**
          * Raised when the TiledImage's bounds are changed.
          * Note that this event is triggered only when the animation target is changed;
@@ -1523,19 +1768,22 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
          * @property {?Object} userData - Arbitrary subscriber-defined object.
          */
         this.raiseEvent('bounds-change');
-    },
+    }
 
-    // private
-    _isBottomItem: function() {
+    /** @internal */
+    _isBottomItem(): boolean {
         return this.viewer.world.getItemAt(0) === this;
-    },
+    }
 
-    // returns boolean flag of whether the image should be marked as fully loaded
-    _updateLevelsForViewport: function(){
+    /**
+     * returns boolean flag of whether the image should be marked as fully loaded
+     * @internal
+     */
+    _updateLevelsForViewport(): boolean {
         const drawArea = this.getDrawArea();
 
         let loadArea = drawArea;
-        let bestLoadTileCandidates = this._getCachedArray('bestLoadTileCandidates', 0);
+        let bestLoadTileCandidates: TileCandidates = this._getCachedArray<$.Tile | null>('bestLoadTileCandidates', 0);
 
         if (this.loadDestinationTilesOnAnimation) {
             loadArea = this.getLoadArea();
@@ -1692,16 +1940,16 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
         } else {
             return this._tilesLoading === 0;
         }
-    },
+    }
 
     /**
+     * @internal
      * Update all tiles that contribute to the current view
      * @private
      *
      */
-    _updateTilesInViewport: function(tiles) {
+    _updateTilesInViewport(tiles: DrawTileInfo[]): void {
         const currentTime = $.now();
-        const _this = this;
         this._tilesLoading = 0;
         this._wasBlending = this._isBlending;
         this._isBlending = false;
@@ -1720,7 +1968,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
             const info = tiles[i];
             const tile = info.tile;
             if (tile && tile.loaded) {
-                const tileIsBlending = _this._blendTile(
+                const tileIsBlending = this._blendTile(
                     tile,
                     tile.x,
                     tile.y,
@@ -1729,8 +1977,8 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
                     currentTime,
                     lowestLevel
                 );
-                _this._isBlending = _this._isBlending || tileIsBlending;
-                _this._needsDraw = _this._needsDraw || tileIsBlending || _this._wasBlending;
+                this._isBlending = this._isBlending || tileIsBlending;
+                this._needsDraw = this._needsDraw || tileIsBlending || this._wasBlending;
             }
 
             // Tiles arrive grouped by level, and a level's coverage is only written by its own
@@ -1742,14 +1990,16 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
         }
         if (level > 0) {
             for (const levelKey in this._tilesToDraw) {
-                if (levelKey < level) {
+                // A string key compared with a number, as before.
+                if ((levelKey as unknown as number) < level) {
                     this._tilesToDraw[levelKey] = undefined;
                 }
             }
         }
-    },
+    }
 
     /**
+     * @internal
      * Opacity ramp applied to a level when alwaysBlend is set: a level fades in across the scale range it
      * is actually drawn at. Level selection keeps that range at [minPixelRatio, 2 * minPixelRatio), so the
      * ramp is derived from minPixelRatio rather than assuming its default value. Levels drawn outside that
@@ -1758,15 +2008,16 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * @returns {Number} opacity in [0, 1]
      * @private
      */
-    _getLevelOpacity: function( currentRenderPixelRatio ) {
+    _getLevelOpacity( currentRenderPixelRatio: number ): number {
         const minRatio = this.minPixelRatio;
         if ( minRatio <= 0 ) {
             return 1;
         }
         return Math.max( 0, Math.min( 1, ( currentRenderPixelRatio - minRatio ) / minRatio ) );
-    },
+    }
 
     /**
+     * @internal
      * Updates the opacity of a tile according to the time it has been on screen
      * to perform a fade-in.
      * Updates coverage once a tile is fully opaque.
@@ -1782,9 +2033,9 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * @param {Boolean} lowestLevel
      * @returns {Boolean} true if blending did not yet finish
      */
-    _blendTile: function(tile, x, y, level, levelOpacity, currentTime, lowestLevel ){
-        let blendTimeMillis = 1000 * this.blendTime,
-            deltaTime,
+    _blendTile(tile: $.Tile, x: number, y: number, level: number, levelOpacity: number, currentTime: number, lowestLevel: number ): boolean {
+        const blendTimeMillis = 1000 * this.blendTime;
+        let deltaTime,
             opacity;
 
         if ( !tile.blendStart ) {
@@ -1811,9 +2062,10 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
         }
         // return true if the tile is still blending
         return deltaTime < blendTimeMillis;
-    },
+    }
 
     /**
+     * @internal
      * Updates all tiles at a given resolution level.
      * @private
      * @param {Number} level
@@ -1828,8 +2080,9 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      *    tilesToDraw: OpenSeadragon.Tile) - the updated tiles
      * }
      */
-    _updateLevel: function(level, levelOpacity,
-                            levelVisibility, drawArea, loadArea, currentTime, bestLoadTileCandidates) {
+    _updateLevel(level: number, levelOpacity: number,
+        levelVisibility: number, drawArea: $.Rect, loadArea: $.Rect | null | false, currentTime: number,
+        bestLoadTileCandidates: TileCandidates): { bestLoadTileCandidates: TileCandidates; tilesToDraw: DrawTileInfo[] } {
 
         const drawTopLeftBound = drawArea.getBoundingBox().getTopLeft();
         const drawBottomRightBound = drawArea.getBoundingBox().getBottomRight();
@@ -1873,7 +2126,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
         this._resetCoverage(this.coverage, level);
         this._resetCoverage(this.loadingCoverage, level);
 
-        let tilesToDraw = null;
+        let tilesToDraw: DrawTileInfo[] | null = null;
         let tileIndex = 0;
 
         // Iterate over tiles and decide, which will be loaded and drawn
@@ -1886,7 +2139,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
             );
 
             if (!tilesToDraw) {
-                tilesToDraw = this._getCachedArray(level, total);
+                tilesToDraw = this._getCachedArray<DrawTileInfo>(level, total);
             }
 
             /////////////////////////////////////////////////////
@@ -1922,7 +2175,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
                     }
 
                     // Tiles are carried in info objects
-                    tilesToDraw[tileIndex++] = {
+                    (tilesToDraw as DrawTileInfo[])[tileIndex++] = {
                         tile: tile,
                         level: level,
                         levelOpacity: levelOpacity,
@@ -1967,17 +2220,20 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
             }
         });
 
-        if (tilesToDraw) {
-            tilesToDraw.length = tileIndex;
+        // Assigned in the visitor: the type checker cannot follow it there.
+        const drawn = tilesToDraw as DrawTileInfo[] | null;
+        if (drawn) {
+            drawn.length = tileIndex;
         }
 
         return {
             bestLoadTileCandidates: bestLoadTileCandidates,
-            tilesToDraw: tilesToDraw || []
+            tilesToDraw: drawn || []
         };
-    },
+    }
 
     /**
+     * @internal
      * Visit all tiles in a given area on a given level. Can be used as 'all' predicate.
      * If not used as predicate, returns true.
      * @private
@@ -1988,7 +2244,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      *   the iteration continues and the return value of _visitTiles is true
      * @returns {boolean} true if function was not early-exited, false otherwise
      */
-    _visitTiles: function(level, area, callback) {
+    _visitTiles(level: number, area: $.Rect, callback: (x: number, y: number, total: number) => boolean | void): boolean {
         const bbox = area.getBoundingBox();
         const drawCornerTiles = this._getCornerTiles(level, bbox.getTopLeft(), bbox.getBottomRight());
         return forEachVisibleTile({
@@ -2000,9 +2256,10 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
             wrapHorizontal: this.wrapHorizontal,
             tileBounds: (x, y) => this.getTileBounds(level, x, y)
         }, callback);
-    },
+    }
 
     /**
+     * @internal
      * @private
      * @param {OpenSeadragon.Tile} tile
      * @param {Boolean} overlap
@@ -2010,7 +2267,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * @param {OpenSeadragon.Point} viewportCenter
      * @param {Number} levelVisibility
      */
-    _positionTile: function( tile, overlap, viewport, viewportCenter, levelVisibility ){
+    _positionTile( tile: $.Tile, overlap: number, viewport: $.Viewport, viewportCenter: $.Point, levelVisibility: number ): void {
         const boundsTL = tile.bounds.getTopLeft();
 
         boundsTL.x *= this._scaleSpring.current.value;
@@ -2053,10 +2310,10 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
         tile.size       = sizeC;
         tile.squaredDistance   = tileSquaredDistance;
         tile.visibility = levelVisibility;
-    },
+    }
 
-    // private
-    _getCornerTiles: function(level, topLeftBound, bottomRightBound) {
+    /** @internal */
+    _getCornerTiles(level: number, topLeftBound: $.Point, bottomRightBound: $.Point): { topLeft: $.Point; bottomRight: $.Point } {
         let leftX;
         let rightX;
         if (this.wrapHorizontal) {
@@ -2094,15 +2351,16 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
             topLeft: topLeftTile,
             bottomRight: bottomRightTile,
         };
-    },
+    }
 
     /**
+     * @internal
      * @private
      * @inner
      * Try to find existing cache of the tile
      * @param {OpenSeadragon.Tile} tile
      */
-    _tryFindTileCacheRecord: function(tile) {
+    _tryFindTileCacheRecord(tile: $.Tile): boolean {
         const record = this._tileCache.getCacheRecord(tile.originalCacheKey);
 
         if (!record) {
@@ -2111,9 +2369,10 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
         tile.loading = true;
         this._setTileLoaded(tile, record.data, null, record.type);
         return true;
-    },
+    }
 
     /**
+     * @internal
      * @private
      * @inner
      * Obtains a tile at the given location.
@@ -2125,22 +2384,22 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * @param {Number} numTiles
      * @returns {OpenSeadragon.Tile}
      */
-    _getTile: function(
-        x, y,
-        level,
-        time,
-        numTiles
-    ) {
-        let xMod,
-            yMod,
-            bounds,
-            sourceBounds,
-            exists,
+    _getTile(
+        x: number, y: number,
+        level: number,
+        time: number,
+        numTiles: $.Point
+    ): $.Tile {
+        let xMod: number,
+            yMod: number,
+            bounds: $.Rect,
+            sourceBounds: $.Rect,
+            exists: boolean,
             urlOrGetter,
             post,
             ajaxHeaders,
-            tile,
-            tilesMatrix = this.tilesMatrix,
+            tile: $.Tile;
+        const tilesMatrix = this.tilesMatrix,
             tileSource = this.source;
 
         let matrixLevel = tilesMatrix[ level ];
@@ -2162,7 +2421,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
 
             // Headers are only applicable if loadTilesWithAjax is set
             if (this.loadTilesWithAjax) {
-                ajaxHeaders = tileSource.getTileAjaxHeaders( level, xMod, yMod );
+                ajaxHeaders = tileSource.getTileAjaxHeaders( level, xMod, yMod ) as Record<string, string>;
                 // Combine tile AJAX headers with tiled image AJAX headers (if applicable)
                 if ($.isPlainObject(this.ajaxHeaders)) {
                     ajaxHeaders = $.extend({}, this.ajaxHeaders, ajaxHeaders);
@@ -2183,7 +2442,8 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
                 ajaxHeaders,
                 sourceBounds,
                 post,
-                tileSource.getTileHashKey(level, xMod, yMod, urlOrGetter, ajaxHeaders, post)
+                // A url getter is passed on as is, as before.
+                tileSource.getTileHashKey(level, xMod, yMod, urlOrGetter as string, ajaxHeaders, post)
             );
 
             if (this.getFlip()) {
@@ -2209,16 +2469,16 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
         tile.lastTouchTime = time;
 
         return tile;
-    },
+    }
 
     /**
+     * @internal
      * Dispatch a job to the ImageLoader to load the Image for a Tile.
      * @private
      * @param {OpenSeadragon.Tile} tile
      * @param {Number} time
      */
-    _loadTile: function(tile, time ) {
-        const _this = this;
+    _loadTile(tile: $.Tile, time: number ): void {
         tile.loading = true;
         tile.tiledImage = this;
 
@@ -2228,11 +2488,11 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
             source: this.source,
             postData: tile.postData,
             loadWithAjax: tile.loadWithAjax,
-            ajaxHeaders: tile.ajaxHeaders,
+            ajaxHeaders: tile.ajaxHeaders as Record<string, string> | null,
             crossOriginPolicy: this.crossOriginPolicy,
             ajaxWithCredentials: this.ajaxWithCredentials,
-            callback: function( data, errorMsg, tileRequest, dataType, tries ){
-                _this._onTileLoad( tile, time, data, errorMsg, tileRequest, dataType, tries );
+            callback: ( data, errorMsg, tileRequest, dataType, tries ) => {
+                this._onTileLoad( tile, time, data, errorMsg as string, tileRequest, dataType as string, tries );
             },
             abort: function() {
                 tile.loading = false;
@@ -2254,9 +2514,10 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
                 time: time,
             });
         }
-    },
+    }
 
     /**
+     * @internal
      * Callback fired when a Tile's Image finished downloading.
      * @private
      * @param {OpenSeadragon.Tile} tile
@@ -2267,7 +2528,8 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * @param {String} [dataType=undefined] data type, derived automatically if not set
      * @param {number} tries - The number of times the tile has been retried.
      */
-    _onTileLoad: function( tile, time, data, errorMsg, tileRequest, dataType, tries ) {
+    _onTileLoad( tile: $.Tile, time: number, data: unknown, errorMsg: string, tileRequest: XMLHttpRequest | null,
+        dataType: string, tries: number ): void {
         //data is set to null on error by image loader, allow custom falsey values (e.g. 0)
         if ( data === null || data === undefined ) {
             $.console.error( "Tile %s failed to load: %s - error: %s", tile, tile.getUrl(), errorMsg );
@@ -2312,8 +2574,8 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
             const conversion = $.converter.getConversionPath(dataType, this.originalDataType);
             if (conversion) {
                 const desiredType = $.converter.getConversionPathFinalType(conversion);
-                $.converter.convert(tile, data, dataType, desiredType).then(newData => {
-                    this._setTileLoaded(tile, newData, tileRequest, desiredType);
+                $.converter.convert(tile, data, dataType, desiredType as string).then(newData => {
+                    this._setTileLoaded(tile, newData, tileRequest, desiredType as string);
                 }).catch(e => {
                     $.console.warn("Failed to satisfy original type [%s] %s from %s: %s", desiredType, tile, dataType, e);
                     this._setTileLoaded(tile, data, tileRequest, dataType);
@@ -2325,9 +2587,10 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
         } else {
             this._setTileLoaded(tile, data, tileRequest, dataType);
         }
-    },
+    }
 
     /**
+     * @internal
      * @private
      * @param {OpenSeadragon.Tile} tile
      * @param {*} data image data, the data sent to ImageJob.prototype.finish(), by default an Image object,
@@ -2335,7 +2598,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * @param {?XMLHttpRequest} tileRequest
      * @param {?String} [dataType=undefined] data type, derived automatically if not set
      */
-    _setTileLoaded: function(tile, data, tileRequest, dataType) {
+    _setTileLoaded(tile: $.Tile, data: unknown, tileRequest: XMLHttpRequest | null, dataType: string): void {
         tile.tiledImage = this; //unloaded with tile.unload(), so we need to set it back
         // does nothing if tile.cacheKey already present
 
@@ -2347,12 +2610,11 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
             return data;
         }, dataType, false, false);
 
-        let resolver = null,
+        let resolver: ((tile: $.Tile) => void) | null = null,
             increment = 0,
             eventFinished = false;
-        const _this = this;
 
-        function completionCallback() {
+        const completionCallback = () => {
             increment--;
             if (increment > 0) {
                 return;
@@ -2360,25 +2622,25 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
             eventFinished = true;
 
             //do not override true if set (false is default)
-            tile.hasTransparency = tile.hasTransparency || _this.source.hasTransparency(
+            tile.hasTransparency = tile.hasTransparency || this.source.hasTransparency(
                 undefined, tile.getUrl(), tile.ajaxHeaders, tile.postData
             );
             tile.loading = false;
             tile.loaded = true;
-            _this.redraw();
-            resolver(tile);
-        }
+            this.redraw();
+            (resolver as (tile: $.Tile) => void)(tile);
+        };
 
-        function getCompletionCallback() {
+        const getCompletionCallback = () => {
             if (eventFinished) {
                 $.console.error("Event 'tile-loaded' argument getCompletionCallback must be called synchronously. " +
                     "Its return value should be called asynchronously.");
             }
             increment++;
             return completionCallback;
-        }
+        };
 
-        function markTileAsReady() {
+        const markTileAsReady = () => {
             const fallbackCompletion = getCompletionCallback();
 
             /**
@@ -2400,11 +2662,11 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
              *   NOTE: DO NOT await the promise in the handler: you will create a deadlock!
              * @property {function} getCompletionCallback - deprecated
              */
-            _this.viewer.raiseEventAwaiting("tile-loaded", {
+            this.viewer.raiseEventAwaiting("tile-loaded", {
                 tile: tile,
-                tiledImage: _this,
+                tiledImage: this,
                 tileRequest: tileRequest,
-                promise: new $.Promise(resolve => {
+                promise: new $.Promise<$.Tile>(resolve => {
                     resolver = resolve;
                 }),
                 get image() {
@@ -2423,16 +2685,16 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
             }).catch(() => {
                 $.console.error("[tile-loaded] event finished with failure: there might be a problem with a plugin you are using.");
             }).then(fallbackCompletion);
-        }
+        };
 
 
         if (tileCacheCreated) {
             // setting invalidation tstamp to 1 makes sure any update gets applied later on
             this.viewer.world.requestTileInvalidateEvent([tile], undefined, false, true, true).then(markTileAsReady).catch(markTileAsReady);
         } else {
-            const origCache = tile.getCache(tile.originalCacheKey);
+            const origCache = tile.getCache(tile.originalCacheKey) as $.CacheRecord;
             // First, ensure we really are ready to draw the tile
-            const ensureValidDrawerType = (cache) => {
+            const ensureValidDrawerType = (cache: $.CacheRecord): Promise<unknown> => {
                 if (this.viewer.isDestroyed()) {
                     return $.Promise.resolve();
                 }
@@ -2451,7 +2713,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
 
                     // add reference also to the main cache, no matter what the other tile state has
                     // completion of the invaldate event should take care of all such tiles
-                    const targetMainCache = t.getCache();
+                    const targetMainCache = t.getCache() as $.CacheRecord;
                     ensureValidDrawerType(targetMainCache).then(
                         () => tile.setCache(t.cacheKey, targetMainCache, true, false)
                     ).then(markTileAsReady);
@@ -2461,7 +2723,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
                 if (t.processing) {
                     // Or, if there is a processing promise, we wait for it to complete and then update the tile state.
                     t.processingPromise.then(t => {
-                        const targetMainCache = t.getCache();
+                        const targetMainCache = t.getCache() as $.CacheRecord;
                         ensureValidDrawerType(targetMainCache).then(() => {
                             tile.setCache(t.cacheKey, targetMainCache, true, false);
                             if (!targetMainCache.loaded) {
@@ -2475,10 +2737,11 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
             }
             ensureValidDrawerType(origCache).then(markTileAsReady);
         }
-    },
+    }
 
 
     /**
+     * @internal
      * Determines the 'best tiles' from the given 'last best' tiles and the
      * tile in question. Keeps the best tiles sorted according to visibility and distance.
      * @private
@@ -2489,7 +2752,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * @param {Number} maxNTiles The max number of best tiles.
      * @returns {OpenSeadragon.Tile[]} The new best tiles.
      */
-    _compareTiles: function( previousBest, tile, maxNTiles ) {
+    _compareTiles( previousBest: TileCandidates, tile: $.Tile, maxNTiles: number ): ($.Tile | null)[] {
         if ( !previousBest ) {
             return [tile];
         }
@@ -2512,16 +2775,17 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
             previousBest.pop();
         }
         return previousBest;
-    },
+    }
 
     /**
+     * @internal
      * Comparator for tile sorting according to visibility and distance.
      * @private
      *
      * @param {OpenSeadragon.Tile} a The tile a.
      * @param {OpenSeadragon.Tile} b The tile b.
      */
-    _sortTilesComparator: function(a, b) {
+    _sortTilesComparator(a: $.Tile | null, b: $.Tile | null): number {
         if (a === null) {
             return 1;
         }
@@ -2530,19 +2794,20 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
         }
         if (a.visibility === b.visibility) {
             // sort by smallest squared distance
-            return a.squaredDistance - b.squaredDistance;
+            return (a.squaredDistance as number) - (b.squaredDistance as number);
         }
         // sort by largest visibility value
-        return b.visibility - a.visibility;
-    },
+        return (b.visibility as number) - (a.visibility as number);
+    }
 
     /**
+     * @internal
      * To avoid repeatedly creating arrays for each frame, we cache them.
      * @param {any} key
      * @param {Number} [length=undefined]
      * @private
      */
-    _getCachedArray: function(key, length = undefined) {
+    _getCachedArray<T = unknown>(key: string | number, length: number | undefined = undefined): T[] {
         let arr = this._arrayCacheMap[key];
         if (!arr) {
             if (length !== undefined) {
@@ -2553,10 +2818,11 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
         } else if (length !== undefined) {
             arr.length = length;
         }
-        return arr;
-    },
+        return arr as T[];
+    }
 
     /**
+     * @internal
      * Returns true if the given tile provides coverage to lower-level tiles of
      * lower resolution representing the same content. If neither x nor y is
      * given, returns true if the entire visible level provides coverage.
@@ -2572,10 +2838,10 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * @param {Number} y - The Y position of the tile.
      * @returns {Boolean}
      */
-    _providesCoverage: function( coverage, level, x, y ) {
+    _providesCoverage( coverage: Coverage, level: number, x?: number, y?: number ): boolean {
         let rows;
         let cols;
-        let i, j;
+        let i: string, j: string;
 
         if ( !coverage[ level ] ) {
             return false;
@@ -2602,9 +2868,10 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
             coverage[ level ][ x ][ y ] === undefined ||
             coverage[ level ][ x ][ y ] === true
         );
-    },
+    }
 
     /**
+     * @internal
      * Returns true if the given tile is completely covered by higher-level
      * tiles of higher resolution representing the same content. If neither x
      * nor y is given, returns true if the entire visible level is covered.
@@ -2616,7 +2883,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * @param {Number} y - The Y position of the tile.
      * @returns {Boolean}
      */
-    _isCovered: function( coverage, level, x, y ) {
+    _isCovered( coverage: Coverage, level: number, x?: number, y?: number ): boolean {
         // Whole-level shortcut: if every tile at level+1 provides coverage,
         // then level is completely covered by higher-resolution content.
         if ( x === undefined || y === undefined ) {
@@ -2640,22 +2907,22 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
         const parentBounds = this.getTileBounds(level, x, y);
 
         let covered = true;
-        const self = this;
 
         // Visit all tiles at the next level that intersect this parent tile's area.
         // _visitTiles handles wrap and flip consistently with how coverage indices
         // are generated in _updateLevel.
-        this._visitTiles(nextLevel, parentBounds, function(childX, childY) {
-            if (!self._providesCoverage(coverage, nextLevel, childX, childY)) {
+        this._visitTiles(nextLevel, parentBounds, (childX, childY) => {
+            if (!this._providesCoverage(coverage, nextLevel, childX, childY)) {
                 covered = false;
             }
             return covered;
         });
 
         return covered;
-    },
+    }
 
     /**
+     * @internal
      * Sets whether the given tile provides coverage or not.
      * @private
      *
@@ -2665,7 +2932,7 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * @param {Number} y - The Y position of the tile.
      * @param {Boolean} covers - Whether the tile provides coverage.
      */
-    _setCoverage: function( coverage, level, x, y, covers ) {
+    _setCoverage( coverage: Coverage, level: number, x: number, y: number, covers: boolean ): void {
         if ( !coverage[ level ] ) {
             $.console.warn(
                 "Setting coverage for a tile before its level's coverage has been reset: %s",
@@ -2679,9 +2946,10 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
         }
 
         coverage[ level ][ x ][ y ] = covers;
-    },
+    }
 
     /**
+     * @internal
      * Resets coverage information for the given level. This should be called
      * after every draw routine. Note that at the beginning of the next draw
      * routine, coverage for every visible tile should be explicitly set.
@@ -2690,11 +2958,27 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
      * @param {Object} coverage - A '3d' dictionary [level][x][y] --> Boolean.
      * @param {Number} level - The resolution level of tiles to completely reset.
      */
-    _resetCoverage: function( coverage, level ) {
+    _resetCoverage( coverage: Coverage, level: number ): void {
         coverage[ level ] = {};
     }
-});
 
+    /**
+     * @internal
+     * See {@link forEachVisibleTile}; for the tests (and the W3 experiment).
+     */
+    static forEachVisibleTile = forEachVisibleTile;
+
+    /**
+     * @internal
+     * See {@link computeVisibleTiles}; for the tests (and the W3 experiment).
+     */
+    static computeVisibleTiles = computeVisibleTiles;
+}
+
+keepEs5PrototypeShape(TiledImage);
+keepAccessorsEnumerable(TiledImage);
+
+$.TiledImage = TiledImage;
 
 
 /**
@@ -2720,7 +3004,8 @@ $.extend($.TiledImage.prototype, $.EventSource.prototype, /** @lends OpenSeadrag
  *   the tile count of the corner box. Returning false stops the visit.
  * @returns {Boolean} false if `visit` stopped it, otherwise true.
  */
-function forEachVisibleTile(params, visit) {
+function forEachVisibleTile(params: VisibleTilesParams,
+                            visit: (x: number, y: number, total: number) => boolean | void): boolean {
     const area = params.area;
     const numberOfTiles = params.numTiles;
     const flip = params.flip;
@@ -2774,7 +3059,7 @@ function forEachVisibleTile(params, visit) {
  * @param {Object} params - See {@link forEachVisibleTile}.
  * @returns {{left: Number, top: Number, right: Number, bottom: Number, total: Number}}
  */
-function visibleTileRange(params) {
+function visibleTileRange(params: VisibleTilesParams): { left: number; top: number; right: number; bottom: number; total: number } {
     let right = params.bottomRightTile.x;
     const left = params.topLeftTile.x;
     const top = params.topLeftTile.y;
@@ -2809,16 +3094,10 @@ function visibleTileRange(params) {
  * @returns {{tiles: Array<{x: Number, y: Number}>, total: Number}} The
  *   visible tiles (x flipped) and the tile count of the corner box.
  */
-function computeVisibleTiles(params) {
-    const tiles = [];
+function computeVisibleTiles(params: VisibleTilesParams): { tiles: { x: number; y: number }[]; total: number } {
+    const tiles: { x: number; y: number }[] = [];
     forEachVisibleTile(params, function(x, y) {
         tiles.push({ x: x, y: y });
     });
     return { tiles: tiles, total: visibleTileRange(params).total };
 }
-
-// Private statics, for the tests (and the W3 experiment).
-$.TiledImage.forEachVisibleTile = forEachVisibleTile;
-$.TiledImage.computeVisibleTiles = computeVisibleTiles;
-
-}( OpenSeadragon ));

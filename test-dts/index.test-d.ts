@@ -694,3 +694,18 @@ expectType<Promise<void>>(viewer.world.requestTileInvalidateEvent([]));
 expectType<boolean>(viewer.world.tileSelectionChanged());
 expectError(viewer.world._items);
 expectError(viewer.world.arrange({ layout: "diagonal" }));
+
+// TiledImage (src/tiledimage.ts)
+expectType<OpenSeadragon.DrawTileInfo[]>(item.lastDrawn);
+expectType<OpenSeadragon.DrawTileInfo[]>(item.getTilesToDraw());
+expectType<OpenSeadragon.Rect | null | false>(item.getDrawArea());
+expectType<OpenSeadragon.Rect | null>(item.getLoadArea());
+expectType<string | null>(item.getCompositeOperation());
+expectType<Promise<void>>(item.requestInvalidate());
+item.setCroppingPolygons([[{ x: 1, y: 2 }, { x: 3, y: 4 }, { x: 5, y: 1 }]]);
+expectType<OpenSeadragon.Point>(item.viewportToImageCoordinates(new OpenSeadragon.Point(0, 0), true));
+expectType<OpenSeadragon.Rect>(item.imageToViewportRectangle(new OpenSeadragon.Rect(0, 0, 10, 10), true));
+expectAssignable<Partial<OpenSeadragon.TiledImageInitOptions>>({ animationTime: 1.2, degrees: 90, flipped: true });
+expectError(item._tilesToDraw);
+expectError(item.opacity);
+expectError(OpenSeadragon.TiledImage.computeVisibleTiles);

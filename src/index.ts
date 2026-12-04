@@ -51,7 +51,7 @@ import "./htmldrawer";
 import "./canvasdrawer";
 import "./webgldrawer";
 import "./viewport";
-import "./tiledimage.js";
+import "./tiledimage";
 import "./tilecache";
 import "./world";
 

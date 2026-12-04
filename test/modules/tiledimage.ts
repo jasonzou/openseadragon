@@ -853,6 +853,60 @@ describe('TiledImage', function() {
         );
     });
 
+    test('keeps the ES5 runtime shape legacy code and plugins rely on', function() {
+        const TiledImage = OpenSeadragon.TiledImage;
+        const keys = Object.keys(TiledImage.prototype);
+        for (const name of Object.keys(OpenSeadragon.EventSource.prototype)) {
+            expect(keys, 'EventSource.' + name + ' is an own, enumerable member').toContain(name);
+        }
+        for (const name of ['update', 'getBounds', '_updateLevelsForViewport', '_visitTiles', 'setIssue', 'getTilesToDraw']) {
+            expect(keys, name).toContain(name);
+        }
+        // The accessors of the prototype literal stay enumerable, so $.extend copies them.
+        for (const name of ['crossOriginPolicy', 'lastDrawn', 'flipped', 'wrapHorizontal', 'wrapVertical',
+            'debugMode', 'opacity', 'compositeOperation']) {
+            const descriptor = Object.getOwnPropertyDescriptor(TiledImage.prototype, name);
+            expect(descriptor && descriptor.enumerable, name + ' enumerable').toBe(true);
+            expect(typeof descriptor.get, name + ' getter').toBe('function');
+        }
+        expect(TiledImage.prototype.constructor, 'prototype.constructor').toBe(TiledImage);
+        expect(Object.getOwnPropertyDescriptor(TiledImage.prototype, 'constructor').enumerable,
+            'constructor not enumerable').toBe(false);
+        expect(typeof TiledImage.computeVisibleTiles, 'private static').toBe('function');
+    });
+
+    test('an apply + $.extend subclass (the plugin pattern) works, accessors included', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers<void>();
+        viewer.addHandler('open', function() {
+            const image = viewer.world.getItemAt(0);
+            function MyImage(this: OpenSeadragon.TiledImage, options: OpenSeadragon.TiledImageInitOptions) {
+                (OpenSeadragon.TiledImage as unknown as (this: OpenSeadragon.TiledImage, options: OpenSeadragon.TiledImageInitOptions) => void)
+                    .call(this, options);
+            }
+            OpenSeadragon.extend(MyImage.prototype, OpenSeadragon.TiledImage.prototype);
+            const mine = new (MyImage as unknown as new (options: OpenSeadragon.TiledImageInitOptions) => OpenSeadragon.TiledImage)({
+                source: image.source,
+                viewer: viewer,
+                viewport: viewer.viewport,
+                tileCache: viewer.tileCache,
+                drawer: viewer.drawer,
+                imageLoader: viewer.imageLoader,
+                opacity: 0.5,
+                crossOriginPolicy: 'Anonymous'
+            });
+            expect.soft(mine.getOpacity(), 'opacity through the copied accessor').toBe(0.5);
+            expect.soft(mine.crossOriginPolicy, 'the setter lower-cases').toBe('anonymous');
+            let changes = 0;
+            mine.addHandler('opacity-change', () => changes++);
+            mine.setOpacity(0.25);
+            expect.soft([mine.opacity, changes], 'the setter raises opacity-change').toStrictEqual([0.25, 1]);
+            expect.soft(mine.getBounds(), 'bounds').toStrictEqual(new OpenSeadragon.Rect(0, 0, 1, 1));
+            done();
+        });
+        viewer.open('/test/data/testpattern.dzi');
+        await finished;
+    });
+
     describe('computeVisibleTiles (pure, per level)', function() {
         // A 4 x 2 grid of 0.25 tiles: the image is 1 wide and 0.5 high.
         function grid(overrides: Partial<OpenSeadragon.VisibleTilesParams>): OpenSeadragon.VisibleTilesParams {

@@ -39,6 +39,7 @@ import { ReferenceStrip as TS$ReferenceStrip, ReferenceStripOptions as TS$Refere
 import { ButtonGroup as TS$ButtonGroup, ButtonGroupOptions as TS$ButtonGroupOptions } from "../src/buttongroup";
 import { Viewport as TS$Viewport, ViewportOptions as TS$ViewportOptions, ViewportMargins as TS$ViewportMargins, ConstrainedRect as TS$ConstrainedRect } from "../src/viewport";
 import { World as TS$World, WorldArrangeOptions as TS$WorldArrangeOptions } from "../src/world";
+import { TiledImage as TS$TiledImage, TiledImageInitOptions as TS$TiledImageInitOptions, DrawTileInfo as TS$DrawTileInfo } from "../src/tiledimage";
 
 declare namespace OpenSeadragon {
     interface Browser {
@@ -407,6 +408,7 @@ declare namespace OpenSeadragon {
         minScrollDeltaTime?: number;
         rotationIncrement?: number;
         maxTilesPerFrame?: number;
+        discardLevelsBelowDownsampleRatio?: number;
         pixelsPerWheelLine?: number;
         pixelsPerArrowPress?: number;
         visibilityRatio?: number;
@@ -779,144 +781,12 @@ declare namespace OpenSeadragon {
     type TileCacheOptions = TS$TileCacheOptions;
     type CacheTileOptions = TS$CacheTileOptions;
 
-    interface TiledImageInitOptions {
-        source: TileSource;
-        viewer: Viewer;
-        tileCache: TileCache;
-        drawer: DrawerBase;
-        imageLoader: ImageLoader;
-        x?: number;
-        y?: number;
-        width?: number;
-        height?: number;
-        fitBounds?: Rect;
-        fitBoundsPlacement?: Placement;
-        clip?: Rect;
-        springStiffness?: number;
-        animationTime?: boolean;
-        minZoomImageRatio?: number;
-        wrapHorizontal?: boolean;
-        wrapVertical?: boolean;
-        immediateRender?: boolean;
-        blendTime?: number;
-        alwaysBlend?: boolean;
-        minPixelRatio?: number;
-        smoothTileEdgesMinZoom?: number;
-        iOSDevice?: boolean;
-        opacity?: number;
-        preload?: boolean;
-        compositeOperation?: string;
-        debugMode?: boolean;
-        placeholderFillStyle?: string | CanvasGradient | CanvasPattern;
-        crossOriginPolicy?: string | boolean;
-        ajaxWithCredentials?: boolean;
-        loadTilesWithAjax?: boolean;
-        ajaxHeaders?: object;
-    }
-
-    interface DrawTileInfo {
-        currentTime: number;
-        level: number;
-        levelOpacity: number;
-        tile: Tile;
-    }
+    var TiledImage: typeof TS$TiledImage;
+    type TiledImage = TS$TiledImage;
+    type TiledImageInitOptions = TS$TiledImageInitOptions;
+    type DrawTileInfo = TS$DrawTileInfo;
 
     type Issue = "webgl";
-
-    class TiledImage extends EventSource<TiledImageEventMap> {
-        source: TileSource;
-        viewer: Viewer;
-        readonly lastDrawn: DrawTileInfo[];
-
-        constructor(options: TiledImageInitOptions);
-
-        allowZombieCache(allow: boolean): void;
-        destroy(): void;
-        fitBounds(
-            bounds: Rect,
-            anchor?: Placement,
-            immediately?: boolean,
-        ): void;
-        getBounds(current?: boolean): Rect;
-        getBoundsNoRotate(current?: boolean): Rect;
-        getClip(): Rect | null;
-        getClippedBounds(current?: boolean): Rect;
-        getCompositeOperation(): string;
-        getContentSize(): Point;
-        getDrawArea(): Rect | false;
-        getDrawer(): DrawerBase;
-        getFlip(): boolean;
-        getFullyLoaded(): boolean;
-        getIssue(issueType: string): string | undefined;
-        getLoadArea(): Rect;
-        getOpacity(): number;
-        getPreload(): boolean;
-        getRotation(current?: boolean): number;
-        getSizeInWindowCoordinates(): Point;
-        getTileBounds(level: number, x: number, y: number): Rect;
-        getTilesToDraw(): DrawTileInfo[];
-        hasIssue(issueType: string): boolean;
-        imageToViewerElementCoordinates(pixel: Point): Point;
-        imageToViewportCoordinates(position: Point, current?: boolean): Point;
-        imageToViewportCoordinates(
-            imageX: number,
-            imageY: number,
-            current?: boolean,
-        ): Point;
-        imageToViewportRectangle(
-            imageX: number,
-            imageY?: number,
-            pixelWidth?: number,
-            pixelHeight?: number,
-            current?: boolean,
-        ): Rect;
-        imageToViewportRectangle(position: Rect, current?: boolean): Rect;
-
-        imageToViewportZoom(imageZoom: number): number;
-        imageToWindowCoordinates(pixel: Point): Point;
-        needsDraw(): boolean;
-        redraw(): void;
-        requestInvalidate(
-            restoreTiles?: boolean,
-            viewportOnly?: boolean,
-            tStamp?: number,
-        ): Promise<any>;
-        reset(): void;
-        resetCroppingPolygons(): void;
-        setAjaxHeaders(ajaxHeaders: object, propagate?: boolean): void;
-        setClip(newClip: Rect | null): void;
-        setCompositeOperation(compositeOperation: string): void;
-        setCroppingPolygons(polygons: Point[][]): void;
-        setDrawn(): boolean;
-        setFlip(flip: boolean): void;
-        setHeight(height: number, immediately?: boolean): void;
-        setOpacity(opacity: number): void;
-        setPosition(position: Point, immediately?: boolean): void;
-        setPreload(preload: boolean): void;
-        setRotation(degrees: number, immediately?: boolean): void;
-        setWidth(width: number, immediately?: boolean): void;
-        update(viewportChanged: boolean): boolean;
-        viewerElementToImageCoordinates(pixel: Point): Point;
-        viewportToImageCoordinates(position: Point, current?: boolean): Point;
-        viewportToImageCoordinates(
-            viewerX: number,
-            viewerY: number,
-            current?: boolean,
-        ): Point;
-        viewportToImageRectangle(position: Rect, current?: boolean): Rect;
-        viewportToImageRectangle(
-            viewportX: number,
-            viewportY: number,
-            pixelWidth?: number,
-            pixelHeight?: number,
-            current?: boolean,
-        ): Rect;
-        viewportToImageZoom(viewportZoom: number): number;
-        whenFullyLoaded(callback: () => void): void;
-        windowToImageCoordinates(pixel: Point): Point;
-        /** @deprecated */
-        getWorldBounds(): Rect;
-    }
 
     type ConfigureOptions = TS$ConfigureOptions;
 
