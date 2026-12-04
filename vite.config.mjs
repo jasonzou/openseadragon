@@ -10,7 +10,7 @@ import { copyWasm } from "./scripts/build-wasm.mjs";
 const root = fileURLToPath(new URL(".", import.meta.url));
 const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 const srcDir = path.join(root, "src") + path.sep;
-const namespaceModule = path.join(root, "src", "openseadragon.js");
+const namespaceModule = path.join(root, "src", "openseadragon.ts");
 const helpersModule = path.join(root, "src", "internal", "tslib.ts");
 const outputDir = "build/openseadragon";
 

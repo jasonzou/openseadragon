@@ -2,7 +2,7 @@
  * Bundle entry for OpenSeadragon.
  *
  * Every module is imported for its side effects: each one attaches its
- * classes to the OpenSeadragon namespace exported by openseadragon.js. The
+ * classes to the OpenSeadragon namespace exported by openseadragon.ts. The
  * order of the imports is significant, because modules reference earlier
  * ones while they load, and mirrors the concatenation order of earlier
  * builds. A new source file must be added here to be part of the build.
@@ -11,7 +11,7 @@
  * in vite.config.mjs) are imported by their `.js` file name, converted
  * TypeScript modules without an extension.
  */
-import $ from "./openseadragon.js";
+import $ from "./openseadragon";
 import "./matrix3";
 import "./fullscreen";
 import "./wasm/loader";

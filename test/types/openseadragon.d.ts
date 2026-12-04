@@ -9,10 +9,8 @@ import "../../types/index";
 declare module "../../types/index" {
     // ---- namespace members ----
     // `var` rather than `function`: several of these are replaced by tests.
-    // `console`, `Promise`, `type`, `isFunction`, `isArray`, `isCanvasTainted`,
-    // `requestAnimationFrame`, `cancelAnimationFrame` and `_viewers` are
-    // declared in src/openseadragon.d.ts.
-    var getUrlProtocol: (url: string) => string;
+    // The private members (`console`, `Promise`, `type`, `isFunction`,
+    // `getUrlProtocol`, `trace`, ...) are declared in src/internal/namespace.d.ts.
 
     // Defined by test/helpers/test.ts.
     var getBuiltInDrawersForTest: () => string[];

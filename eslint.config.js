@@ -109,8 +109,9 @@ module.exports = [
         }
     },
     {
-        // openseadragon.js is already an ES module exporting the namespace.
-        files: ["src/openseadragon.js"],
+        // The callable namespace (src/internal/namespace.js) is an ES module
+        // exporting it.
+        files: ["src/internal/namespace.js"],
         languageOptions: {
             sourceType: "module"
         }

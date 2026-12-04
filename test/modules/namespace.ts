@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { detectBrowser, selectAnimationFrames, selectConsole, type BrowserInfo } from "../../src/util/browser";
+import { getUrlParameter, parseUrlParameters } from "../../src/util/net";
+import { SyncPromise, selectPromise } from "../../src/util/promise";
 
-// Tests of the namespace utilities in src/openseadragon.js, written before
-// its conversion to TypeScript (T8.1).
+// Tests of the namespace utilities (src/openseadragon.ts and src/util/*),
+// first written against the JavaScript before its conversion (T8.1). The
+// detection functions that take their environment (browser, animation
+// frames, Promise, console) are driven with stubs at the end.
 //
 // Several utilities replace themselves on their first call with the
 // implementation the browser supports (`$.now = Date.now`, ...). Each test
@@ -44,9 +49,7 @@ describe("Namespace", function() {
         expect(OpenSeadragon.isFunction(async function() { /* empty */ }), "an async function").toBe(true);
         expect(OpenSeadragon.isFunction({}), "an object").toBe(false);
         expect(OpenSeadragon.isArray([]), "an array").toBe(true);
-        // @ts-expect-error -- types/index.d.ts: isWindow is not declared
         expect(OpenSeadragon.isWindow(window), "the window").toBe(true);
-        // @ts-expect-error -- types/index.d.ts: isWindow is not declared
         expect(OpenSeadragon.isWindow({}), "an object").toBe(false);
         expect(OpenSeadragon.type(null), "null").toBe("null");
         expect(OpenSeadragon.type(undefined), "undefined").toBe("undefined");
@@ -342,5 +345,189 @@ describe("Namespace", function() {
         expect(OpenSeadragon.Browser.vendor, "Chromium").toBe(OpenSeadragon.BROWSERS.CHROME);
         expect(OpenSeadragon.Browser.version, "a version number").toBeGreaterThan(2);
         expect(OpenSeadragon.Browser.alpha, "alpha support").toBe(true);
+    });
+
+    describe("browser detection", function() {
+        const B = OpenSeadragon.BROWSERS;
+        const detect = (env: Partial<Parameters<typeof detectBrowser>[1]>): BrowserInfo => {
+            const browser: BrowserInfo = { vendor: B.UNKNOWN, version: 0, alpha: true };
+            detectBrowser(browser, { appName: "Netscape", appVersion: "5.0", userAgent: "", addEventListener: () => {}, ...env });
+            return browser;
+        };
+
+        test("vendors and versions", function() {
+            const cases: Array<[string, Partial<Parameters<typeof detectBrowser>[1]>, number, number]> = [
+                ["Chrome", { userAgent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36" }, B.CHROME, 120],
+                ["Safari", { userAgent: "Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.1 Safari/605.1.15" }, B.SAFARI, 17.1],
+                ["Firefox", { userAgent: "Mozilla/5.0 (X11; rv:115.0) Gecko/20100101 Firefox/115.0" }, B.FIREFOX, 115],
+                ["legacy Edge", { userAgent: "Mozilla/5.0 Chrome/70.0 Safari/537.36 Edge/18.17763" }, B.EDGE, 18.17763],
+                ["Chromium Edge", { userAgent: "Mozilla/5.0 Chrome/120.0 Safari/537.36 Edg/120.0.2210" }, B.CHROMEEDGE, 120],
+                ["IE 11", { userAgent: "Mozilla/5.0 (Windows NT 10.0; Trident/7.0; rv:11.0) like Gecko" }, B.IE, 11],
+                ["IE 9", { appName: "Microsoft Internet Explorer", userAgent: "Mozilla/5.0 (compatible; MSIE 9.0; Windows NT 6.1)", attachEvent: () => {}, ActiveXObject: function() {} }, B.IE, 9],
+                ["Opera", { appName: "Opera", appVersion: "9.80 (Windows NT 6.1)" }, B.OPERA, 9.8],
+                ["an unknown agent", { userAgent: "curl/8.0" }, B.UNKNOWN, 0],
+                ["Netscape without addEventListener", { userAgent: "Firefox/3.0", addEventListener: undefined }, B.UNKNOWN, 0],
+                ["MSIE without ActiveXObject", { appName: "Microsoft Internet Explorer", userAgent: "MSIE 9.0;", attachEvent: () => {} }, B.UNKNOWN, 0],
+            ];
+            const error = vi.spyOn(OpenSeadragon.console, "error").mockImplementation(() => { /* expected for IE */ });
+            for (const [name, env, vendor, version] of cases) {
+                const browser = detect(env);
+                expect.soft(browser.vendor, name + ": vendor").toBe(vendor);
+                expect.soft(browser.version, name + ": version").toBe(version);
+                expect.soft(browser.opacity, name + ": opacity").toBe(true);
+            }
+            expect(error, "IE is reported as unsupported, twice").toHaveBeenCalledTimes(2);
+        });
+
+        test("alpha", function() {
+            expect(detect({ userAgent: "Chrome/1.0 Safari/1.5" }).alpha, "Chrome 1 has no alpha").toBe(false);
+            expect(detect({ userAgent: "Chrome/120.0 Safari/537.36" }).alpha, "later Chrome").toBe(true);
+            expect(detect({ userAgent: "Firefox/1.0" }).alpha, "another vendor").toBe(true);
+        });
+    });
+
+    test("URL parameters", function() {
+        const error = vi.spyOn(OpenSeadragon.console, "error").mockImplementation(() => { /* expected */ });
+        parseUrlParameters("?osdA=1&osdB=two%20words&osdFlag&=nokey&osdBad=%E0%A4%A&osdC=x=y");
+        expect(getUrlParameter("osdA"), "a value").toBe("1");
+        expect(OpenSeadragon.getUrlParameter("osdA"), "through the namespace").toBe("1");
+        expect(getUrlParameter("osdB"), "decoded").toBe("two words");
+        expect(getUrlParameter("osdFlag"), "no '='").toBe(null);
+        expect(getUrlParameter("osdC"), "up to the first '='").toBe("x=y");
+        expect(getUrlParameter("osdBad"), "a value that does not decode").toBe(null);
+        expect(error, "the malformed parameter is logged").toHaveBeenCalledWith(
+            "Ignoring malformed URL parameter: %s=%s", "osdBad", "%E0%A4%A");
+    });
+
+    test("console", function() {
+        const own = { log() {}, debug() {}, info() {}, warn() {}, error() {}, assert() {} };
+        expect(selectConsole({ console: own }), "the window's").toBe(own);
+        const fallback = selectConsole({});
+        for (const method of ["log", "debug", "info", "warn", "error", "assert"] as const) {
+            expect(() => (fallback[method] as (...args: unknown[]) => void)("x"), "a no-op " + method).not.toThrow();
+        }
+    });
+
+    describe("animation frames", function() {
+        test("the window's, called on the window", function() {
+            const calls: Array<[unknown, unknown]> = [];
+            const w = {
+                requestAnimationFrame(this: unknown, callback: FrameRequestCallback) { calls.push([this, callback]); return 7; },
+                cancelAnimationFrame(this: unknown, id: number) { calls.push([this, id]); },
+            };
+            const frames = selectAnimationFrames(w);
+            const callback = () => {};
+            expect(frames.requestAnimationFrame(callback)).toBe(7);
+            frames.cancelAnimationFrame(7);
+            expect(calls).toEqual([[w, callback], [w, 7]]);
+        });
+
+        test("a vendor-prefixed pair", function() {
+            const w = { webkitRequestAnimationFrame: () => 3, webkitCancelAnimationFrame: () => {} };
+            expect(selectAnimationFrames(w).requestAnimationFrame(() => {})).toBe(3);
+        });
+
+        test("the timer-based stand-in", function() {
+            vi.useFakeTimers();
+            const frames = selectAnimationFrames({});
+            const seen: string[] = [];
+            const first = frames.requestAnimationFrame(() => seen.push("first"));
+            const second = frames.requestAnimationFrame(() => seen.push("second"));
+            expect(second, "increasing ids").toBe(first + 1);
+            frames.cancelAnimationFrame(second);
+            frames.cancelAnimationFrame(12345); // unknown: ignored
+            vi.advanceTimersByTime(20);
+            expect(seen, "the cancelled one does not run").toEqual(["first"]);
+
+            // A request made in a callback runs in the next frame; one
+            // cancelled from a callback in the same frame does not run.
+            let third = 0;
+            frames.requestAnimationFrame(() => {
+                seen.push("a");
+                frames.requestAnimationFrame(() => seen.push("next frame"));
+                frames.cancelAnimationFrame(third);
+            });
+            third = frames.requestAnimationFrame(() => seen.push("cancelled"));
+            vi.advanceTimersByTime(20);
+            expect(seen).toEqual(["first", "a"]);
+            vi.advanceTimersByTime(20);
+            expect(seen).toEqual(["first", "a", "next frame"]);
+
+            // The interval stops once the queue is empty, and starts again.
+            vi.advanceTimersByTime(20);
+            expect(vi.getTimerCount(), "no interval left").toBe(0);
+            frames.requestAnimationFrame(() => seen.push("again"));
+            vi.advanceTimersByTime(20);
+            expect(seen[seen.length - 1]).toBe("again");
+        });
+    });
+
+    describe("Promise", function() {
+        test("selection", function() {
+            expect(selectPromise({ Promise: window.Promise }, true), "the window's").toBe(window.Promise);
+            expect(selectPromise({ Promise: window.Promise }, false), "async turned off").toBe(SyncPromise);
+            expect(selectPromise({}, true), "no Promise").toBe(SyncPromise);
+            expect(OpenSeadragon.Promise, "the namespace's").toBe(window.Promise);
+        });
+
+        // SyncPromise recognizes nested promises through the namespace's Promise.
+        const withSyncPromise = (body: () => void) => {
+            const native = OpenSeadragon.Promise;
+            ns.Promise = SyncPromise;
+            try {
+                body();
+            } finally {
+                ns.Promise = native;
+            }
+        };
+
+        test("the synchronous stand-in: then and catch", function() {
+            withSyncPromise(() => {
+                const seen: unknown[] = [];
+                SyncPromise.resolve(1)
+                    .then(value => { seen.push(value); return (value as number) + 1; })
+                    .then(value => { seen.push(value); throw new Error("boom"); })
+                    .then(() => seen.push("skipped"))
+                    .catch(error => { seen.push((error as Error).message); return "recovered"; })
+                    .catch(() => seen.push("skipped"))
+                    .then(value => seen.push(value));
+                expect(seen, "runs at once, in order").toEqual([1, 2, "boom", "recovered"]);
+
+                const nested: unknown[] = [];
+                SyncPromise.resolve(SyncPromise.resolve(SyncPromise.resolve("deep"))).then(value => nested.push(value));
+                SyncPromise.resolve(1).then(() => SyncPromise.reject("inner")).catch(error => nested.push("caught " + error));
+                new SyncPromise(() => { throw "in the executor"; }).catch(error => nested.push(error));
+                expect(nested, "nested promises are unwrapped, rejections kept").toEqual(["deep", "caught inner", "in the executor"]);
+            });
+        });
+
+        test("the synchronous stand-in: finally", function() {
+            withSyncPromise(() => {
+                const seen: unknown[] = [];
+                SyncPromise.resolve("kept").finally(() => "ignored").then(value => seen.push(value));
+                SyncPromise.reject("still rejected").finally(() => {}).catch(error => seen.push(error));
+                SyncPromise.resolve("x").finally(() => { throw "from finally"; }).catch(error => seen.push(error));
+                SyncPromise.resolve("x").finally(() => SyncPromise.reject("rejected in finally")).catch(error => seen.push(error));
+                SyncPromise.resolve("x").finally(() => SyncPromise.resolve("fulfilled in finally")).then(value => seen.push(value));
+                expect(seen).toEqual(["kept", "still rejected", "from finally", "rejected in finally", "x"]);
+            });
+        });
+
+        test("the synchronous stand-in: all, race and _value", function() {
+            withSyncPromise(() => {
+                const seen: unknown[] = [];
+                SyncPromise.all([() => 1, () => 2]).then(values => seen.push(values));
+                SyncPromise.race([() => "first", () => "second"]).then(value => seen.push(value));
+                SyncPromise.race([]).then(value => seen.push(value));
+                expect(seen).toEqual([[1, 2], "first", undefined]);
+
+                const promise = SyncPromise.resolve(1);
+                promise._value = SyncPromise.resolve(5);
+                expect(promise._value, "the setter unwraps").toBe(5);
+                const rejected = SyncPromise.reject("no");
+                rejected._value = "still";
+                expect([rejected._value, rejected._error], "the setter keeps the state").toEqual(["still", true]);
+            });
+        });
     });
 });

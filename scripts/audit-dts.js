@@ -24,7 +24,8 @@
  *   - top-level: OpenSeadragon.Foo  (class/function/const/namespace member)
  *   - members:   Foo.bar            (prototype method/property)
  *
- * From src/*.js and src/*.ts recognizes:
+ * From src/*.js and src/*.ts recognizes (`writable.x = ...` counts as `$.x = ...`,
+ * and an object literal may be wrapped in `satisfies`/`as`):
  *   $.Foo = function(...) {...}                       -> top-level Foo
  *   $.Foo = {...}                                      -> top-level Foo
  *   $.Foo.prototype.bar = function(...) {...}          -> Foo.bar
@@ -102,6 +103,21 @@ function memberName(nameNode) {
 }
 
 // dotted property-access chain like $.Foo.prototype.bar -> ["$","Foo","prototype","bar"]
+// An expression without the `satisfies`, `as` and parentheses around it:
+// src/openseadragon.ts writes `$.extend($, {...} satisfies ...)`.
+function unwrapExpression(node) {
+    let cur = node;
+    while (cur && (ts.isSatisfiesExpression(cur) || ts.isAsExpression(cur) || ts.isParenthesizedExpression(cur))) {
+        cur = cur.expression;
+    }
+    return cur;
+}
+
+// The names the namespace goes by in src/: `$`, `OpenSeadragon`, and
+// `writable` (src/openseadragon.ts, for the members its declaration makes
+// read-only).
+const namespaceNames = new Set(["$", "OpenSeadragon", "writable"]);
+
 function chainParts(node) {
     const parts = [];
     let cur = node;
@@ -215,7 +231,7 @@ function extractSrc(root, sourceFiles) {
             ) {
                 const bin = node.expression;
                 const parts = chainParts(bin.left);
-                if (parts && (parts[0] === "$" || parts[0] === "OpenSeadragon")) {
+                if (parts && namespaceNames.has(parts[0])) {
                     const rest = parts.slice(1);
                     const doc = getLeadingJSDoc(sf, node);
                     if (rest.length === 1) {
@@ -312,7 +328,7 @@ function extractSrc(root, sourceFiles) {
                         ) {
                             // namespace-level mixin
                             for (let i = 1; i < args.length; i++) {
-                                const arg = args[i];
+                                const arg = unwrapExpression(args[i]);
                                 if (ts.isObjectLiteralExpression(arg)) {
                                     for (const prop of arg.properties) {
                                         if (

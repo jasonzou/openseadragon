@@ -96,7 +96,7 @@ interface TrackedPoint {
 }
 
 /**
- * The DOM helpers of openseadragon.js as these modules use them: their
+ * The DOM helpers of the namespace (src/util/) as these modules use them: their
  * published declarations take OpenSeadragon events and elements, not DOM
  * events and other event targets.
  */
