@@ -23,6 +23,7 @@ import { ZoomifyTileSource as TS$ZoomifyTileSource, ZoomifyTileSourceOptions as 
 import { LegacyTileSource as TS$LegacyTileSource, LegacyTileSourceLevel as TS$LegacyTileSourceLevel } from "../src/legacytilesource";
 import { ImageJob as TS$ImageJob, TImageJobOptions as TS$TImageJobOptions, ImageJobOptions as TS$ImageJobOptions, BatchImageJob as TS$BatchImageJob, BatchImageJobOptions as TS$BatchImageJobOptions, ImageLoader as TS$ImageLoader, ImageLoaderOptions as TS$ImageLoaderOptions } from "../src/imageloader";
 import { TypeConverter as TS$TypeConverter, TypeDestructor as TS$TypeDestructor, ConversionStep as TS$ConversionStep, DataTypeConverter as TS$DataTypeConverter, converter as TS$converter } from "../src/datatypeconverter";
+import { CacheRecord as TS$CacheRecord, InternalCacheRecord as TS$InternalCacheRecord, TileCache as TS$TileCache, TileCacheOptions as TS$TileCacheOptions, CacheTileOptions as TS$CacheTileOptions } from "../src/tilecache";
 import { wasmStatus as TS$wasmStatus, WasmStatus as TS$WasmStatus, WasmModuleStatus as TS$WasmModuleStatus, WasmMode as TS$WasmMode } from "../src/wasm/loader";
 import { fullScreenApi as TS$fullScreenApi, FullScreenApi as TS$FullScreenApi, supportsFullScreen as TS$supportsFullScreen, isFullScreen as TS$isFullScreen, getFullScreenElement as TS$getFullScreenElement, requestFullScreen as TS$requestFullScreen, exitFullScreen as TS$exitFullScreen, cancelFullScreen as TS$cancelFullScreen, fullScreenEventName as TS$fullScreenEventName, fullScreenErrorEventName as TS$fullScreenErrorEventName } from "../src/fullscreen";
 
@@ -593,54 +594,10 @@ declare namespace OpenSeadragon {
         destroy(): void;
     }
 
-    class InternalCacheRecord {
-        constructor(
-            data: any | Promise<any>,
-            type: string,
-            onDestroy?: (data: any) => void,
-        );
-
-        tstamp: number;
-        loaded: boolean;
-        failed: boolean;
-        readonly data: any;
-        readonly type: string;
-
-        await(): Promise<any>;
-        withTileReference(referenceTile: Tile): InternalCacheRecord;
-        destroy(): void;
-    }
-
-    class CacheRecord {
-        constructor();
-
-        loaded: boolean;
-        readonly data: any;
-        readonly type: string;
-
-        await(): Promise<any>;
-        getImage(): any;
-        getRenderedContext(): any;
-        setDataAs(data: any, type: string): Promise<any>;
-        getDataAs(type?: string, copy?: boolean): Promise<any>;
-        getDataForRendering(
-            drawer: DrawerBase,
-            tileToDraw: Tile,
-        ): CacheRecord | InternalCacheRecord | undefined;
-        isUsableForDrawer(drawer: DrawerBase): boolean;
-        prepareForRendering(drawer: DrawerBase): Promise<any>;
-        prepareInternalCacheAsync(drawer: DrawerBase): Promise<any>;
-        prepareInternalCacheSync(drawer: DrawerBase): InternalCacheRecord | undefined;
-        transformTo(type?: string | string[]): Promise<any>;
-        destroyInternalCache(drawerId?: string): void;
-        withTileReference(ref: Tile): CacheRecord;
-        toString(): string;
-        revive(): void;
-        destroy(): void;
-        addTile(tile: Tile, data?: any, type?: string): void;
-        removeTile(tile: Tile): boolean;
-        getTileCount(): number;
-    }
+    var InternalCacheRecord: typeof TS$InternalCacheRecord;
+    type InternalCacheRecord = TS$InternalCacheRecord;
+    var CacheRecord: typeof TS$CacheRecord;
+    type CacheRecord = TS$CacheRecord;
 
     interface TControlOptions {
         anchor?: ControlAnchor;
@@ -1087,24 +1044,10 @@ declare namespace OpenSeadragon {
         getScaleForEdgeSmoothing(): number;
     }
 
-    class TileCache {
-        constructor(options: { maxImageCacheCount?: number });
-        cacheTile(options: {
-            tile: Tile;
-            image: HTMLImageElement; // TODO: check type
-            tiledImage: TiledImage;
-            cutoff?: number;
-        }): void;
-        clear(withZombies?: boolean): void;
-        clearDrawerInternalCache(drawer: DrawerBase): void;
-        clearTilesFor(tiledImage: TiledImage): void;
-        getCacheRecord(cacheKey: string): CacheRecord | undefined;
-        getLoadedTilesFor(tiledImage: TiledImage | null): Tile[];
-        numCachesLoaded(): number;
-        numTilesLoaded(): number;
-        safeUnloadCache(cache: CacheRecord): void;
-        unloadTile(tile: Tile, destroy?: boolean): void;
-    }
+    var TileCache: typeof TS$TileCache;
+    type TileCache = TS$TileCache;
+    type TileCacheOptions = TS$TileCacheOptions;
+    type CacheTileOptions = TS$CacheTileOptions;
 
     interface TiledImageInitOptions {
         source: TileSource;

@@ -52,7 +52,7 @@ import "./canvasdrawer.js";
 import "./webgldrawer.js";
 import "./viewport.js";
 import "./tiledimage.js";
-import "./tilecache.js";
+import "./tilecache";
 import "./world.js";
 
 // The namespace is the module's only export: the UMD wrapper Vite generates

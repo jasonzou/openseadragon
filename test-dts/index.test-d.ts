@@ -410,6 +410,31 @@ expectType<Promise<any>>(cacheRecord.setDataAs("test", "image"));
 expectType<Promise<any>>(cacheRecord.getDataAs("image"));
 expectType<any>(cacheRecord.getImage());
 expectType<any>(cacheRecord.getRenderedContext());
+expectType<Promise<any>>(cacheRecord.transformTo(["context2d", "image"]));
+expectType<number>(cacheRecord.getTileCount());
+expectType<string>(cacheRecord.toString());
+
+// InternalCacheRecord
+const internalRecord = new OpenSeadragon.InternalCacheRecord({}, "drawer-1", (data: any) => undefined);
+expectType<number>(internalRecord.tstamp);
+expectType<boolean>(internalRecord.failed);
+expectType<string>(internalRecord.type);
+expectType<Promise<any>>(internalRecord.await());
+expectType<void>(internalRecord.destroy());
+
+// TileCache
+const tileCache = new OpenSeadragon.TileCache();
+expectType<OpenSeadragon.TileCache>(new OpenSeadragon.TileCache({ maxImageCacheCount: 50 }));
+expectAssignable<OpenSeadragon.TileCacheOptions>({});
+declare const someTile: OpenSeadragon.Tile;
+expectType<OpenSeadragon.CacheRecord>(tileCache.cacheTile({ tile: someTile, data: {}, dataType: "context2d", cutoff: 0 }));
+expectAssignable<OpenSeadragon.CacheTileOptions>({ tile: someTile, image: new Image() });
+expectError(tileCache.cacheTile({ data: {} }));
+expectType<OpenSeadragon.CacheRecord | undefined>(tileCache.getCacheRecord("key"));
+expectType<OpenSeadragon.Tile[]>(tileCache.getLoadedTilesFor(null));
+expectType<number>(tileCache.numCachesLoaded());
+expectType<void>(tileCache.unloadTile(someTile, true));
+expectType<void>(tileCache.clear());
 
 // Utilities
 expectType<any>(OpenSeadragon.extend({}, { a: 1 }));

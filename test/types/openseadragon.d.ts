@@ -51,48 +51,13 @@ declare module "../../types/index" {
         waitForFinishedJobsForTest(): Promise<void>;
     }
 
-    interface DrawerBase {
-        _dataNeedsRefresh: number;
-    }
-
     interface Tile {
-        exists: boolean;
-        _caches: Record<string, CacheRecord>;
         _cacheSize: number;
         _cKey: string;
         _ocKey: string;
-        _unload(): void;
         _updateMainCacheKey(value: string): void;
         addCache(key: string, data: unknown, type?: string, setAsMain?: boolean, _safely?: boolean): CacheRecord | null;
-        setCache(key: string, cache: CacheRecord, setAsMain?: boolean, _safely?: boolean): CacheRecord | null;
-        removeCache(key: string, freeIfUnused?: boolean): CacheRecord | undefined;
-        reflectCacheRenamed(oldKey: string, newKey: string): void;
         buildDistinctMainCacheKey(): string;
-    }
-
-    interface TileCache {
-        // types/index.d.ts still declares the older image-only form.
-        cacheTile(options: {
-            tile: Tile;
-            tiledImage?: TiledImage;
-            data?: unknown;
-            dataType?: string;
-            cacheKey?: string;
-            image?: HTMLImageElement;
-            cutoff?: number;
-        }): CacheRecord;
-        _cachesLoaded: CacheRecord[];
-        _cachesLoadedCount: number;
-        _tilesLoaded: Tile[];
-        unloadCacheForTile(tile: Tile, key: string, destroy?: boolean, okIfNotExists?: boolean): boolean;
-    }
-
-    interface CacheRecord {
-        _tiles: Tile[];
-        cacheKey: string;
-        _destroyed: boolean;
-        _ownerTileCache: TileCache;
-        _getInternalCacheRef(drawer: DrawerBase): any;
     }
 
     interface TiledImage {

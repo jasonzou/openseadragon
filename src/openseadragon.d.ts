@@ -19,7 +19,7 @@ declare module "../types/index" {
         info(...args: unknown[]): void;
         warn(...args: unknown[]): void;
         error(...args: unknown[]): void;
-        assert(condition: unknown, message: string): void;
+        assert(condition: unknown, message: string, ...args: unknown[]): void;
     };
     /** The type of a value: "array", "function", "promise", ... (jQuery-style). */
     var type: (obj: unknown) => string;
@@ -39,6 +39,22 @@ declare module "../types/index" {
     interface TiledImage {
         /** The CORS policy tiles are loaded with (a getter, documented as private). */
         crossOriginPolicy: string | boolean;
+        /** Whether unused tile data is kept as zombie caches. */
+        _zombieCache: boolean;
+    }
+    interface Tile {
+        /** False once the tile is known to be missing; it is not loaded again. */
+        exists: boolean;
+        /** The tile's cache records, by cache key. */
+        _caches: Record<string, CacheRecord>;
+        _unload(): void;
+        setCache(key: string, cache: CacheRecord, setAsMain?: boolean, _safely?: boolean): CacheRecord | null;
+        removeCache(key: string, freeIfUnused?: boolean): CacheRecord | undefined;
+        reflectCacheRenamed(oldKey: string, newKey: string): void;
+    }
+    interface DrawerBase {
+        /** Time of the last setInternalCacheNeedsRefresh(); older internal caches are stale. */
+        _dataNeedsRefresh: number;
     }
 }
 

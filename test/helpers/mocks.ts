@@ -36,7 +36,6 @@ export const MockSeadragon = {
         return OpenSeadragon.extend(new class extends OpenSeadragon.EventSource {
             forceRedraw () {}
             drawer = drawer
-            // @ts-expect-error -- types/index.d.ts: TileCache options are optional
             tileCache = new OpenSeadragon.TileCache()
         }, props);
     },

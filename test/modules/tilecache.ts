@@ -284,7 +284,6 @@ describe('TileCache', function() {
         const tile0 = MockSeadragon.getTile('foo.jpg', fakeTiledImage0);
         const tile1 = MockSeadragon.getTile('foo.jpg', fakeTiledImage1);
 
-        // @ts-expect-error -- types/index.d.ts: TileCache options are optional
         const cache = new OpenSeadragon.TileCache();
         expect(cache.numTilesLoaded(), 'no tiles to begin with').toBe(0);
 
@@ -336,7 +335,6 @@ describe('TileCache', function() {
         const zombieTile = MockSeadragon.getTile('zombie.jpg', fakeTiledImage);
         const orphanTile = MockSeadragon.getTile('orphan.jpg', fakeTiledImage);
 
-        // @ts-expect-error -- types/index.d.ts: TileCache options are optional
         const cache = new OpenSeadragon.TileCache();
 
         // cache size must be increased only after caching: the tile is registered in _tilesLoaded
@@ -977,6 +975,60 @@ describe('TileCache', function() {
 
         viewer.open('/test/data/testpattern.dzi');
         await finished;
+    });
+
+    test('keeps the ES5 runtime shape legacy code and plugins rely on', function() {
+        const cases: Array<[string, Function, string[]]> = [
+            ['CacheRecord', OpenSeadragon.CacheRecord, [
+                '_checkAwaitsConvert', '_checkInternalCacheUpToDate', '_convert', '_destroySelfUnsafe',
+                '_getInternalCacheRef', '_handleConversionError', '_overwriteData', '_rebuildInternalCache',
+                '_refreshInternalCaches', '_safeDestroyInternal', '_safeInternalCacheCreate', '_storeFailedInternal',
+                '_transformDataIfNeeded', '_triggerNeedsDraw', 'addTile', 'await', 'destroy', 'destroyInternalCache',
+                'getDataAs', 'getDataForRendering', 'getImage', 'getRenderedContext', 'getTileCount',
+                'isUsableForDrawer', 'prepareForRendering', 'prepareInternalCacheAsync', 'prepareInternalCacheSync',
+                'removeTile', 'revive', 'setDataAs', 'toString', 'transformTo', 'withTileReference']],
+            ['InternalCacheRecord', OpenSeadragon.InternalCacheRecord,
+                ['_markFailed', 'await', 'destroy', 'withTileReference']],
+            ['TileCache', OpenSeadragon.TileCache, [
+                '_discardZombie', '_freeOldRecordRoutine', '_handleBrokenCacheRecord', '_unloadTile', 'cacheTile',
+                'clear', 'clearDrawerInternalCache', 'clearTilesFor', 'cloneCache', 'getCacheRecord',
+                'getLoadedTilesFor', 'injectCache', 'numCachesLoaded', 'numTilesLoaded', 'renameCache',
+                'replaceCache', 'restoreTilesThatShareOriginalCache', 'safeUnloadCache', 'unloadCacheForTile',
+                'unloadTile']],
+        ];
+        for (const [name, Ctor, methods] of cases) {
+            expect(typeof Ctor, name + ' is a constructor function').toBe('function');
+            expect(Object.keys(Ctor.prototype).sort(), name + ' methods are own enumerable prototype members')
+                .toStrictEqual(methods.slice().sort());
+            expect(Ctor.prototype.constructor, name + ' prototype.constructor').toBe(Ctor);
+            // the accessors stay on the prototype, not enumerable (as with the native classes)
+            if (name !== 'TileCache') {
+                for (const accessor of ['data', 'type']) {
+                    const descriptor = Object.getOwnPropertyDescriptor(Ctor.prototype, accessor);
+                    expect(typeof descriptor?.get, name + '.' + accessor + ' is a getter').toBe('function');
+                    expect(descriptor?.enumerable, name + '.' + accessor + ' is not enumerable').toBe(false);
+                }
+            }
+        }
+
+        // Called without new, the way $.Base.apply(this, args) subclasses do (native classes threw here).
+        const record = {} as Record<string, unknown>;
+        expect(() => (OpenSeadragon.CacheRecord as Function).apply(Object.create(OpenSeadragon.CacheRecord.prototype), []),
+            'CacheRecord callable without new').not.toThrow();
+        const cache = {} as Record<string, unknown>;
+        expect(() => (OpenSeadragon.TileCache as Function).apply(cache, [{ maxImageCacheCount: 7 }]),
+            'TileCache callable without new').not.toThrow();
+        expect(cache._maxCacheItemCount, 'TileCache options applied').toBe(7);
+        expect(() => (OpenSeadragon.InternalCacheRecord as Function).apply(record, ['payload', 'drawer-1']),
+            'InternalCacheRecord callable without new').not.toThrow();
+        expect(record.loaded, 'synchronous data is loaded at once').toBe(true);
+        expect(record._data, 'synchronous data stored').toBe('payload');
+
+        const fresh = new OpenSeadragon.CacheRecord();
+        expect(fresh.loaded, 'a new record is not loaded').toBe(false);
+        expect(fresh.getTileCount(), 'a new record has no tiles').toBe(0);
+        expect(fresh.toString(), 'a record without tiles').toBe('Orphan cache!');
+        expect(new OpenSeadragon.TileCache().numCachesLoaded(), 'options are optional').toBe(0);
     });
 
 });
