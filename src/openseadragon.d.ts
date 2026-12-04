@@ -29,6 +29,8 @@ declare module "../types/index" {
     var isArray: (obj: unknown) => obj is unknown[];
     /** True for an object created by {} or new Object (jQuery-style). */
     var isPlainObject: (obj: unknown) => boolean;
+    /** True if reading pixel data from the canvas throws (a CORS-tainted canvas). */
+    var isCanvasTainted: (canvas: HTMLCanvasElement | OffscreenCanvas) => boolean;
     /** Whether Promise-based (async) code paths are available; false in environments without Promise. */
     var supportsAsync: boolean;
     /** window.Promise (replaceable, e.g. by tests). */
@@ -58,9 +60,21 @@ declare module "../types/index" {
         /** Whether overlays keep their content direction when flipped (set from the options). */
         overlayPreserveContentDirection: boolean;
     }
-    interface DrawerBase {
-        /** Time of the last setInternalCacheNeedsRefresh(); older internal caches are stale. */
-        _dataNeedsRefresh: number;
+    interface Viewer {
+        /** The viewer a navigator belongs to; null on a plain viewer. */
+        viewer: Viewer | null;
+        /** Base opacity of the viewer's drawers (from the options). */
+        opacity: number;
+        /** Default composite operation of the viewer's tiled images; null for the browser default. */
+        compositeOperation: string | null;
+        /** Drawer types this viewer may instantiate, with "auto" expanded; null before the drawers are set up. */
+        drawerCandidates: string[] | null;
+        /** Whether an animation is currently running. */
+        isAnimating(): boolean;
+        /** Registers a drawer to receive broadcast tile invalidations. */
+        _registerDrawer(drawer: DrawerBase): void;
+        /** Unregisters a drawer destroyed on this viewer. */
+        _unregisterDrawer(drawer: DrawerBase): void;
     }
 }
 

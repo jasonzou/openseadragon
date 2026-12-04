@@ -115,8 +115,8 @@ describe('TileCache failure regressions', function() {
         override get defaultOptions() {
             return { usePrivateCache: true, preloadCache: true };
         }
-        _createDrawingElement() { return document.createElement("div"); }
-        draw(tiledImages) {
+        override _createDrawingElement() { return document.createElement("div"); }
+        override draw(tiledImages) {
             for (const image of tiledImages) {
                 const tilesDoDraw = image.getTilesToDraw().map(info => info.tile);
                 for (const tile of tilesDoDraw) {
@@ -137,7 +137,7 @@ describe('TileCache failure regressions', function() {
         override destroy() { this.destroyInternalCache(); }
         override setImageSmoothingEnabled() {}
         override drawDebuggingRect() {}
-        clear() {}
+        override clear() {}
     };
 
     // Empty test source that returns constant data (0) as T_A

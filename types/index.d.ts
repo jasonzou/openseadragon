@@ -25,6 +25,7 @@ import { ImageJob as TS$ImageJob, TImageJobOptions as TS$TImageJobOptions, Image
 import { TypeConverter as TS$TypeConverter, TypeDestructor as TS$TypeDestructor, ConversionStep as TS$ConversionStep, DataTypeConverter as TS$DataTypeConverter, converter as TS$converter } from "../src/datatypeconverter";
 import { CacheRecord as TS$CacheRecord, InternalCacheRecord as TS$InternalCacheRecord, TileCache as TS$TileCache, TileCacheOptions as TS$TileCacheOptions, CacheTileOptions as TS$CacheTileOptions } from "../src/tilecache";
 import { Overlay as TS$Overlay, OverlayOptions as TS$OverlayOptions, OnDrawCallback as TS$OnDrawCallback, OverlayPlacement as TS$OverlayPlacement, OverlayRotationMode as TS$OverlayRotationMode } from "../src/overlay";
+import { DrawerBase as TS$DrawerBase, BaseDrawerOptions as TS$BaseDrawerOptions, DrawerConstructorParameters as TS$DrawerConstructorParameters } from "../src/drawerbase";
 import { wasmStatus as TS$wasmStatus, WasmStatus as TS$WasmStatus, WasmModuleStatus as TS$WasmModuleStatus, WasmMode as TS$WasmMode } from "../src/wasm/loader";
 import { fullScreenApi as TS$fullScreenApi, FullScreenApi as TS$FullScreenApi, supportsFullScreen as TS$supportsFullScreen, isFullScreen as TS$isFullScreen, getFullScreenElement as TS$getFullScreenElement, requestFullScreen as TS$requestFullScreen, exitFullScreen as TS$exitFullScreen, cancelFullScreen as TS$cancelFullScreen, fullScreenEventName as TS$fullScreenEventName, fullScreenErrorEventName as TS$fullScreenErrorEventName } from "../src/fullscreen";
 
@@ -345,7 +346,7 @@ declare namespace OpenSeadragon {
         buttonColors?: { background?: string; icon?: string };
         navImages?: Partial<NavImages>;
         debugMode?: boolean;
-        debugGridColor?: string;
+        debugGridColor?: string | string[];
         silenceMultiImageWarnings?: boolean;
         blendTime?: number;
         alwaysBlend?: boolean;
@@ -636,12 +637,8 @@ declare namespace OpenSeadragon {
     var DisplayRect: typeof TS$DisplayRect;
     type DisplayRect = TS$DisplayRect;
 
-    interface BaseDrawerOptions {
-        usePrivateCache?: boolean;
-        preloadCache?: boolean;
-        offScreen?: boolean;
-        broadCastTileInvalidation?: boolean;
-    }
+    type BaseDrawerOptions = TS$BaseDrawerOptions;
+    type DrawerConstructorParameters = TS$DrawerConstructorParameters;
 
     interface WebGLDrawerOptions extends BaseDrawerOptions {
         unpackWithPremultipliedAlpha?: boolean;
@@ -655,46 +652,8 @@ declare namespace OpenSeadragon {
         [key: string]: BaseDrawerOptions | undefined;
     }
 
-    class DrawerBase {
-        container: HTMLElement;
-        debugGridColor: string[];
-        options: BaseDrawerOptions;
-        viewer: Viewer;
-        viewport: Viewport;
-
-        constructor(options: {
-            viewer: Viewer;
-            viewport: Viewport;
-            element: HTMLElement;
-        });
-        static isSupported(): boolean;
-        get defaultOptions(): BaseDrawerOptions;
-        get canvas(): HTMLCanvasElement;
-        canRotate(): boolean;
-        destroy(): void;
-        destroyInternalCache(): void;
-        drawDebuggingRect(rect: Rect): void;
-        getDataToDraw(tile: Tile): any | undefined;
-        getId(): string;
-        getRequiredDataFormats(): string[];
-        getSupportedDataFormats(): string[];
-        getType(): string | undefined;
-        internalCacheCreate(cache: CacheRecord, tile: Tile): any;
-        internalCacheFree(data: any): any;
-        setImageSmoothingEnabled(imageSmoothingEnabled: boolean): void;
-        setInternalCacheNeedsRefresh(): void;
-        tiledImageCreated(tiledImage: TiledImage): void;
-        viewportCoordToDrawerCoord(point: Point): Point;
-        viewportToDrawerRectangle(rectangle: Rect): Rect;
-    }
-
-    interface DrawerConstructorParameters {
-        viewer: Viewer;
-        viewport: Viewport;
-        element: HTMLElement;
-        debugGridColor?: string | string[];
-        options: BaseDrawerOptions;
-    }
+    var DrawerBase: typeof TS$DrawerBase;
+    type DrawerBase = TS$DrawerBase;
 
     class CanvasDrawer extends DrawerBase {
         container: HTMLElement;

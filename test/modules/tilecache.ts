@@ -121,11 +121,11 @@ describe('TileCache', function() {
                 return true;
             }
 
-            _createDrawingElement() {
+            override _createDrawingElement() {
                 return document.createElement("div");
             }
 
-            draw(tiledImages) {
+            override draw(tiledImages) {
                 for (const image of tiledImages) {
                     const tilesDoDraw = image.getTilesToDraw().map(info => info.tile);
                     for (const tile of tilesDoDraw) {
@@ -158,7 +158,7 @@ describe('TileCache', function() {
                 //noop
             }
 
-            clear() {
+            override clear() {
                 //noop
             }
         }
