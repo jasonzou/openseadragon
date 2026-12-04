@@ -9,10 +9,9 @@ import "../../types/index";
 declare module "../../types/index" {
     // ---- namespace members ----
     // `var` rather than `function`: several of these are replaced by tests.
-    // `console`, `Promise`, `type`, `isFunction`, `isArray` and `isCanvasTainted`
-    // are declared in src/openseadragon.d.ts.
+    // `console`, `Promise`, `type`, `isFunction`, `isArray`, `isCanvasTainted`
+    // and `requestAnimationFrame` are declared in src/openseadragon.d.ts.
     var getUrlProtocol: (url: string) => string;
-    var requestAnimationFrame: (callback: FrameRequestCallback) => number;
     var cancelAnimationFrame: (requestId: number) => void;
     var _viewers: Map<Element, Viewer>;
 

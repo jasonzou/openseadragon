@@ -5,15 +5,6 @@ describe('ButtonGroup', function() {
     const imageBase = '/build/openseadragon/images/zoomin_';
     let groups: OpenSeadragon.ButtonGroup[] = [];
 
-    // types/index.d.ts declares neither the options group/labelText/thresholds
-    // nor emulateEnter/emulateLeave (used by the Viewer), and `buttons` is
-    // required there.
-    type Group = OpenSeadragon.ButtonGroup & {
-        labelText: string;
-        emulateEnter(): void;
-        emulateLeave(): void;
-    };
-
     function makeButton(tooltip = 'b') {
         return new OpenSeadragon.Button({
             tooltip,
@@ -24,8 +15,8 @@ describe('ButtonGroup', function() {
         });
     }
 
-    function makeGroup(options: object): Group {
-        const group = new OpenSeadragon.ButtonGroup(options as { buttons: OpenSeadragon.Button[] }) as Group;
+    function makeGroup(options: OpenSeadragon.ButtonGroupOptions): OpenSeadragon.ButtonGroup {
+        const group = new OpenSeadragon.ButtonGroup(options);
         groups.push(group);
         return group;
     }
@@ -140,5 +131,40 @@ describe('ButtonGroup', function() {
         expect(buttons.map(b => b.element), 'buttons destroyed').toStrictEqual([null, null]);
         expect(tracker.element, 'tracker destroyed').toBe(null);
         expect(group.element, 'element released').toBe(null);
+    });
+
+    test('keeps the ES5 runtime shape legacy code and plugins rely on', function() {
+        expect({ ...State }, 'ButtonState values').toStrictEqual({ REST: 0, GROUP: 1, HOVER: 2, DOWN: 3 });
+        expect(Object.isFrozen(State), 'not frozen, as before').toBe(false);
+
+        // Button: its own methods plus EventSource's, all own and enumerable,
+        // as $.extend( Button.prototype, EventSource.prototype, {...} ) made them.
+        const buttonMethods = ['notifyGroupEnter', 'notifyGroupExit', 'disable', 'enable', '_setAtZoomLimit',
+            '_updateDisabled', 'isDisabled', 'destroy'];
+        const eventSourceMethods = Object.keys(OpenSeadragon.EventSource.prototype);
+        expect(eventSourceMethods.length, 'EventSource has methods').toBeGreaterThan(5);
+        expect(Object.keys(OpenSeadragon.Button.prototype).sort(), 'Button: enumerable methods')
+            .toStrictEqual([...buttonMethods, ...eventSourceMethods].sort());
+        expect(Object.keys(OpenSeadragon.ButtonGroup.prototype), 'ButtonGroup: enumerable methods')
+            .toStrictEqual(['addButton', 'emulateEnter', 'emulateLeave', 'destroy']);
+        for (const Ctor of [OpenSeadragon.Button, OpenSeadragon.ButtonGroup] as Function[]) {
+            expect(Ctor.prototype.constructor, Ctor.name + ': prototype.constructor').toBe(Ctor);
+            expect(Object.getOwnPropertyDescriptor(Ctor.prototype, 'constructor').enumerable,
+                Ctor.name + ': constructor not enumerable').toBe(false);
+        }
+
+        // An apply + $.extend subclass of Button (the plugin pattern) works.
+        function FancyButton(this: OpenSeadragon.Button, options: OpenSeadragon.ButtonOptions) {
+            OpenSeadragon.Button.call(this, options);
+        }
+        OpenSeadragon.extend(FancyButton.prototype, OpenSeadragon.Button.prototype);
+        const fancy = new (FancyButton as unknown as new (options: OpenSeadragon.ButtonOptions) => OpenSeadragon.Button)({ tooltip: 'fancy' });
+        expect(fancy.element.title, 'constructed').toBe('fancy');
+        expect(fancy.currentState, 'at rest').toBe(State.REST);
+        let clicked = 0;
+        fancy.addHandler('click', () => clicked++);
+        fancy.raiseEvent('click', { originalEvent: new MouseEvent('click') });
+        expect(clicked, 'EventSource methods copied').toBe(1);
+        fancy.destroy();
     });
 });

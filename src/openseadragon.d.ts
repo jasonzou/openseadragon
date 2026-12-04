@@ -38,6 +38,8 @@ declare module "../types/index" {
     var Promise: PromiseConstructor;
     /** Loads the WebAssembly core module for a viewer's options (src/wasm/loader.ts). */
     var prepareWasm: (mode: WasmMode, wasmUrl?: string | null) => void;
+    /** window.requestAnimationFrame, or a timer-based stand-in (openseadragon.js). */
+    var requestAnimationFrame: (callback: FrameRequestCallback) => number;
 
     // Internals of classes still written in JavaScript that converted modules
     // read. Each entry goes away when its class is converted.

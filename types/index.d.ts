@@ -34,6 +34,8 @@ import { fullScreenApi as TS$fullScreenApi, FullScreenApi as TS$FullScreenApi, s
 import { Tile as TS$Tile } from "../src/tile";
 import { Control as TS$Control, ControlAnchor as TS$ControlAnchor, TControlOptions as TS$TControlOptions } from "../src/control";
 import { ControlDock as TS$ControlDock, ControlDockOptions as TS$ControlDockOptions, ControlDockControls as TS$ControlDockControls, ControlDockCorners as TS$ControlDockCorners } from "../src/controldock";
+import { Button as TS$Button, ButtonState as TS$ButtonState, ButtonOptions as TS$ButtonOptions } from "../src/button";
+import { ButtonGroup as TS$ButtonGroup, ButtonGroupOptions as TS$ButtonGroupOptions } from "../src/buttongroup";
 
 declare namespace OpenSeadragon {
     interface Browser {
@@ -53,13 +55,6 @@ declare namespace OpenSeadragon {
         OPERA = 5,
         EDGE = 6,
         CHROMEEDGE = 7,
-    }
-
-    enum ButtonState {
-        REST,
-        GROUP,
-        HOVER,
-        DOWN,
     }
 
     const DEFAULT_SETTINGS: Options;
@@ -516,71 +511,14 @@ declare namespace OpenSeadragon {
 
     type TileSourceOptions = TS$TileSourceOptions;
 
-    interface ButtonOptions {
-        userData?: object;
-        element?: HTMLElement;
-        tooltip?: string;
-        srcRest?: string;
-        srcGroup?: string;
-        srcHover?: string;
-        srcDown?: string;
-        fadeDelay?: number;
-        fadeLength?: number;
-        onPress?: EventHandler<
-            ButtonEvent<MouseEvent | TouchEvent | PointerEvent>
-        >;
-        onRelease?: EventHandler<
-            ButtonEvent<MouseEvent | TouchEvent | PointerEvent | KeyboardEvent>
-        >;
-        onClick?: EventHandler<
-            ButtonEvent<MouseEvent | TouchEvent | PointerEvent | KeyboardEvent>
-        >;
-        onEnter?: EventHandler<
-            ButtonEvent<MouseEvent | TouchEvent | PointerEvent>
-        >;
-        onExit?: EventHandler<
-            ButtonEvent<MouseEvent | TouchEvent | PointerEvent>
-        >;
-        onFocus?: EventHandler<ButtonEvent<FocusEvent>>;
-        onBlur?: EventHandler<ButtonEvent<FocusEvent>>;
-    }
-
-    class Button extends EventSource<ButtonEventMap> {
-        clickDistThreshold: number;
-        clickTimeThreshold: number;
-        currentState: ButtonState;
-        element: HTMLElement;
-        fadeDelay: number;
-        fadeLength: number;
-        srcDown: string | null;
-        srcGroup: string | null;
-        srcHover: string | null;
-        srcRest: string | null;
-        tooltip: string | null;
-        tracker: MouseTracker;
-        userData: any;
-
-        constructor(options: ButtonOptions);
-        disable(): void;
-        enable(): void;
-        isDisabled(): boolean;
-        notifyGroupEnter(): void;
-        notifyGroupExit(): void;
-        destroy(): void;
-    }
-
-    class ButtonGroup {
-        buttons: Button[];
-        clickDistThreshold: number;
-        clickTimeThreshold: number;
-        element: HTMLElement;
-        tracker: MouseTracker;
-
-        constructor(options: { buttons: Button[]; element?: Element });
-
-        addButton(button: Button): void;
-        destroy(): void;
-    }
+    var ButtonState: typeof TS$ButtonState;
+    type ButtonState = TS$ButtonState;
+    type ButtonOptions = TS$ButtonOptions;
+    var Button: typeof TS$Button;
+    type Button = TS$Button;
+    var ButtonGroup: typeof TS$ButtonGroup;
+    type ButtonGroup = TS$ButtonGroup;
+    type ButtonGroupOptions = TS$ButtonGroupOptions;
 
     var InternalCacheRecord: typeof TS$InternalCacheRecord;
     type InternalCacheRecord = TS$InternalCacheRecord;

@@ -361,6 +361,22 @@ expectType<HTMLElement>(button.element);
 button.enable();
 button.disable();
 button.destroy();
+expectType<boolean>(button.isDisabled());
+expectType<boolean>(button.addHandler("press", (ev) => expectType<OpenSeadragon.Button>(ev.eventSource)));
+expectAssignable<OpenSeadragon.EventSource<OpenSeadragon.ButtonEventMap>>(button);
+expectAssignable<OpenSeadragon.ButtonOptions>({ srcRest: "rest.png", fadeDelay: 0, fadeLength: 2000, clickTimeThreshold: 300, clickDistThreshold: 5 });
+expectType<0>(OpenSeadragon.ButtonState.REST);
+expectType<3>(OpenSeadragon.ButtonState.DOWN);
+expectNotAssignable<OpenSeadragon.ButtonState>(4);
+
+// ButtonGroup: buttons is optional (it defaults to none)
+const buttonGroup = new OpenSeadragon.ButtonGroup({ clickTimeThreshold: 300 });
+expectType<OpenSeadragon.ButtonGroup>(new OpenSeadragon.ButtonGroup({ buttons: [button], element: document.createElement("div") }));
+expectType<OpenSeadragon.Button[]>(buttonGroup.buttons);
+expectType<HTMLElement>(buttonGroup.element);
+expectType<OpenSeadragon.MouseTracker>(buttonGroup.tracker);
+expectType<void>(buttonGroup.addButton(button));
+expectType<void>(buttonGroup.destroy());
 
 // MouseTracker
 const tracker = new OpenSeadragon.MouseTracker({
