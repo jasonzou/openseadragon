@@ -527,7 +527,7 @@ Each row is one PR unless marked "group".
 ### Phase 6: UI
 | PR | Module | Notes |
 | --- | --- | --- |
-| T6.1 | `control`, `controldock` | `ControlAnchor` enum. `ControlDock` has no direct tests: add them. |
+| T6.1 | `control`, `controldock` | `ControlAnchor` enum. `ControlDock` has no direct tests: add them. **Tests first 2026-12-04, branch `tests/controldock` (on `ts/tile-on-drawers`):** `test/modules/controldock.ts`, 11 tests. They cover the constructor (corner divs and their styles, an element given by id, static → relative, options deep-copied onto the dock, no options), `addControl` per anchor (its corner and styles, unknown anchor, id, duplicate, the right corners insert first), `removeControl`/`clearControls` (chainable), `areControlsEnabled`/`setControlsEnabled`, and the Viewer's mixin pattern (`ControlDock.call` + `$.extend`). `controldock.js` 80% → 100% lines, `control.js` 80% → 96.7% branches. Gaps in `types/index.d.ts` pinned with `@ts-expect-error`: `removeControl` takes the element or its id, not a `Control`, and the options are optional; `id`, `element` and the corner divs on `controls` are undeclared. **Also found:** the published `enum ControlAnchor` numbers `BOTTOM_LEFT`/`BOTTOM_RIGHT` as 3/4, while the runtime has `BOTTOM_RIGHT: 3, BOTTOM_LEFT: 4`. Separately, `npx vitest run --coverage` over the whole of `src/` fails on this stack: the uncovered-files pass loads `src/workers/image-worker.ts` through `osd:typescript-es5`, which needs `__awaiter` (not fixed here; measure with `--coverage.include`). |
 | T6.2 | `button`, `buttongroup` | `ButtonState` enum, EventSource mixin. `ButtonGroup` has no direct tests: add them. |
 | T6.3 | `referencestrip` | Uses MouseTracker (still JS): type it against `types/index.d.ts`. |
 
