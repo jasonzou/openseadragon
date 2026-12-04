@@ -66,6 +66,7 @@
         "prepare": "npm run build",
         "build": "node scripts/build-wasm.mjs && vite build && node scripts/build-types.mjs",
         "build:wasm": "node scripts/build-wasm.mjs",
+        "types:aliases": "node scripts/build-types.mjs --aliases",
         "dev": "node scripts/dev.mjs",
         "lint": "eslint src scripts test/vitest vite.config.mjs vitest.config.mjs",
         "typecheck": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.test.json",

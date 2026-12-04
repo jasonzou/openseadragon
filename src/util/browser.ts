@@ -108,6 +108,7 @@ const nullfunction = function( msg?: unknown ){
  * @private
  * @param {Window} w
  * @returns {Object}
+ * @internal
  */
 export function selectConsole( w: { console?: typeof $.console } ): typeof $.console {
     return w.console || {
@@ -120,7 +121,7 @@ export function selectConsole( w: { console?: typeof $.console } ): typeof $.con
     };
 }
 
-/** The detected browser, as {@link OpenSeadragon.Browser} holds it. */
+/** The detected browser, as {@link OpenSeadragon.Browser} holds it. @internal */
 export interface BrowserInfo {
     vendor: number;
     version: number;
@@ -128,7 +129,7 @@ export interface BrowserInfo {
     opacity?: boolean;
 }
 
-/** What browser detection reads from `navigator` and `window`. */
+/** What browser detection reads from `navigator` and `window`. @internal */
 export interface BrowserEnvironment {
     appName: string;
     appVersion: string;
@@ -147,6 +148,7 @@ export interface BrowserEnvironment {
  * @private
  * @param {Object} browser The object to fill in.
  * @param {Object} env What navigator and window report.
+ * @internal
  */
 export function detectBrowser( browser: BrowserInfo, env: BrowserEnvironment ): void {
     //A small auto-executing routine to determine the browser vendor,
@@ -231,7 +233,7 @@ export function detectBrowser( browser: BrowserInfo, env: BrowserEnvironment ): 
     }
 }
 
-/** The animation frame functions of a window, vendor-prefixed ones included. */
+/** The animation frame functions of a window, vendor-prefixed ones included. @internal */
 export interface AnimationFrameWindow {
     requestAnimationFrame?: ( callback: FrameRequestCallback ) => number;
     mozRequestAnimationFrame?: ( callback: FrameRequestCallback ) => number;
@@ -243,7 +245,7 @@ export interface AnimationFrameWindow {
     msCancelAnimationFrame?: ( requestId: number ) => void;
 }
 
-/** requestAnimationFrame and cancelAnimationFrame, as the namespace holds them. */
+/** requestAnimationFrame and cancelAnimationFrame, as the namespace holds them. @internal */
 export interface AnimationFrames {
     requestAnimationFrame: ( callback: FrameRequestCallback ) => number;
     cancelAnimationFrame: ( requestId: number ) => void;
@@ -259,6 +261,7 @@ export interface AnimationFrames {
  * @private
  * @param {Window} w
  * @returns {Object}
+ * @internal
  */
 export function selectAnimationFrames( w: AnimationFrameWindow ): AnimationFrames {
 

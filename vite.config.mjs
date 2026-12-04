@@ -74,32 +74,6 @@ function templateVariables() {
     };
 }
 
-// Sources not yet migrated to ES modules are plain ES5 scripts wrapped in
-// `(function( $ ){ ... }( OpenSeadragon ))` that attach to a global namespace.
-// In the bundle that namespace is the default export of openseadragon.js, so
-// each such script gets the import prepended and its free `OpenSeadragon`
-// identifier resolves to the module export instead.
-function legacyNamespace() {
-    const importLine = "import OpenSeadragon from './openseadragon.js';\n";
-
-    return {
-        name: "osd:legacy-namespace",
-        enforce: "pre",
-        transform(code, id) {
-            const file = id.split("?")[0];
-            if (!file.startsWith(srcDir) || !file.endsWith(".js") || file === namespaceModule) {
-                return null;
-            }
-            if (/^\s*(?:import|export)\b/m.test(code)) {
-                return null;
-            }
-            const source = new MagicString(code);
-            source.prepend(importLine);
-            return { code: source.toString(), map: source.generateMap({ source: file, hires: true }) };
-        }
-    };
-}
-
 // The options the TypeScript sources are lowered with.
 function compilerOptions() {
     const configPath = path.join(root, "tsconfig.json");
@@ -308,7 +282,7 @@ function copyWasmModules() {
 }
 
 export default defineConfig(() => ({
-    plugins: [typescriptEs5(), templateVariables(), legacyNamespace(), inlineWorker(), minify(), copyImages(), copyWasmModules()],
+    plugins: [typescriptEs5(), templateVariables(), inlineWorker(), minify(), copyImages(), copyWasmModules()],
     build: {
         outDir: outputDir,
         emptyOutDir: true,

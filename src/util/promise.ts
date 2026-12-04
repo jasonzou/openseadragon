@@ -113,6 +113,7 @@ import $ from "../internal/namespace.js";
 /**
  * A synchronous stand-in for Promise: handlers run at once, in order.
  * @private
+ * @internal
  */
 export class SyncPromise {
     _error: boolean;
@@ -222,6 +223,7 @@ export class SyncPromise {
  * @member {PromiseConstructor} Promise
  * @memberof OpenSeadragon
  * @type {PromiseConstructor}
+ * @internal
  */
 export function selectPromise( w: { Promise?: PromiseConstructor }, supportsAsync: boolean ): PromiseConstructor {
     return w["Promise"] && supportsAsync ? w["Promise"] : SyncPromise as unknown as PromiseConstructor;

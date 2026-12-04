@@ -40,6 +40,7 @@ async function lint() {
 async function main() {
     await lint();
     run("script tests", "--test", [path.join(root, "scripts", "build-types.test.mjs")]);
+    run("namespace aliases", path.join(root, "scripts", "build-types.mjs"), ["--check-aliases"]);
     run("typecheck", tsc, ["--noEmit", "-p", "tsconfig.json"]);
     run("typecheck tests", tsc, ["-p", "tsconfig.test.json"]);
     console.log("\n=== Rust ===");

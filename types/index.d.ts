@@ -1,82 +1,76 @@
-// The published namespace: an alias for every export of the sources in src/
-// (the `var X`/`type X` lines below), each replaced by the declarations tsc
-// generates for its source when the published types are bundled
-// (scripts/build-types.mjs), plus the callable namespace function at the end.
+// The published namespace, generated from the sources in src/ by
+// scripts/build-types.mjs (`npm run types:aliases`); do not edit.
+//
+// One alias per export (`var X: typeof TS$X;` for a value, `type X = TS$X;`
+// for a type, both for a class or an enum object), for every module that
+// src/index.ts lists, every src/util/ module that src/openseadragon.ts
+// imports and every src/types/ module; `@internal` exports are left out.
+// The TypeScript sources see the namespace through these aliases
+// (src/internal/namespace.d.ts); building the published types replaces each
+// source's aliases with its generated declarations.
 import { Mat3 as TS$Mat3 } from "../src/matrix3";
-import { Point as TS$Point } from "../src/point";
-import { Rect as TS$Rect } from "../src/rectangle";
-import { DisplayRect as TS$DisplayRect } from "../src/displayrectangle";
-import { Spring as TS$Spring } from "../src/spring";
-import { PriorityQueue as TS$PriorityQueue } from "../src/priorityqueue";
-import { Placement as TS$Placement, PlacementProperties as TS$PlacementProperties } from "../src/placement";
+import { FullScreenApi as TS$FullScreenApi, fullScreenApi as TS$fullScreenApi, supportsFullScreen as TS$supportsFullScreen, isFullScreen as TS$isFullScreen, getFullScreenElement as TS$getFullScreenElement, requestFullScreen as TS$requestFullScreen, exitFullScreen as TS$exitFullScreen, cancelFullScreen as TS$cancelFullScreen, fullScreenEventName as TS$fullScreenEventName, fullScreenErrorEventName as TS$fullScreenErrorEventName } from "../src/fullscreen";
+import { WasmModuleStatus as TS$WasmModuleStatus, WasmStatus as TS$WasmStatus, WasmMode as TS$WasmMode, wasmStatus as TS$wasmStatus } from "../src/wasm/loader";
+import { EventHandler as TS$EventHandler, AsyncEventHandler as TS$AsyncEventHandler, EventSource as TS$EventSource } from "../src/eventsource";
+import { GesturePoint as TS$GesturePoint, GesturePointList as TS$GesturePointList, MouseTracker as TS$MouseTracker } from "../src/mousetracker";
+import { ControlAnchor as TS$ControlAnchor, TControlOptions as TS$TControlOptions, Control as TS$Control } from "../src/control";
+import { ControlDockCorners as TS$ControlDockCorners, ControlDockControls as TS$ControlDockControls, ControlDockOptions as TS$ControlDockOptions, ControlDock as TS$ControlDock } from "../src/controldock";
+import { PlacementProperties as TS$PlacementProperties, Placement as TS$Placement } from "../src/placement";
+import { RequestDrawerOptions as TS$RequestDrawerOptions, Viewer as TS$Viewer } from "../src/viewer";
+import { NavigatorOptions as TS$NavigatorOptions, Navigator as TS$Navigator } from "../src/navigator";
 import { getString as TS$getString, setString as TS$setString } from "../src/strings";
-import { EventSource as TS$EventSource, EventHandler as TS$EventHandler, AsyncEventHandler as TS$AsyncEventHandler } from "../src/eventsource";
-import { TileSource as TS$TileSource, TileSourceOptions as TS$TileSourceOptions, ConfigureOptions as TS$ConfigureOptions } from "../src/tilesource";
-import { ImageTileSource as TS$ImageTileSource, ImageTileSourceOptions as TS$ImageTileSourceOptions } from "../src/imagetilesource";
+import { Point as TS$Point } from "../src/point";
+import { TileSourceOptions as TS$TileSourceOptions, ConfigureOptions as TS$ConfigureOptions, TileSource as TS$TileSource } from "../src/tilesource";
+import { IDziTileSourceOptions as TS$IDziTileSourceOptions, DziTileSource as TS$DziTileSource } from "../src/dzitilesource";
+import { IIIFTileSourceOptions as TS$IIIFTileSourceOptions, IIIFTileSource as TS$IIIFTileSource } from "../src/iiiftilesource";
+import { IIPTileSourceOptions as TS$IIPTileSourceOptions, IIPTileSource as TS$IIPTileSource } from "../src/iiptilesource";
+import { IrisTileSourceOptions as TS$IrisTileSourceOptions, IrisTileSource as TS$IrisTileSource } from "../src/iristilesource";
+import { OsmTileSourceOptions as TS$OsmTileSourceOptions, OsmTileSource as TS$OsmTileSource } from "../src/osmtilesource";
+import { TmsTileSourceOptions as TS$TmsTileSourceOptions, TmsTileSource as TS$TmsTileSource } from "../src/tmstilesource";
+import { ZoomifyTileSourceOptions as TS$ZoomifyTileSourceOptions, ZoomifyTileSource as TS$ZoomifyTileSource } from "../src/zoomifytilesource";
+import { LegacyTileSourceLevel as TS$LegacyTileSourceLevel, LegacyTileSource as TS$LegacyTileSource } from "../src/legacytilesource";
+import { ImageTileSourceOptions as TS$ImageTileSourceOptions, ImageTileSource as TS$ImageTileSource } from "../src/imagetilesource";
 import { TileSourceCollection as TS$TileSourceCollection } from "../src/tilesourcecollection";
-import { IIIFTileSource as TS$IIIFTileSource, IIIFTileSourceOptions as TS$IIIFTileSourceOptions } from "../src/iiiftilesource";
-import { IIPTileSource as TS$IIPTileSource, IIPTileSourceOptions as TS$IIPTileSourceOptions } from "../src/iiptilesource";
-import { IrisTileSource as TS$IrisTileSource, IrisTileSourceOptions as TS$IrisTileSourceOptions } from "../src/iristilesource";
-import { DziTileSource as TS$DziTileSource, IDziTileSourceOptions as TS$IDziTileSourceOptions } from "../src/dzitilesource";
-import { TmsTileSource as TS$TmsTileSource, TmsTileSourceOptions as TS$TmsTileSourceOptions } from "../src/tmstilesource";
-import { OsmTileSource as TS$OsmTileSource, OsmTileSourceOptions as TS$OsmTileSourceOptions } from "../src/osmtilesource";
-import { ZoomifyTileSource as TS$ZoomifyTileSource, ZoomifyTileSourceOptions as TS$ZoomifyTileSourceOptions } from "../src/zoomifytilesource";
-import { LegacyTileSource as TS$LegacyTileSource, LegacyTileSourceLevel as TS$LegacyTileSourceLevel } from "../src/legacytilesource";
-import { ImageJob as TS$ImageJob, TImageJobOptions as TS$TImageJobOptions, ImageJobOptions as TS$ImageJobOptions, BatchImageJob as TS$BatchImageJob, BatchImageJobOptions as TS$BatchImageJobOptions, ImageLoader as TS$ImageLoader, ImageLoaderOptions as TS$ImageLoaderOptions } from "../src/imageloader";
+import { PriorityQueue as TS$PriorityQueue } from "../src/priorityqueue";
 import { TypeConverter as TS$TypeConverter, TypeDestructor as TS$TypeDestructor, ConversionStep as TS$ConversionStep, DataTypeConverter as TS$DataTypeConverter, converter as TS$converter } from "../src/datatypeconverter";
-import { CacheRecord as TS$CacheRecord, InternalCacheRecord as TS$InternalCacheRecord, TileCache as TS$TileCache, TileCacheOptions as TS$TileCacheOptions, CacheTileOptions as TS$CacheTileOptions } from "../src/tilecache";
-import { Overlay as TS$Overlay, OverlayOptions as TS$OverlayOptions, OnDrawCallback as TS$OnDrawCallback, OverlayPlacement as TS$OverlayPlacement, OverlayRotationMode as TS$OverlayRotationMode } from "../src/overlay";
-import { DrawerBase as TS$DrawerBase, BaseDrawerOptions as TS$BaseDrawerOptions, DrawerConstructorParameters as TS$DrawerConstructorParameters } from "../src/drawerbase";
+import { ButtonState as TS$ButtonState, ButtonOptions as TS$ButtonOptions, Button as TS$Button } from "../src/button";
+import { ButtonGroupOptions as TS$ButtonGroupOptions, ButtonGroup as TS$ButtonGroup } from "../src/buttongroup";
+import { Rect as TS$Rect } from "../src/rectangle";
+import { ReferenceStripOptions as TS$ReferenceStripOptions, ReferenceStrip as TS$ReferenceStrip } from "../src/referencestrip";
+import { DisplayRect as TS$DisplayRect } from "../src/displayrectangle";
+import { TSpringObj as TS$TSpringObj, Spring as TS$Spring } from "../src/spring";
+import { TImageJobOptions as TS$TImageJobOptions, ImageJobOptions as TS$ImageJobOptions, BatchImageJobOptions as TS$BatchImageJobOptions, ImageLoaderOptions as TS$ImageLoaderOptions, ImageJob as TS$ImageJob, BatchImageJob as TS$BatchImageJob, ImageLoader as TS$ImageLoader } from "../src/imageloader";
+import { Tile as TS$Tile } from "../src/tile";
+import { OverlayPlacement as TS$OverlayPlacement, OverlayRotationMode as TS$OverlayRotationMode, OnDrawCallback as TS$OnDrawCallback, OverlayOptions as TS$OverlayOptions, Overlay as TS$Overlay } from "../src/overlay";
+import { BaseDrawerOptions as TS$BaseDrawerOptions, DrawerConstructorParameters as TS$DrawerConstructorParameters, DrawerBase as TS$DrawerBase } from "../src/drawerbase";
 import { HTMLDrawer as TS$HTMLDrawer } from "../src/htmldrawer";
 import { CanvasDrawer as TS$CanvasDrawer } from "../src/canvasdrawer";
-import { WebGLDrawer as TS$WebGLDrawer, WebGLDrawerOptions as TS$WebGLDrawerOptions } from "../src/webgldrawer";
-import { wasmStatus as TS$wasmStatus, WasmStatus as TS$WasmStatus, WasmModuleStatus as TS$WasmModuleStatus, WasmMode as TS$WasmMode } from "../src/wasm/loader";
-import { fullScreenApi as TS$fullScreenApi, FullScreenApi as TS$FullScreenApi, supportsFullScreen as TS$supportsFullScreen, isFullScreen as TS$isFullScreen, getFullScreenElement as TS$getFullScreenElement, requestFullScreen as TS$requestFullScreen, exitFullScreen as TS$exitFullScreen, cancelFullScreen as TS$cancelFullScreen, fullScreenEventName as TS$fullScreenEventName, fullScreenErrorEventName as TS$fullScreenErrorEventName } from "../src/fullscreen";
-import { Tile as TS$Tile } from "../src/tile";
-import { Control as TS$Control, ControlAnchor as TS$ControlAnchor, TControlOptions as TS$TControlOptions } from "../src/control";
-import { ControlDock as TS$ControlDock, ControlDockOptions as TS$ControlDockOptions, ControlDockControls as TS$ControlDockControls, ControlDockCorners as TS$ControlDockCorners } from "../src/controldock";
-import { Button as TS$Button, ButtonState as TS$ButtonState, ButtonOptions as TS$ButtonOptions } from "../src/button";
-import { ReferenceStrip as TS$ReferenceStrip, ReferenceStripOptions as TS$ReferenceStripOptions } from "../src/referencestrip";
-import { ButtonGroup as TS$ButtonGroup, ButtonGroupOptions as TS$ButtonGroupOptions } from "../src/buttongroup";
-import { Viewport as TS$Viewport, ViewportOptions as TS$ViewportOptions, ViewportMargins as TS$ViewportMargins, ConstrainedRect as TS$ConstrainedRect } from "../src/viewport";
-import { World as TS$World, WorldArrangeOptions as TS$WorldArrangeOptions } from "../src/world";
-import { TiledImage as TS$TiledImage, TiledImageInitOptions as TS$TiledImageInitOptions, DrawTileInfo as TS$DrawTileInfo } from "../src/tiledimage";
-import { MouseTracker as TS$MouseTracker, GesturePoint as TS$GesturePoint, GesturePointList as TS$GesturePointList } from "../src/mousetracker";
-import { Viewer as TS$Viewer, RequestDrawerOptions as TS$RequestDrawerOptions } from "../src/viewer";
-import { Navigator as TS$Navigator, NavigatorOptions as TS$NavigatorOptions } from "../src/navigator";
-
-import { extend as TS$extend, freezeObject as TS$freezeObject, isArray as TS$isArray, isEmptyObject as TS$isEmptyObject, isFunction as TS$isFunction, isPlainObject as TS$isPlainObject, isWindow as TS$isWindow, type as TS$type } from "../src/util/types";
+import { WebGLDrawerOptions as TS$WebGLDrawerOptions, WebGLDrawer as TS$WebGLDrawer } from "../src/webgldrawer";
+import { ViewportMargins as TS$ViewportMargins, ConstrainedRect as TS$ConstrainedRect, ViewportOptions as TS$ViewportOptions, Viewport as TS$Viewport } from "../src/viewport";
+import { DrawTileInfo as TS$DrawTileInfo, TiledImageInitOptions as TS$TiledImageInitOptions, TiledImage as TS$TiledImage } from "../src/tiledimage";
+import { CacheRecord as TS$CacheRecord, InternalCacheRecord as TS$InternalCacheRecord, TileCacheOptions as TS$TileCacheOptions, CacheTileOptions as TS$CacheTileOptions, TileCache as TS$TileCache } from "../src/tilecache";
+import { WorldArrangeOptions as TS$WorldArrangeOptions, World as TS$World } from "../src/world";
+import { isFunction as TS$isFunction, isArray as TS$isArray, isWindow as TS$isWindow, type as TS$type, isPlainObject as TS$isPlainObject, isEmptyObject as TS$isEmptyObject, freezeObject as TS$freezeObject, extend as TS$extend } from "../src/util/types";
+import { isCanvasTainted as TS$isCanvasTainted, getCurrentPixelDensityRatio as TS$getCurrentPixelDensityRatio } from "../src/util/support";
 import { DEFAULT_SETTINGS as TS$DEFAULT_SETTINGS } from "../src/util/settings";
-import { getCurrentPixelDensityRatio as TS$getCurrentPixelDensityRatio, isCanvasTainted as TS$isCanvasTainted } from "../src/util/support";
 import { BROWSERS as TS$BROWSERS, SUBPIXEL_ROUNDING_OCCURRENCES as TS$SUBPIXEL_ROUNDING_OCCURRENCES } from "../src/util/enums";
-import { addClass as TS$addClass, capitalizeFirstLetter as TS$capitalizeFirstLetter, delegate as TS$delegate, getCssPropertyWithVendorPrefix as TS$getCssPropertyWithVendorPrefix, getElement as TS$getElement, getElementOffset as TS$getElementOffset, getElementPosition as TS$getElementPosition, getElementSize as TS$getElementSize, getElementStyle as TS$getElementStyle, getMousePosition as TS$getMousePosition, getPageScroll as TS$getPageScroll, getViewer as TS$getViewer, getWindowSize as TS$getWindowSize, makeCenteredNode as TS$makeCenteredNode, makeNeutralElement as TS$makeNeutralElement, makeTransparentImage as TS$makeTransparentImage, pointInElement as TS$pointInElement, positiveModulo as TS$positiveModulo, removeClass as TS$removeClass, setElementOpacity as TS$setElementOpacity, setElementPointerEvents as TS$setElementPointerEvents, setElementPointerEventsNone as TS$setElementPointerEventsNone, setElementTouchAction as TS$setElementTouchAction, setElementTouchActionNone as TS$setElementTouchActionNone, setPageScroll as TS$setPageScroll, MousePositionEvent as TS$MousePositionEvent } from "../src/util/dom";
-import { cancelEvent as TS$cancelEvent, eventIsCanceled as TS$eventIsCanceled, normalizeEventListenerOptions as TS$normalizeEventListenerOptions, stopEvent as TS$stopEvent, EventListenerOptionsArgument as TS$EventListenerOptionsArgument } from "../src/util/events";
-import { createFromDZI as TS$createFromDZI, getUrlParameter as TS$getUrlParameter, imageFormatSupported as TS$imageFormatSupported, jsonp as TS$jsonp, makeAjaxRequest as TS$makeAjaxRequest, parseJSON as TS$parseJSON, parseXml as TS$parseXml, setImageFormatsSupported as TS$setImageFormatsSupported, AjaxRequestOptions as TS$AjaxRequestOptions, JsonpOptions as TS$JsonpOptions } from "../src/util/net";
-import { indexOf as TS$indexOf, now as TS$now, trace as TS$trace } from "../src/util/misc";
+import { delegate as TS$delegate, getViewer as TS$getViewer, getElement as TS$getElement, getElementPosition as TS$getElementPosition, getElementOffset as TS$getElementOffset, getElementSize as TS$getElementSize, getElementStyle as TS$getElementStyle, getCssPropertyWithVendorPrefix as TS$getCssPropertyWithVendorPrefix, capitalizeFirstLetter as TS$capitalizeFirstLetter, positiveModulo as TS$positiveModulo, pointInElement as TS$pointInElement, MousePositionEvent as TS$MousePositionEvent, getMousePosition as TS$getMousePosition, getPageScroll as TS$getPageScroll, setPageScroll as TS$setPageScroll, getWindowSize as TS$getWindowSize, makeCenteredNode as TS$makeCenteredNode, makeNeutralElement as TS$makeNeutralElement, makeTransparentImage as TS$makeTransparentImage, setElementOpacity as TS$setElementOpacity, setElementTouchAction as TS$setElementTouchAction, setElementTouchActionNone as TS$setElementTouchActionNone, setElementPointerEvents as TS$setElementPointerEvents, setElementPointerEventsNone as TS$setElementPointerEventsNone, addClass as TS$addClass, removeClass as TS$removeClass } from "../src/util/dom";
+import { EventListenerOptionsArgument as TS$EventListenerOptionsArgument, normalizeEventListenerOptions as TS$normalizeEventListenerOptions, cancelEvent as TS$cancelEvent, eventIsCanceled as TS$eventIsCanceled, stopEvent as TS$stopEvent } from "../src/util/events";
+import { getUrlParameter as TS$getUrlParameter, AjaxRequestOptions as TS$AjaxRequestOptions, makeAjaxRequest as TS$makeAjaxRequest, JsonpOptions as TS$JsonpOptions, jsonp as TS$jsonp, createFromDZI as TS$createFromDZI, parseXml as TS$parseXml, parseJSON as TS$parseJSON, imageFormatSupported as TS$imageFormatSupported, setImageFormatsSupported as TS$setImageFormatsSupported } from "../src/util/net";
+import { now as TS$now, indexOf as TS$indexOf, trace as TS$trace } from "../src/util/misc";
+import { ButtonEventMap as TS$ButtonEventMap, TiledImageEventMap as TS$TiledImageEventMap, TileSourceEventMap as TS$TileSourceEventMap, ViewerEventMap as TS$ViewerEventMap, WorldEventMap as TS$WorldEventMap, OSDEvent as TS$OSDEvent, ButtonEvent as TS$ButtonEvent, TiledImageEvent as TS$TiledImageEvent, CompositeOperationChangeTiledImageEvent as TS$CompositeOperationChangeTiledImageEvent, FullyLoadedChangeTiledImageEvent as TS$FullyLoadedChangeTiledImageEvent, OpacityChangeTiledImageEvent as TS$OpacityChangeTiledImageEvent, TileSourceEvent as TS$TileSourceEvent, OpenFailedTileSourceEvent as TS$OpenFailedTileSourceEvent, ReadyTileSourceEvent as TS$ReadyTileSourceEvent, ViewerEvent as TS$ViewerEvent, AddItemFailedEvent as TS$AddItemFailedEvent, AddOverlayEvent as TS$AddOverlayEvent, AfterResizeEvent as TS$AfterResizeEvent, CanvasOriginalEvent as TS$CanvasOriginalEvent, CanvasOriginalKeyEvent as TS$CanvasOriginalKeyEvent, CanvasOriginalPointerEvent as TS$CanvasOriginalPointerEvent, CanvasTrackerEvent as TS$CanvasTrackerEvent, CanvasEvent as TS$CanvasEvent, CanvasClickEvent as TS$CanvasClickEvent, CanvasContextMenuEvent as TS$CanvasContextMenuEvent, CanvasCooperativeGestureEvent as TS$CanvasCooperativeGestureEvent, CanvasDoubleClickEvent as TS$CanvasDoubleClickEvent, CanvasDragEvent as TS$CanvasDragEvent, CanvasEnterExitEvent as TS$CanvasEnterExitEvent, CanvasKeyEvent as TS$CanvasKeyEvent, CanvasNonPrimaryButtonEvent as TS$CanvasNonPrimaryButtonEvent, CanvasPinchEvent as TS$CanvasPinchEvent, CanvasPressEvent as TS$CanvasPressEvent, CanvasReleaseEvent as TS$CanvasReleaseEvent, CanvasScrollEvent as TS$CanvasScrollEvent, ConstrainEvent as TS$ConstrainEvent, ContainerEvent as TS$ContainerEvent, ControlsEnabledEvent as TS$ControlsEnabledEvent, ControlsFadeEvent as TS$ControlsFadeEvent, DrawerErrorEvent as TS$DrawerErrorEvent, FlipEvent as TS$FlipEvent, FullPageEvent as TS$FullPageEvent, FullScreenEvent as TS$FullScreenEvent, FullyLoadedChangeEvent as TS$FullyLoadedChangeEvent, HomeEvent as TS$HomeEvent, KeyboardEnabledEvent as TS$KeyboardEnabledEvent, MouseEnabledEvent as TS$MouseEnabledEvent, NavigatorEvent as TS$NavigatorEvent, NavigatorClickEvent as TS$NavigatorClickEvent, NavigatorDragEvent as TS$NavigatorDragEvent, NavigatorScrollEvent as TS$NavigatorScrollEvent, OpenEvent as TS$OpenEvent, OpenFailedEvent as TS$OpenFailedEvent, PageEvent as TS$PageEvent, PanEvent as TS$PanEvent, PreFullPageEvent as TS$PreFullPageEvent, PreFullScreenEvent as TS$PreFullScreenEvent, RemoveOverlayEvent as TS$RemoveOverlayEvent, ResetSizeEvent as TS$ResetSizeEvent, ResizeEvent as TS$ResizeEvent, RotateEvent as TS$RotateEvent, TileEvent as TS$TileEvent, JobQueueFullEvent as TS$JobQueueFullEvent, TileDrawingEvent as TS$TileDrawingEvent, TiledImageDrawnEvent as TS$TiledImageDrawnEvent, TileInvalidatedEvent as TS$TileInvalidatedEvent, TileLoadFailedEvent as TS$TileLoadFailedEvent, TileLoadedEvent as TS$TileLoadedEvent, TileUnloadedEvent as TS$TileUnloadedEvent, UpdateLevelEvent as TS$UpdateLevelEvent, UpdateOverlayEvent as TS$UpdateOverlayEvent, VisibleEvent as TS$VisibleEvent, ZoomEvent as TS$ZoomEvent, WebGLContextRecoveredEvent as TS$WebGLContextRecoveredEvent, WebGLContextRecoveryFailedEvent as TS$WebGLContextRecoveryFailedEvent, WorldEvent as TS$WorldEvent, AddItemWorldEvent as TS$AddItemWorldEvent, ItemIndexChangeWorldEvent as TS$ItemIndexChangeWorldEvent, RemoveItemWorldEvent as TS$RemoveItemWorldEvent } from "../src/types/events";
+import { MouseTrackerOptions as TS$MouseTrackerOptions, MouseTrackerEvent as TS$MouseTrackerEvent, PreProcessMouseTrackerEvent as TS$PreProcessMouseTrackerEvent, KeyMouseTrackerEvent as TS$KeyMouseTrackerEvent, ContextMenuMouseTrackerEvent as TS$ContextMenuMouseTrackerEvent, SimulatedWheelEvent as TS$SimulatedWheelEvent, ScrollMouseTrackerEvent as TS$ScrollMouseTrackerEvent, StopMouseTrackerEvent as TS$StopMouseTrackerEvent, PointerMouseTrackerEvent as TS$PointerMouseTrackerEvent, EnterLeaveMouseTrackerEvent as TS$EnterLeaveMouseTrackerEvent, ReleaseMouseTrackerEvent as TS$ReleaseMouseTrackerEvent, NonPrimaryPressMouseTrackerEvent as TS$NonPrimaryPressMouseTrackerEvent, ClickMouseTrackerEvent as TS$ClickMouseTrackerEvent, DblClickMouseTrackerEvent as TS$DblClickMouseTrackerEvent, DragMouseTrackerEvent as TS$DragMouseTrackerEvent, DragEndMouseTrackerEvent as TS$DragEndMouseTrackerEvent, PinchMouseTrackerEvent as TS$PinchMouseTrackerEvent, PointerType as TS$PointerType, EventPhase as TS$EventPhase, WheelDeltaMode as TS$WheelDeltaMode } from "../src/types/mousetracker-events";
 import { Browser as TS$Browser, pixelDensityRatio as TS$pixelDensityRatio, supportsAddEventListener as TS$supportsAddEventListener, supportsCanvas as TS$supportsCanvas, supportsEventListenerOptions as TS$supportsEventListenerOptions, supportsRemoveEventListener as TS$supportsRemoveEventListener, version as TS$version, addEvent as TS$addEvent, removeEvent as TS$removeEvent } from "../src/types/namespace";
 import { GestureSettings as TS$GestureSettings, NavImagesValues as TS$NavImagesValues, NavImages as TS$NavImages, DrawerType as TS$DrawerType, DrawerConstructor as TS$DrawerConstructor, Options as TS$Options, DrawerOptions as TS$DrawerOptions, Issue as TS$Issue, ImageOptions as TS$ImageOptions, TileSourceSpecifier as TS$TileSourceSpecifier, SimpleImageOptions as TS$SimpleImageOptions } from "../src/types/options";
-import { MouseTrackerOptions as TS$MouseTrackerOptions, MouseTrackerEvent as TS$MouseTrackerEvent, PreProcessMouseTrackerEvent as TS$PreProcessMouseTrackerEvent, KeyMouseTrackerEvent as TS$KeyMouseTrackerEvent, ContextMenuMouseTrackerEvent as TS$ContextMenuMouseTrackerEvent, SimulatedWheelEvent as TS$SimulatedWheelEvent, ScrollMouseTrackerEvent as TS$ScrollMouseTrackerEvent, StopMouseTrackerEvent as TS$StopMouseTrackerEvent, PointerMouseTrackerEvent as TS$PointerMouseTrackerEvent, EnterLeaveMouseTrackerEvent as TS$EnterLeaveMouseTrackerEvent, ReleaseMouseTrackerEvent as TS$ReleaseMouseTrackerEvent, NonPrimaryPressMouseTrackerEvent as TS$NonPrimaryPressMouseTrackerEvent, ClickMouseTrackerEvent as TS$ClickMouseTrackerEvent, DblClickMouseTrackerEvent as TS$DblClickMouseTrackerEvent, DragMouseTrackerEvent as TS$DragMouseTrackerEvent, DragEndMouseTrackerEvent as TS$DragEndMouseTrackerEvent, PinchMouseTrackerEvent as TS$PinchMouseTrackerEvent, PointerType as TS$PointerType, EventPhase as TS$EventPhase, WheelDeltaMode as TS$WheelDeltaMode } from "../src/types/mousetracker-events";
-import { ButtonEventMap as TS$ButtonEventMap, TiledImageEventMap as TS$TiledImageEventMap, TileSourceEventMap as TS$TileSourceEventMap, ViewerEventMap as TS$ViewerEventMap, WorldEventMap as TS$WorldEventMap, OSDEvent as TS$OSDEvent, ButtonEvent as TS$ButtonEvent, TiledImageEvent as TS$TiledImageEvent, CompositeOperationChangeTiledImageEvent as TS$CompositeOperationChangeTiledImageEvent, FullyLoadedChangeTiledImageEvent as TS$FullyLoadedChangeTiledImageEvent, OpacityChangeTiledImageEvent as TS$OpacityChangeTiledImageEvent, TileSourceEvent as TS$TileSourceEvent, OpenFailedTileSourceEvent as TS$OpenFailedTileSourceEvent, ReadyTileSourceEvent as TS$ReadyTileSourceEvent, ViewerEvent as TS$ViewerEvent, AddItemFailedEvent as TS$AddItemFailedEvent, AddOverlayEvent as TS$AddOverlayEvent, AfterResizeEvent as TS$AfterResizeEvent, CanvasOriginalEvent as TS$CanvasOriginalEvent, CanvasOriginalKeyEvent as TS$CanvasOriginalKeyEvent, CanvasOriginalPointerEvent as TS$CanvasOriginalPointerEvent, CanvasTrackerEvent as TS$CanvasTrackerEvent, CanvasEvent as TS$CanvasEvent, CanvasClickEvent as TS$CanvasClickEvent, CanvasContextMenuEvent as TS$CanvasContextMenuEvent, CanvasCooperativeGestureEvent as TS$CanvasCooperativeGestureEvent, CanvasDoubleClickEvent as TS$CanvasDoubleClickEvent, CanvasDragEvent as TS$CanvasDragEvent, CanvasEnterExitEvent as TS$CanvasEnterExitEvent, CanvasKeyEvent as TS$CanvasKeyEvent, CanvasNonPrimaryButtonEvent as TS$CanvasNonPrimaryButtonEvent, CanvasPinchEvent as TS$CanvasPinchEvent, CanvasPressEvent as TS$CanvasPressEvent, CanvasReleaseEvent as TS$CanvasReleaseEvent, CanvasScrollEvent as TS$CanvasScrollEvent, ConstrainEvent as TS$ConstrainEvent, ContainerEvent as TS$ContainerEvent, ControlsEnabledEvent as TS$ControlsEnabledEvent, ControlsFadeEvent as TS$ControlsFadeEvent, DrawerErrorEvent as TS$DrawerErrorEvent, FlipEvent as TS$FlipEvent, FullPageEvent as TS$FullPageEvent, FullScreenEvent as TS$FullScreenEvent, FullyLoadedChangeEvent as TS$FullyLoadedChangeEvent, HomeEvent as TS$HomeEvent, JobQueueFullEvent as TS$JobQueueFullEvent, KeyboardEnabledEvent as TS$KeyboardEnabledEvent, MouseEnabledEvent as TS$MouseEnabledEvent, NavigatorEvent as TS$NavigatorEvent, NavigatorClickEvent as TS$NavigatorClickEvent, NavigatorDragEvent as TS$NavigatorDragEvent, NavigatorScrollEvent as TS$NavigatorScrollEvent, OpenEvent as TS$OpenEvent, OpenFailedEvent as TS$OpenFailedEvent, PageEvent as TS$PageEvent, PanEvent as TS$PanEvent, PreFullPageEvent as TS$PreFullPageEvent, PreFullScreenEvent as TS$PreFullScreenEvent, RemoveOverlayEvent as TS$RemoveOverlayEvent, ResetSizeEvent as TS$ResetSizeEvent, ResizeEvent as TS$ResizeEvent, RotateEvent as TS$RotateEvent, TileEvent as TS$TileEvent, TileDrawingEvent as TS$TileDrawingEvent, TiledImageDrawnEvent as TS$TiledImageDrawnEvent, TileInvalidatedEvent as TS$TileInvalidatedEvent, TileLoadFailedEvent as TS$TileLoadFailedEvent, TileLoadedEvent as TS$TileLoadedEvent, TileUnloadedEvent as TS$TileUnloadedEvent, UpdateLevelEvent as TS$UpdateLevelEvent, UpdateOverlayEvent as TS$UpdateOverlayEvent, VisibleEvent as TS$VisibleEvent, ZoomEvent as TS$ZoomEvent, WebGLContextRecoveredEvent as TS$WebGLContextRecoveredEvent, WebGLContextRecoveryFailedEvent as TS$WebGLContextRecoveryFailedEvent, WorldEvent as TS$WorldEvent, AddItemWorldEvent as TS$AddItemWorldEvent, ItemIndexChangeWorldEvent as TS$ItemIndexChangeWorldEvent, RemoveItemWorldEvent as TS$RemoveItemWorldEvent } from "../src/types/events";
 
 declare namespace OpenSeadragon {
-    var Browser: typeof TS$Browser;
-    type Browser = TS$Browser;
-    var pixelDensityRatio: typeof TS$pixelDensityRatio;
-    var supportsAddEventListener: typeof TS$supportsAddEventListener;
-    var supportsCanvas: typeof TS$supportsCanvas;
-    var supportsEventListenerOptions: typeof TS$supportsEventListenerOptions;
-    var supportsRemoveEventListener: typeof TS$supportsRemoveEventListener;
-    var version: typeof TS$version;
-    var addEvent: typeof TS$addEvent;
-    var removeEvent: typeof TS$removeEvent;
+    // src/matrix3.ts
+    var Mat3: typeof TS$Mat3;
+    type Mat3 = TS$Mat3;
 
-    var wasmStatus: typeof TS$wasmStatus;
-    type WasmStatus = TS$WasmStatus;
-    type WasmModuleStatus = TS$WasmModuleStatus;
-    type WasmMode = TS$WasmMode;
-
-    var fullScreenApi: typeof TS$fullScreenApi;
+    // src/fullscreen.ts
     type FullScreenApi = TS$FullScreenApi;
+    var fullScreenApi: typeof TS$fullScreenApi;
     var supportsFullScreen: typeof TS$supportsFullScreen;
     var isFullScreen: typeof TS$isFullScreen;
     var getFullScreenElement: typeof TS$getFullScreenElement;
@@ -86,293 +80,310 @@ declare namespace OpenSeadragon {
     var fullScreenEventName: typeof TS$fullScreenEventName;
     var fullScreenErrorEventName: typeof TS$fullScreenErrorEventName;
 
-    var OverlayPlacement: typeof TS$OverlayPlacement;
-    type OverlayPlacement = TS$OverlayPlacement;
-    var OverlayRotationMode: typeof TS$OverlayRotationMode;
-    type OverlayRotationMode = TS$OverlayRotationMode;
+    // src/wasm/loader.ts
+    type WasmModuleStatus = TS$WasmModuleStatus;
+    type WasmStatus = TS$WasmStatus;
+    type WasmMode = TS$WasmMode;
+    var wasmStatus: typeof TS$wasmStatus;
 
-    var Placement: typeof TS$Placement;
-    type Placement = TS$Placement;
-    type PlacementProperties = TS$PlacementProperties;
-
-    var getString: typeof TS$getString;
-
-    var setString: typeof TS$setString;
-
-    // The namespace utilities (src/util/), attached by src/openseadragon.ts.
-    var DEFAULT_SETTINGS: typeof TS$DEFAULT_SETTINGS;
-    var extend: typeof TS$extend;
-    var freezeObject: typeof TS$freezeObject;
-    var isArray: typeof TS$isArray;
-    var isEmptyObject: typeof TS$isEmptyObject;
-    var isFunction: typeof TS$isFunction;
-    var isPlainObject: typeof TS$isPlainObject;
-    var isWindow: typeof TS$isWindow;
-    var type: typeof TS$type;
-
-    var getCurrentPixelDensityRatio: typeof TS$getCurrentPixelDensityRatio;
-    var isCanvasTainted: typeof TS$isCanvasTainted;
-
-    var BROWSERS: typeof TS$BROWSERS;
-    type BROWSERS = TS$BROWSERS;
-    var SUBPIXEL_ROUNDING_OCCURRENCES: typeof TS$SUBPIXEL_ROUNDING_OCCURRENCES;
-    type SUBPIXEL_ROUNDING_OCCURRENCES = TS$SUBPIXEL_ROUNDING_OCCURRENCES;
-
-    var addClass: typeof TS$addClass;
-    var capitalizeFirstLetter: typeof TS$capitalizeFirstLetter;
-    var delegate: typeof TS$delegate;
-    var getCssPropertyWithVendorPrefix: typeof TS$getCssPropertyWithVendorPrefix;
-    var getElement: typeof TS$getElement;
-    var getElementOffset: typeof TS$getElementOffset;
-    var getElementPosition: typeof TS$getElementPosition;
-    var getElementSize: typeof TS$getElementSize;
-    var getElementStyle: typeof TS$getElementStyle;
-    var getMousePosition: typeof TS$getMousePosition;
-    var getPageScroll: typeof TS$getPageScroll;
-    var getViewer: typeof TS$getViewer;
-    var getWindowSize: typeof TS$getWindowSize;
-    var makeCenteredNode: typeof TS$makeCenteredNode;
-    var makeNeutralElement: typeof TS$makeNeutralElement;
-    var makeTransparentImage: typeof TS$makeTransparentImage;
-    var pointInElement: typeof TS$pointInElement;
-    var positiveModulo: typeof TS$positiveModulo;
-    var removeClass: typeof TS$removeClass;
-    var setElementOpacity: typeof TS$setElementOpacity;
-    var setElementPointerEvents: typeof TS$setElementPointerEvents;
-    var setElementPointerEventsNone: typeof TS$setElementPointerEventsNone;
-    var setElementTouchAction: typeof TS$setElementTouchAction;
-    var setElementTouchActionNone: typeof TS$setElementTouchActionNone;
-    var setPageScroll: typeof TS$setPageScroll;
-    type MousePositionEvent = TS$MousePositionEvent;
-
-    var cancelEvent: typeof TS$cancelEvent;
-    var eventIsCanceled: typeof TS$eventIsCanceled;
-    var normalizeEventListenerOptions: typeof TS$normalizeEventListenerOptions;
-    var stopEvent: typeof TS$stopEvent;
-    type EventListenerOptionsArgument = TS$EventListenerOptionsArgument;
-
-    var createFromDZI: typeof TS$createFromDZI;
-    var getUrlParameter: typeof TS$getUrlParameter;
-    var imageFormatSupported: typeof TS$imageFormatSupported;
-    var jsonp: typeof TS$jsonp;
-    var makeAjaxRequest: typeof TS$makeAjaxRequest;
-    var parseJSON: typeof TS$parseJSON;
-    var parseXml: typeof TS$parseXml;
-    var setImageFormatsSupported: typeof TS$setImageFormatsSupported;
-    type AjaxRequestOptions = TS$AjaxRequestOptions;
-    type JsonpOptions = TS$JsonpOptions;
-
-    var indexOf: typeof TS$indexOf;
-    var now: typeof TS$now;
-    var trace: typeof TS$trace;
-    type GestureSettings = TS$GestureSettings;
-    type NavImagesValues = TS$NavImagesValues;
-    type NavImages = TS$NavImages;
-    type DrawerType = TS$DrawerType;
-    type DrawerConstructor = TS$DrawerConstructor;
-    type Options = TS$Options;
-    type DrawerOptions = TS$DrawerOptions;
-    type Issue = TS$Issue;
-    type ImageOptions = TS$ImageOptions;
-    type TileSourceSpecifier = TS$TileSourceSpecifier;
-    type SimpleImageOptions = TS$SimpleImageOptions;
-    type TypeConverter<TIn = any, TOut = any> = TS$TypeConverter<TIn, TOut>;
-    type TypeDestructor<TIn = any, TOut = any> = TS$TypeDestructor<TIn, TOut>;
-
-    type TileSourceOptions = TS$TileSourceOptions;
-
-    var ButtonState: typeof TS$ButtonState;
-    type ButtonState = TS$ButtonState;
-    type ButtonOptions = TS$ButtonOptions;
-    var Button: typeof TS$Button;
-    type Button = TS$Button;
-    var ButtonGroup: typeof TS$ButtonGroup;
-    type ButtonGroup = TS$ButtonGroup;
-    type ButtonGroupOptions = TS$ButtonGroupOptions;
-
-    var InternalCacheRecord: typeof TS$InternalCacheRecord;
-    type InternalCacheRecord = TS$InternalCacheRecord;
-    var CacheRecord: typeof TS$CacheRecord;
-    type CacheRecord = TS$CacheRecord;
-
-    var Control: typeof TS$Control;
-    type Control = TS$Control;
-    var ControlAnchor: typeof TS$ControlAnchor;
-    type ControlAnchor = TS$ControlAnchor;
-    type TControlOptions = TS$TControlOptions;
-    var ControlDock: typeof TS$ControlDock;
-    type ControlDock = TS$ControlDock;
-    type ControlDockOptions = TS$ControlDockOptions;
-    type ControlDockControls = TS$ControlDockControls;
-    type ControlDockCorners = TS$ControlDockCorners;
-
-    type ConversionStep = TS$ConversionStep;
-    var DataTypeConverter: typeof TS$DataTypeConverter;
-    type DataTypeConverter = TS$DataTypeConverter;
-    var converter: typeof TS$converter;
-
-    var DisplayRect: typeof TS$DisplayRect;
-    type DisplayRect = TS$DisplayRect;
-
-    type BaseDrawerOptions = TS$BaseDrawerOptions;
-    type DrawerConstructorParameters = TS$DrawerConstructorParameters;
-    type WebGLDrawerOptions = TS$WebGLDrawerOptions;
-
-    var DrawerBase: typeof TS$DrawerBase;
-    type DrawerBase = TS$DrawerBase;
-
-    var CanvasDrawer: typeof TS$CanvasDrawer;
-    type CanvasDrawer = TS$CanvasDrawer;
-
-    var DziTileSource: typeof TS$DziTileSource;
-    type DziTileSource = TS$DziTileSource;
-    type IDziTileSourceOptions = TS$IDziTileSourceOptions;
-
+    // src/eventsource.ts
+    type EventHandler<T> = TS$EventHandler<T>;
+    type AsyncEventHandler<T> = TS$AsyncEventHandler<T>;
     var EventSource: typeof TS$EventSource;
     type EventSource<EventMap extends Record<string, any> = any> = TS$EventSource<EventMap>;
 
-    var HTMLDrawer: typeof TS$HTMLDrawer;
-    type HTMLDrawer = TS$HTMLDrawer;
-
-    var IIIFTileSource: typeof TS$IIIFTileSource;
-    type IIIFTileSource = TS$IIIFTileSource;
-    type IIIFTileSourceOptions = TS$IIIFTileSourceOptions;
-
-    var IIPTileSource: typeof TS$IIPTileSource;
-    type IIPTileSource = TS$IIPTileSource;
-    type IIPTileSourceOptions = TS$IIPTileSourceOptions;
-
-    var IrisTileSource: typeof TS$IrisTileSource;
-    type IrisTileSource = TS$IrisTileSource;
-    type IrisTileSourceOptions = TS$IrisTileSourceOptions;
-
-    var ImageJob: typeof TS$ImageJob;
-    type ImageJob = TS$ImageJob;
-    type TImageJobOptions = TS$TImageJobOptions;
-    type ImageJobOptions = TS$ImageJobOptions;
-    var BatchImageJob: typeof TS$BatchImageJob;
-    type BatchImageJob = TS$BatchImageJob;
-    type BatchImageJobOptions = TS$BatchImageJobOptions;
-    var ImageLoader: typeof TS$ImageLoader;
-    type ImageLoader = TS$ImageLoader;
-    type ImageLoaderOptions = TS$ImageLoaderOptions;
-
-    var ImageTileSource: typeof TS$ImageTileSource;
-    type ImageTileSource = TS$ImageTileSource;
-    type ImageTileSourceOptions = TS$ImageTileSourceOptions;
-
-    var TileSourceCollection: typeof TS$TileSourceCollection;
-
-    var LegacyTileSource: typeof TS$LegacyTileSource;
-    type LegacyTileSource = TS$LegacyTileSource;
-    type LegacyTileSourceLevel = TS$LegacyTileSourceLevel;
-
-    var Mat3: typeof TS$Mat3;
-    type Mat3 = TS$Mat3;
-    type MouseTrackerOptions = TS$MouseTrackerOptions;
-    type MouseTrackerEvent<T> = TS$MouseTrackerEvent<T>;
-    type PreProcessMouseTrackerEvent = TS$PreProcessMouseTrackerEvent;
-    type KeyMouseTrackerEvent = TS$KeyMouseTrackerEvent;
-    type ContextMenuMouseTrackerEvent = TS$ContextMenuMouseTrackerEvent;
-    type SimulatedWheelEvent = TS$SimulatedWheelEvent;
-    type ScrollMouseTrackerEvent = TS$ScrollMouseTrackerEvent;
-    type StopMouseTrackerEvent = TS$StopMouseTrackerEvent;
-    type PointerMouseTrackerEvent = TS$PointerMouseTrackerEvent;
-    type EnterLeaveMouseTrackerEvent = TS$EnterLeaveMouseTrackerEvent;
-    type ReleaseMouseTrackerEvent = TS$ReleaseMouseTrackerEvent;
-    type NonPrimaryPressMouseTrackerEvent = TS$NonPrimaryPressMouseTrackerEvent;
-    type ClickMouseTrackerEvent = TS$ClickMouseTrackerEvent;
-    type DblClickMouseTrackerEvent = TS$DblClickMouseTrackerEvent;
-    type DragMouseTrackerEvent = TS$DragMouseTrackerEvent;
-    type DragEndMouseTrackerEvent = TS$DragEndMouseTrackerEvent;
-    type PinchMouseTrackerEvent = TS$PinchMouseTrackerEvent;
-    type PointerType = TS$PointerType;
-    type EventPhase = TS$EventPhase;
-    type WheelDeltaMode = TS$WheelDeltaMode;
-
-    var MouseTracker: typeof TS$MouseTracker;
-    type MouseTracker = TS$MouseTracker;
+    // src/mousetracker.ts
     type GesturePoint = TS$GesturePoint;
     var GesturePointList: typeof TS$GesturePointList;
     type GesturePointList = TS$GesturePointList;
+    var MouseTracker: typeof TS$MouseTracker;
+    type MouseTracker = TS$MouseTracker;
 
+    // src/control.ts
+    var ControlAnchor: typeof TS$ControlAnchor;
+    type ControlAnchor = TS$ControlAnchor;
+    type TControlOptions = TS$TControlOptions;
+    var Control: typeof TS$Control;
+    type Control = TS$Control;
+
+    // src/controldock.ts
+    type ControlDockCorners = TS$ControlDockCorners;
+    type ControlDockControls = TS$ControlDockControls;
+    type ControlDockOptions = TS$ControlDockOptions;
+    var ControlDock: typeof TS$ControlDock;
+    type ControlDock = TS$ControlDock;
+
+    // src/placement.ts
+    type PlacementProperties = TS$PlacementProperties;
+    var Placement: typeof TS$Placement;
+    type Placement = TS$Placement;
+
+    // src/viewer.ts
+    type RequestDrawerOptions = TS$RequestDrawerOptions;
+    var Viewer: typeof TS$Viewer;
+    type Viewer = TS$Viewer;
+
+    // src/navigator.ts
+    type NavigatorOptions = TS$NavigatorOptions;
     var Navigator: typeof TS$Navigator;
     type Navigator = TS$Navigator;
-    type NavigatorOptions = TS$NavigatorOptions;
 
-    var OsmTileSource: typeof TS$OsmTileSource;
-    type OsmTileSource = TS$OsmTileSource;
-    type OsmTileSourceOptions = TS$OsmTileSourceOptions;
+    // src/strings.ts
+    var getString: typeof TS$getString;
+    var setString: typeof TS$setString;
 
-    type OnDrawCallback = TS$OnDrawCallback;
-    type OverlayOptions = TS$OverlayOptions;
-    var Overlay: typeof TS$Overlay;
-    type Overlay = TS$Overlay;
-
+    // src/point.ts
     var Point: typeof TS$Point;
     type Point = TS$Point;
 
+    // src/tilesource.ts
+    type TileSourceOptions = TS$TileSourceOptions;
+    type ConfigureOptions = TS$ConfigureOptions;
+    var TileSource: typeof TS$TileSource;
+    type TileSource = TS$TileSource;
+
+    // src/dzitilesource.ts
+    type IDziTileSourceOptions = TS$IDziTileSourceOptions;
+    var DziTileSource: typeof TS$DziTileSource;
+    type DziTileSource = TS$DziTileSource;
+
+    // src/iiiftilesource.ts
+    type IIIFTileSourceOptions = TS$IIIFTileSourceOptions;
+    var IIIFTileSource: typeof TS$IIIFTileSource;
+    type IIIFTileSource = TS$IIIFTileSource;
+
+    // src/iiptilesource.ts
+    type IIPTileSourceOptions = TS$IIPTileSourceOptions;
+    var IIPTileSource: typeof TS$IIPTileSource;
+    type IIPTileSource = TS$IIPTileSource;
+
+    // src/iristilesource.ts
+    type IrisTileSourceOptions = TS$IrisTileSourceOptions;
+    var IrisTileSource: typeof TS$IrisTileSource;
+    type IrisTileSource = TS$IrisTileSource;
+
+    // src/osmtilesource.ts
+    type OsmTileSourceOptions = TS$OsmTileSourceOptions;
+    var OsmTileSource: typeof TS$OsmTileSource;
+    type OsmTileSource = TS$OsmTileSource;
+
+    // src/tmstilesource.ts
+    type TmsTileSourceOptions = TS$TmsTileSourceOptions;
+    var TmsTileSource: typeof TS$TmsTileSource;
+    type TmsTileSource = TS$TmsTileSource;
+
+    // src/zoomifytilesource.ts
+    type ZoomifyTileSourceOptions = TS$ZoomifyTileSourceOptions;
+    var ZoomifyTileSource: typeof TS$ZoomifyTileSource;
+    type ZoomifyTileSource = TS$ZoomifyTileSource;
+
+    // src/legacytilesource.ts
+    type LegacyTileSourceLevel = TS$LegacyTileSourceLevel;
+    var LegacyTileSource: typeof TS$LegacyTileSource;
+    type LegacyTileSource = TS$LegacyTileSource;
+
+    // src/imagetilesource.ts
+    type ImageTileSourceOptions = TS$ImageTileSourceOptions;
+    var ImageTileSource: typeof TS$ImageTileSource;
+    type ImageTileSource = TS$ImageTileSource;
+
+    // src/tilesourcecollection.ts
+    var TileSourceCollection: typeof TS$TileSourceCollection;
+
+    // src/priorityqueue.ts
     var PriorityQueue: typeof TS$PriorityQueue;
     type PriorityQueue<K = any, V = any> = TS$PriorityQueue<K, V>;
     namespace PriorityQueue {
         type Node<K = any, V = any> = TS$PriorityQueue.Node<K, V>;
     }
 
+    // src/datatypeconverter.ts
+    type TypeConverter<TIn = any, TOut = any> = TS$TypeConverter<TIn, TOut>;
+    type TypeDestructor<TIn = any, TOut = any> = TS$TypeDestructor<TIn, TOut>;
+    type ConversionStep = TS$ConversionStep;
+    var DataTypeConverter: typeof TS$DataTypeConverter;
+    type DataTypeConverter = TS$DataTypeConverter;
+    var converter: typeof TS$converter;
+
+    // src/button.ts
+    var ButtonState: typeof TS$ButtonState;
+    type ButtonState = TS$ButtonState;
+    type ButtonOptions = TS$ButtonOptions;
+    var Button: typeof TS$Button;
+    type Button = TS$Button;
+
+    // src/buttongroup.ts
+    type ButtonGroupOptions = TS$ButtonGroupOptions;
+    var ButtonGroup: typeof TS$ButtonGroup;
+    type ButtonGroup = TS$ButtonGroup;
+
+    // src/rectangle.ts
     var Rect: typeof TS$Rect;
     type Rect = TS$Rect;
 
+    // src/referencestrip.ts
+    type ReferenceStripOptions = TS$ReferenceStripOptions;
     var ReferenceStrip: typeof TS$ReferenceStrip;
     type ReferenceStrip = TS$ReferenceStrip;
-    type ReferenceStripOptions = TS$ReferenceStripOptions;
 
+    // src/displayrectangle.ts
+    var DisplayRect: typeof TS$DisplayRect;
+    type DisplayRect = TS$DisplayRect;
+
+    // src/spring.ts
+    type TSpringObj = TS$TSpringObj;
     var Spring: typeof TS$Spring;
     type Spring = TS$Spring;
 
+    // src/imageloader.ts
+    type TImageJobOptions = TS$TImageJobOptions;
+    type ImageJobOptions = TS$ImageJobOptions;
+    type BatchImageJobOptions = TS$BatchImageJobOptions;
+    type ImageLoaderOptions = TS$ImageLoaderOptions;
+    var ImageJob: typeof TS$ImageJob;
+    type ImageJob = TS$ImageJob;
+    var BatchImageJob: typeof TS$BatchImageJob;
+    type BatchImageJob = TS$BatchImageJob;
+    var ImageLoader: typeof TS$ImageLoader;
+    type ImageLoader = TS$ImageLoader;
+
+    // src/tile.ts
     var Tile: typeof TS$Tile;
     type Tile = TS$Tile;
 
-    var TileCache: typeof TS$TileCache;
-    type TileCache = TS$TileCache;
-    type TileCacheOptions = TS$TileCacheOptions;
-    type CacheTileOptions = TS$CacheTileOptions;
+    // src/overlay.ts
+    var OverlayPlacement: typeof TS$OverlayPlacement;
+    type OverlayPlacement = TS$OverlayPlacement;
+    var OverlayRotationMode: typeof TS$OverlayRotationMode;
+    type OverlayRotationMode = TS$OverlayRotationMode;
+    type OnDrawCallback = TS$OnDrawCallback;
+    type OverlayOptions = TS$OverlayOptions;
+    var Overlay: typeof TS$Overlay;
+    type Overlay = TS$Overlay;
 
-    var TiledImage: typeof TS$TiledImage;
-    type TiledImage = TS$TiledImage;
-    type TiledImageInitOptions = TS$TiledImageInitOptions;
-    type DrawTileInfo = TS$DrawTileInfo;
+    // src/drawerbase.ts
+    type BaseDrawerOptions = TS$BaseDrawerOptions;
+    type DrawerConstructorParameters = TS$DrawerConstructorParameters;
+    var DrawerBase: typeof TS$DrawerBase;
+    type DrawerBase = TS$DrawerBase;
 
-    type ConfigureOptions = TS$ConfigureOptions;
+    // src/htmldrawer.ts
+    var HTMLDrawer: typeof TS$HTMLDrawer;
+    type HTMLDrawer = TS$HTMLDrawer;
 
-    var TileSource: typeof TS$TileSource;
-    type TileSource = TS$TileSource;
+    // src/canvasdrawer.ts
+    var CanvasDrawer: typeof TS$CanvasDrawer;
+    type CanvasDrawer = TS$CanvasDrawer;
 
-    var TmsTileSource: typeof TS$TmsTileSource;
-    type TmsTileSource = TS$TmsTileSource;
-    type TmsTileSourceOptions = TS$TmsTileSourceOptions;
-
-    var Viewer: typeof TS$Viewer;
-    type Viewer = TS$Viewer;
-    type RequestDrawerOptions = TS$RequestDrawerOptions;
-
-    var Viewport: typeof TS$Viewport;
-    type Viewport = TS$Viewport;
-    type ViewportOptions = TS$ViewportOptions;
-    type ViewportMargins = TS$ViewportMargins;
-    type ConstrainedRect = TS$ConstrainedRect;
-
+    // src/webgldrawer.ts
+    type WebGLDrawerOptions = TS$WebGLDrawerOptions;
     var WebGLDrawer: typeof TS$WebGLDrawer;
     type WebGLDrawer = TS$WebGLDrawer;
 
+    // src/viewport.ts
+    type ViewportMargins = TS$ViewportMargins;
+    type ConstrainedRect = TS$ConstrainedRect;
+    type ViewportOptions = TS$ViewportOptions;
+    var Viewport: typeof TS$Viewport;
+    type Viewport = TS$Viewport;
+
+    // src/tiledimage.ts
+    type DrawTileInfo = TS$DrawTileInfo;
+    type TiledImageInitOptions = TS$TiledImageInitOptions;
+    var TiledImage: typeof TS$TiledImage;
+    type TiledImage = TS$TiledImage;
+
+    // src/tilecache.ts
+    var CacheRecord: typeof TS$CacheRecord;
+    type CacheRecord = TS$CacheRecord;
+    var InternalCacheRecord: typeof TS$InternalCacheRecord;
+    type InternalCacheRecord = TS$InternalCacheRecord;
+    type TileCacheOptions = TS$TileCacheOptions;
+    type CacheTileOptions = TS$CacheTileOptions;
+    var TileCache: typeof TS$TileCache;
+    type TileCache = TS$TileCache;
+
+    // src/world.ts
+    type WorldArrangeOptions = TS$WorldArrangeOptions;
     var World: typeof TS$World;
     type World = TS$World;
-    type WorldArrangeOptions = TS$WorldArrangeOptions;
 
-    var ZoomifyTileSource: typeof TS$ZoomifyTileSource;
-    type ZoomifyTileSource = TS$ZoomifyTileSource;
-    type ZoomifyTileSourceOptions = TS$ZoomifyTileSourceOptions;
+    // src/util/types.ts
+    var isFunction: typeof TS$isFunction;
+    var isArray: typeof TS$isArray;
+    var isWindow: typeof TS$isWindow;
+    var type: typeof TS$type;
+    var isPlainObject: typeof TS$isPlainObject;
+    var isEmptyObject: typeof TS$isEmptyObject;
+    var freezeObject: typeof TS$freezeObject;
+    var extend: typeof TS$extend;
 
-    type EventHandler<T> = TS$EventHandler<T>;
-    type AsyncEventHandler<T> = TS$AsyncEventHandler<T>;
+    // src/util/support.ts
+    var isCanvasTainted: typeof TS$isCanvasTainted;
+    var getCurrentPixelDensityRatio: typeof TS$getCurrentPixelDensityRatio;
+
+    // src/util/settings.ts
+    var DEFAULT_SETTINGS: typeof TS$DEFAULT_SETTINGS;
+
+    // src/util/enums.ts
+    var BROWSERS: typeof TS$BROWSERS;
+    type BROWSERS = TS$BROWSERS;
+    var SUBPIXEL_ROUNDING_OCCURRENCES: typeof TS$SUBPIXEL_ROUNDING_OCCURRENCES;
+    type SUBPIXEL_ROUNDING_OCCURRENCES = TS$SUBPIXEL_ROUNDING_OCCURRENCES;
+
+    // src/util/dom.ts
+    var delegate: typeof TS$delegate;
+    var getViewer: typeof TS$getViewer;
+    var getElement: typeof TS$getElement;
+    var getElementPosition: typeof TS$getElementPosition;
+    var getElementOffset: typeof TS$getElementOffset;
+    var getElementSize: typeof TS$getElementSize;
+    var getElementStyle: typeof TS$getElementStyle;
+    var getCssPropertyWithVendorPrefix: typeof TS$getCssPropertyWithVendorPrefix;
+    var capitalizeFirstLetter: typeof TS$capitalizeFirstLetter;
+    var positiveModulo: typeof TS$positiveModulo;
+    var pointInElement: typeof TS$pointInElement;
+    type MousePositionEvent = TS$MousePositionEvent;
+    var getMousePosition: typeof TS$getMousePosition;
+    var getPageScroll: typeof TS$getPageScroll;
+    var setPageScroll: typeof TS$setPageScroll;
+    var getWindowSize: typeof TS$getWindowSize;
+    var makeCenteredNode: typeof TS$makeCenteredNode;
+    var makeNeutralElement: typeof TS$makeNeutralElement;
+    var makeTransparentImage: typeof TS$makeTransparentImage;
+    var setElementOpacity: typeof TS$setElementOpacity;
+    var setElementTouchAction: typeof TS$setElementTouchAction;
+    var setElementTouchActionNone: typeof TS$setElementTouchActionNone;
+    var setElementPointerEvents: typeof TS$setElementPointerEvents;
+    var setElementPointerEventsNone: typeof TS$setElementPointerEventsNone;
+    var addClass: typeof TS$addClass;
+    var removeClass: typeof TS$removeClass;
+
+    // src/util/events.ts
+    type EventListenerOptionsArgument = TS$EventListenerOptionsArgument;
+    var normalizeEventListenerOptions: typeof TS$normalizeEventListenerOptions;
+    var cancelEvent: typeof TS$cancelEvent;
+    var eventIsCanceled: typeof TS$eventIsCanceled;
+    var stopEvent: typeof TS$stopEvent;
+
+    // src/util/net.ts
+    var getUrlParameter: typeof TS$getUrlParameter;
+    type AjaxRequestOptions = TS$AjaxRequestOptions;
+    var makeAjaxRequest: typeof TS$makeAjaxRequest;
+    type JsonpOptions = TS$JsonpOptions;
+    var jsonp: typeof TS$jsonp;
+    var createFromDZI: typeof TS$createFromDZI;
+    var parseXml: typeof TS$parseXml;
+    var parseJSON: typeof TS$parseJSON;
+    var imageFormatSupported: typeof TS$imageFormatSupported;
+    var setImageFormatsSupported: typeof TS$setImageFormatsSupported;
+
+    // src/util/misc.ts
+    var now: typeof TS$now;
+    var indexOf: typeof TS$indexOf;
+    var trace: typeof TS$trace;
+
+    // src/types/events.ts
     type ButtonEventMap = TS$ButtonEventMap;
     type TiledImageEventMap = TS$TiledImageEventMap;
     type TileSourceEventMap = TS$TileSourceEventMap;
@@ -418,7 +429,6 @@ declare namespace OpenSeadragon {
     type FullScreenEvent = TS$FullScreenEvent;
     type FullyLoadedChangeEvent = TS$FullyLoadedChangeEvent;
     type HomeEvent = TS$HomeEvent;
-    type JobQueueFullEvent = TS$JobQueueFullEvent;
     type KeyboardEnabledEvent = TS$KeyboardEnabledEvent;
     type MouseEnabledEvent = TS$MouseEnabledEvent;
     type NavigatorEvent = TS$NavigatorEvent;
@@ -436,6 +446,7 @@ declare namespace OpenSeadragon {
     type ResizeEvent = TS$ResizeEvent;
     type RotateEvent = TS$RotateEvent;
     type TileEvent = TS$TileEvent;
+    type JobQueueFullEvent = TS$JobQueueFullEvent;
     type TileDrawingEvent = TS$TileDrawingEvent;
     type TiledImageDrawnEvent = TS$TiledImageDrawnEvent;
     type TileInvalidatedEvent = TS$TileInvalidatedEvent;
@@ -452,6 +463,53 @@ declare namespace OpenSeadragon {
     type AddItemWorldEvent = TS$AddItemWorldEvent;
     type ItemIndexChangeWorldEvent = TS$ItemIndexChangeWorldEvent;
     type RemoveItemWorldEvent = TS$RemoveItemWorldEvent;
+
+    // src/types/mousetracker-events.ts
+    type MouseTrackerOptions = TS$MouseTrackerOptions;
+    type MouseTrackerEvent<T> = TS$MouseTrackerEvent<T>;
+    type PreProcessMouseTrackerEvent = TS$PreProcessMouseTrackerEvent;
+    type KeyMouseTrackerEvent = TS$KeyMouseTrackerEvent;
+    type ContextMenuMouseTrackerEvent = TS$ContextMenuMouseTrackerEvent;
+    type SimulatedWheelEvent = TS$SimulatedWheelEvent;
+    type ScrollMouseTrackerEvent = TS$ScrollMouseTrackerEvent;
+    type StopMouseTrackerEvent = TS$StopMouseTrackerEvent;
+    type PointerMouseTrackerEvent = TS$PointerMouseTrackerEvent;
+    type EnterLeaveMouseTrackerEvent = TS$EnterLeaveMouseTrackerEvent;
+    type ReleaseMouseTrackerEvent = TS$ReleaseMouseTrackerEvent;
+    type NonPrimaryPressMouseTrackerEvent = TS$NonPrimaryPressMouseTrackerEvent;
+    type ClickMouseTrackerEvent = TS$ClickMouseTrackerEvent;
+    type DblClickMouseTrackerEvent = TS$DblClickMouseTrackerEvent;
+    type DragMouseTrackerEvent = TS$DragMouseTrackerEvent;
+    type DragEndMouseTrackerEvent = TS$DragEndMouseTrackerEvent;
+    type PinchMouseTrackerEvent = TS$PinchMouseTrackerEvent;
+    type PointerType = TS$PointerType;
+    type EventPhase = TS$EventPhase;
+    type WheelDeltaMode = TS$WheelDeltaMode;
+
+    // src/types/namespace.ts
+    var Browser: typeof TS$Browser;
+    type Browser = TS$Browser;
+    var pixelDensityRatio: typeof TS$pixelDensityRatio;
+    var supportsAddEventListener: typeof TS$supportsAddEventListener;
+    var supportsCanvas: typeof TS$supportsCanvas;
+    var supportsEventListenerOptions: typeof TS$supportsEventListenerOptions;
+    var supportsRemoveEventListener: typeof TS$supportsRemoveEventListener;
+    var version: typeof TS$version;
+    var addEvent: typeof TS$addEvent;
+    var removeEvent: typeof TS$removeEvent;
+
+    // src/types/options.ts
+    type GestureSettings = TS$GestureSettings;
+    type NavImagesValues = TS$NavImagesValues;
+    type NavImages = TS$NavImages;
+    type DrawerType = TS$DrawerType;
+    type DrawerConstructor = TS$DrawerConstructor;
+    type Options = TS$Options;
+    type DrawerOptions = TS$DrawerOptions;
+    type Issue = TS$Issue;
+    type ImageOptions = TS$ImageOptions;
+    type TileSourceSpecifier = TS$TileSourceSpecifier;
+    type SimpleImageOptions = TS$SimpleImageOptions;
 }
 
 export as namespace OpenSeadragon;

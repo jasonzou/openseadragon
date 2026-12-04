@@ -1,13 +1,13 @@
-// Unit tests of the alias inlining in build-types.mjs, run with `node --test`
-// (npm run test:scripts, and as part of npm test). Each case writes the
-// declarations tsc would emit for a fake source and inlines them into a small
-// hand-written namespace.
+// Unit tests of build-types.mjs, run with `node --test` (npm run
+// test:scripts, and as part of npm test). The alias inlining cases write the
+// declarations tsc would emit for a fake source and inline them into a small
+// namespace; the alias generation cases write fake sources.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
-import { inlineGeneratedDeclarations } from "./build-types.mjs";
+import { generateAliases, inlineGeneratedDeclarations, moduleExports, publishedModules } from "./build-types.mjs";
 
 let emittedDir;
 
@@ -166,4 +166,59 @@ test("a missing alias is an error", () => {
         ['import { Foo as TS$Foo } from "../src/foo";'],
         ["class Foo {}"]
     ), emittedDir), /missing alias for Foo/);
+});
+
+// ---- alias generation (types/index.d.ts) ----
+
+function source(file, text) {
+    const full = path.join(emittedDir, "src", file);
+    fs.mkdirSync(path.dirname(full), { recursive: true });
+    fs.writeFileSync(full, text);
+    return full;
+}
+
+test("each kind of export gets its alias lines", () => {
+    const file = source("kinds.ts", [
+        "export class Box<T = any> {}",
+        "export function make(): void {}",
+        "export function over(a: string): void;",
+        "export function over(a: number): void;",
+        "export function over(a: unknown): void {}",
+        "export const Place = { TOP: 0 } as const;",
+        "export type Place = (typeof Place)[keyof typeof Place];",
+        "export interface Options<K extends string> { key: K }",
+        "export declare namespace Box { class Node<T = any> {} interface Item {} }",
+        "/** @internal */",
+        "export function hidden(): void {}",
+        "function notExported(): void {}"
+    ].join("\n"));
+    assert.deepEqual(moduleExports(file).map(e => [e.name, e.value, e.type && e.type.declared, e.nested.map(n => n.name)]), [
+        ["Box", true, "<T = any>", ["Node", "Item"]],
+        ["make", true, null, []],
+        ["over", true, null, []],
+        ["Place", true, "", []],
+        ["Options", false, "<K extends string>", []]
+    ]);
+});
+
+test("re-exports are refused", () => {
+    const file = source("reexport.ts", "export { Point } from \"./point\";\n");
+    assert.throws(() => moduleExports(file), /not supported in a published module/);
+});
+
+test("the published modules and the generated namespace", () => {
+    source("index.ts", "import $ from \"./openseadragon\";\nimport \"./point\";\nimport \"./empty\";\nexport default $;\n");
+    source("openseadragon.ts", "import $ from \"./internal/namespace.js\";\nimport { now } from \"./util/misc\";\nexport default $;\n");
+    source("point.ts", "export class Point {}\nexport interface PointLike { x: number }\n");
+    source("empty.ts", "/** @internal */\nexport const nothing = 0;\n");
+    source("util/misc.ts", "export function now(): number { return 0; }\n");
+    source("types/options.ts", "export interface Options { id?: string }\n");
+    const srcDir = path.join(emittedDir, "src");
+    assert.deepEqual(publishedModules(srcDir), ["point", "empty", "util/misc", "types/options"]);
+    const generated = generateAliases(srcDir);
+    assert.match(generated, /^import \{ Point as TS\$Point, PointLike as TS\$PointLike \} from "\.\.\/src\/point";$/m);
+    assert.doesNotMatch(generated, /src\/empty/);
+    assert.match(generated, /^ {4}\/\/ src\/point\.ts\n {4}var Point: typeof TS\$Point;\n {4}type Point = TS\$Point;\n {4}type PointLike = TS\$PointLike;$/m);
+    assert.match(generated, /^ {4}var now: typeof TS\$now;$/m);
+    assert.match(generated, /^declare function OpenSeadragon\(/m);
 });

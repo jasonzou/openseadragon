@@ -1,11 +1,13 @@
 /**
  * Type bridge for src/internal/namespace.js, the callable namespace.
  *
- * The namespace's type is the hand-written declaration in types/index.d.ts;
- * this file gives it to the TypeScript sources (through src/openseadragon.ts,
- * which re-exports it, or directly for src/util/*), together with the private
- * members below. It goes when types/index.d.ts is replaced by generated
- * declarations (T8.2).
+ * The namespace's type is types/index.d.ts, the aliases generated from the
+ * exports of the sources (`npm run types:aliases`); this file gives it to the
+ * TypeScript sources (through src/openseadragon.ts, which re-exports it, or
+ * directly for src/util/*), together with the private members below. A
+ * TypeScript module cannot export one name that is both the callable value
+ * and the namespace of the types (`$.Point`), hence this JavaScript/.d.ts
+ * pair.
  */
 import OpenSeadragon from "../../types/index";
 

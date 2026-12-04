@@ -1,9 +1,9 @@
 // Test-only additions to the OpenSeadragon declarations (types/index.d.ts).
 //
-// The tests reach into internals and into some public members that the
-// hand-written declarations do not (yet) describe. Members that belong to the
-// public API should eventually move to types/index.d.ts; everything here is
-// visible to the test type check only and is never published.
+// The tests reach into internals, and register classes on the namespace,
+// that the published declarations do not describe. Members that belong to the
+// public API go in their source instead; everything here is visible to the
+// test type check only and is never published.
 import "../../types/index";
 
 declare module "../../types/index" {
