@@ -14,5 +14,5 @@
     "gif"
   ],
   "@context": "http://library.stanford.edu/iiif/image-api/1.1/context.json",
-  "@id": "http://localhost:8000/test/data/iiif_1_1_no_tiles_1048"
+  "@id": "http://localhost:8001/test/data/iiif_1_1_no_tiles_1048"
 }

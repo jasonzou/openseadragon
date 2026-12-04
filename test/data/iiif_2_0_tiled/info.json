@@ -1,6 +1,6 @@
 {
   "@context": "http://iiif.io/api/image/2/context.json",
-  "@id": "http://localhost:8000/test/data/iiif_2_0_tiled",
+  "@id": "http://localhost:8001/test/data/iiif_2_0_tiled",
   "protocol": "http://iiif.io/api/image",
   "height": 1024,
   "width": 775,
