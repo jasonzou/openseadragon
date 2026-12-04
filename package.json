@@ -85,7 +85,7 @@
         },
         {
             "path": "build/openseadragon/openseadragon.min.js",
-            "maxSize": "375 kB",
+            "maxSize": "400 kB",
             "compression": "none"
         },
         {

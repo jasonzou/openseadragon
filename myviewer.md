@@ -119,7 +119,7 @@ Builds, then runs Vitest with Istanbul coverage (`@vitest/coverage-istanbul`, `t
 | `npm run lint` | ESLint on `src`, `scripts`, `test/vitest`, `vite.config.mjs`, `vitest.config.mjs`. `test/modules` and `test/helpers` are not linted (the test type check covers them). |
 | `npm run typecheck` | `tsc --noEmit -p tsconfig.json` (src), then `tsc -p tsconfig.test.json` (the tests, see "Test types" below) |
 | `npm run dts` | `dts:check` + `dts:smoke` (type declaration tests; needs a prior build, takes minutes) |
-| `npm run bundlesize` | Enforce the limits in `package.json` `bundlesize` (needs a prior build; 95 kB gzipped / 375 kB raw; `osd_core.wasm` 60 kB gzipped, skipped when not built) |
+| `npm run bundlesize` | Enforce the limits in `package.json` `bundlesize` (needs a prior build; 95 kB gzipped / 400 kB raw; `osd_core.wasm` 60 kB gzipped, skipped when not built) |
 | `npm run build:wasm` | Build the WebAssembly modules from `rust/` (one warning and nothing else without `cargo`) |
 | `npm run test:rust` | `cargo fmt --check`, `clippy -D warnings`, `cargo test` in `rust/` (also run by `npm test`) |
 | `npm run bundlesize:visualize` | Explore what makes up the minified bundle |
@@ -769,7 +769,7 @@ Plan:
 ### 9.2 Size limits (`package.json` + `bundle-size.yml`, `scripts/check-bundle-size.js`)
 | File | Limit **(targets)** |
 | --- | --- |
-| `openseadragon.min.js` | unchanged (95 kB gzipped / 375 kB raw) |
+| `openseadragon.min.js` | 95 kB gzipped / 400 kB raw (raw raised from 375 kB on 2026-12-03: lowering async-heavy modules to ES5 costs more raw bytes than gzip bytes) |
 | `wasm/osd_core.wasm` | 60 kB gzipped |
 | each codec `.wasm` | 400 kB gzipped (set per codec after the W1 spike) |
 
