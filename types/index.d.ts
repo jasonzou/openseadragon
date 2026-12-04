@@ -40,6 +40,7 @@ import { ButtonGroup as TS$ButtonGroup, ButtonGroupOptions as TS$ButtonGroupOpti
 import { Viewport as TS$Viewport, ViewportOptions as TS$ViewportOptions, ViewportMargins as TS$ViewportMargins, ConstrainedRect as TS$ConstrainedRect } from "../src/viewport";
 import { World as TS$World, WorldArrangeOptions as TS$WorldArrangeOptions } from "../src/world";
 import { TiledImage as TS$TiledImage, TiledImageInitOptions as TS$TiledImageInitOptions, DrawTileInfo as TS$DrawTileInfo } from "../src/tiledimage";
+import { MouseTracker as TS$MouseTracker, GesturePoint as TS$GesturePoint, GesturePointList as TS$GesturePointList } from "../src/mousetracker";
 
 declare namespace OpenSeadragon {
     interface Browser {
@@ -651,90 +652,11 @@ declare namespace OpenSeadragon {
         stopHandler?: EventHandler<StopMouseTrackerEvent>;
     }
 
-    class MouseTracker {
-        element: Element;
-        clickTimeThreshold: number;
-        clickDistThreshold: number;
-        dblClickTimeThreshold: number;
-        dblClickDistThreshold: number;
-        stopDelay: number;
-        userData: unknown;
-        cooperativeGestureHandling: boolean;
-
-        destroy(): void;
-        isTracking(): boolean;
-        setCooperativeGestureHandling(enabled: boolean): MouseTracker;
-        setTracking(track: boolean): MouseTracker;
-        getActivePointersListByType(type: string): GesturePointList;
-        getActivePointerCount(): number;
-        get hasGestureHandlers(): boolean;
-        get hasScrollHandler(): boolean;
-
-        constructor(options: MouseTrackerOptions);
-
-        preProcessEventHandler: EventHandler<PreProcessMouseTrackerEvent> | null;
-        keyDownHandler: EventHandler<KeyMouseTrackerEvent> | null;
-        keyUpHandler: EventHandler<KeyMouseTrackerEvent> | null;
-        keyHandler: EventHandler<KeyMouseTrackerEvent> | null;
-        focusHandler: EventHandler<MouseTrackerEvent<FocusEvent>> | null;
-        blurHandler: EventHandler<MouseTrackerEvent<FocusEvent>> | null;
-        contextMenuHandler: EventHandler<ContextMenuMouseTrackerEvent> | null;
-        scrollHandler: EventHandler<ScrollMouseTrackerEvent> | null;
-        enterHandler: EventHandler<EnterLeaveMouseTrackerEvent> | null;
-        /** @deprecated use leaveHandler instead */
-        exitHandler: EventHandler<EnterLeaveMouseTrackerEvent> | null;
-        leaveHandler: EventHandler<EnterLeaveMouseTrackerEvent> | null;
-        overHandler: EventHandler<EnterLeaveMouseTrackerEvent> | null;
-        outHandler: EventHandler<EnterLeaveMouseTrackerEvent> | null;
-        pressHandler: EventHandler<PointerMouseTrackerEvent> | null;
-        releaseHandler: EventHandler<ReleaseMouseTrackerEvent> | null;
-        nonPrimaryPressHandler: EventHandler<NonPrimaryPressMouseTrackerEvent> | null;
-        nonPrimaryReleaseHandler: EventHandler<NonPrimaryPressMouseTrackerEvent> | null;
-        moveHandler: EventHandler<PointerMouseTrackerEvent> | null;
-        clickHandler: EventHandler<ClickMouseTrackerEvent> | null;
-        dblClickHandler: EventHandler<DblClickMouseTrackerEvent> | null;
-        dragHandler: EventHandler<DragMouseTrackerEvent> | null;
-        dragEndHandler: EventHandler<DragEndMouseTrackerEvent> | null;
-        pinchHandler: EventHandler<PinchMouseTrackerEvent> | null;
-        stopHandler: EventHandler<StopMouseTrackerEvent> | null;
-    }
-
-    interface GesturePoint {
-        id: number;
-        type: string;
-        captured: boolean;
-        isPrimary: boolean;
-        insideElementPressed: boolean;
-        insideElement: boolean;
-        speed: number;
-        direction: number;
-        contactPos: Point;
-        contactTime: number;
-        lastPos: Point;
-        lastTime: number;
-        currentPos: Point;
-        currentTime: number;
-    }
-
-    class GesturePointList {
-        buttons: number;
-        captureCount: number;
-        clicks: number;
-        contacts: number;
-        type: string;
-
-        constructor(type: string);
-
-        add(gesturePoint: GesturePoint): number;
-        addContact(): void;
-        asArray(): GesturePoint[];
-        getById(id: number): GesturePoint | null;
-        getByIndex(index: number): GesturePoint | null;
-        getLength(): number;
-        getPrimary(): GesturePoint | null;
-        removeById(id: number): number;
-        removeContact(): void;
-    }
+    var MouseTracker: typeof TS$MouseTracker;
+    type MouseTracker = TS$MouseTracker;
+    type GesturePoint = TS$GesturePoint;
+    var GesturePointList: typeof TS$GesturePointList;
+    type GesturePointList = TS$GesturePointList;
 
     class Navigator extends Viewer {
         setDisplayTransform(rule: string): Navigator;
@@ -1643,15 +1565,12 @@ declare namespace OpenSeadragon {
         MouseEvent | TouchEvent | PointerEvent
     > {
         pointerType: PointerType;
-        position: Point;
         gesturePoints: GesturePoint[];
         lastCenter: Point;
         center: Point;
         lastDistance: number;
         distance: number;
         shift: boolean;
-        /** @deprecated Use `pointerType` and/or `originalEvent` instead */
-        isTouchEvent: boolean;
     }
 
     type PointerType = "mouse" | "touch" | "pen";

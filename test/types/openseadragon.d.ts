@@ -39,13 +39,6 @@ declare module "../../types/index" {
         wrapHorizontal: boolean;
         tileBounds: (x: number, y: number) => Rect;
     }
-    namespace MouseTracker {
-        let subscribeEvents: string[];
-        let wheelEventName: string;
-        let havePointerEvents: boolean;
-        let mousePointerId: string;
-        let havePointerCapture: boolean;
-    }
 
     // ---- instance members ----
     interface Viewer {

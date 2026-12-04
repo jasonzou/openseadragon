@@ -345,4 +345,44 @@ describe('MouseTracker', function() {
         element.dispatchEvent(double);
         expect(double.defaultPrevented, 'two fingers').toBe(true);
     });
+
+    test('keeps the ES5 runtime shape legacy code and plugins rely on', function() {
+        const keys = Object.keys(MT.prototype);
+        for (const name of ['destroy', 'isTracking', 'setTracking', 'setCooperativeGestureHandling',
+            'getActivePointersListByType', 'getActivePointerCount', 'pressHandler', 'blurHandler']) {
+            expect(keys, name + ' is an own, enumerable member').toContain(name);
+        }
+        for (const name of ['hasGestureHandlers', 'hasScrollHandler']) {
+            const descriptor = Object.getOwnPropertyDescriptor(MT.prototype, name);
+            expect(descriptor && descriptor.enumerable, name + ' enumerable').toBe(true);
+            expect(typeof descriptor.get, name + ' getter').toBe('function');
+        }
+        expect(Object.keys(MT.GesturePointList.prototype), 'GesturePointList methods').toEqual(expect.arrayContaining(
+            ['getLength', 'asArray', 'add', 'removeById', 'getByIndex', 'getById', 'getPrimary', 'addContact', 'removeContact']));
+        expect(typeof MT.gesturePointVelocityTracker.addPoint, 'the velocity tracker').toBe('function');
+    });
+
+    test('an apply + $.extend subclass (the plugin pattern) works, accessors included', function() {
+        function MyTracker(this: OpenSeadragon.MouseTracker, options: OpenSeadragon.MouseTrackerOptions) {
+            (MT as unknown as (this: OpenSeadragon.MouseTracker, options: OpenSeadragon.MouseTrackerOptions) => void)
+                .call(this, options);
+        }
+        OpenSeadragon.extend(MyTracker.prototype, MT.prototype);
+        const clicks = [];
+        const mine = new (MyTracker as unknown as new (options: OpenSeadragon.MouseTrackerOptions) => OpenSeadragon.MouseTracker)(
+            { element, clickHandler: (event) => clicks.push(event) });
+        trackers.push(mine);
+        expect([mine.hasGestureHandlers, mine.hasScrollHandler], 'the copied accessors').toStrictEqual([true, false]);
+        expect(mine.isTracking(), 'tracking').toBe(true);
+        element.dispatchEvent(pointer('pointerdown', { buttons: 1 }));
+        element.dispatchEvent(pointer('pointerup'));
+        expect(clicks.length, 'a click').toBe(1);
+        expect(clicks[0].eventSource, 'from the subclass instance').toBe(mine);
+    });
+
+    test('the deprecated positional constructor', function() {
+        const tracker = new MT(element, 123, 4);
+        trackers.push(tracker);
+        expect([tracker.element, tracker.clickTimeThreshold, tracker.clickDistThreshold]).toStrictEqual([element, 123, 4]);
+    });
 });

@@ -398,6 +398,16 @@ expectType<number>(tracker.getActivePointerCount());
 expectType<boolean>(tracker.cooperativeGestureHandling);
 expectType<OpenSeadragon.MouseTracker>(tracker.setCooperativeGestureHandling(false));
 tracker.setTracking(true);
+expectType<boolean>(tracker.isTracking());
+expectType<boolean>(tracker.hasGestureHandlers);
+const touches = tracker.getActivePointersListByType("touch");
+expectType<OpenSeadragon.GesturePointList>(touches);
+expectType<OpenSeadragon.GesturePoint | null>(touches.getPrimary());
+expectType<typeof OpenSeadragon.GesturePointList>(OpenSeadragon.MouseTracker.GesturePointList);
+expectType<OpenSeadragon.MouseTracker>(new OpenSeadragon.MouseTracker(document.createElement("div"), 300, 5));
+tracker.pinchHandler = (ev) => expectType<number>(ev.distance);
+expectError(tracker.pinchHandler = (ev) => ev.position);
+expectError(OpenSeadragon.MouseTracker.subscribeEvents);
 tracker.destroy();
 
 // Navigator

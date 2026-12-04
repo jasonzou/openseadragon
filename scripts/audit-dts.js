@@ -65,8 +65,9 @@ function loadSourceList(root) {
             continue;
         }
         const base = "src/" + importMatch[1];
+        // A file, not a directory: src/mousetracker.ts sits next to src/mousetracker/.
         const file = [base, base + ".ts", base + ".js"].find(candidate =>
-            fs.existsSync(path.join(root, candidate)));
+            fs.existsSync(path.join(root, candidate)) && fs.statSync(path.join(root, candidate)).isFile());
         if (!file) {
             throw new Error("src/index.ts imports a missing module: " + base);
         }

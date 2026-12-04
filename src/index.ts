@@ -16,7 +16,7 @@ import "./matrix3";
 import "./fullscreen";
 import "./wasm/loader";
 import "./eventsource";
-import "./mousetracker.js";
+import "./mousetracker";
 import "./control";
 import "./controldock";
 import "./placement";
