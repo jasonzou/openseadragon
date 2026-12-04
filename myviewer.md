@@ -679,7 +679,7 @@ Tasks:
 - The conventions are written down in `rust/osd-abi/src/lib.rs` (input, output ownership, growth, errors, no panics, versions); `ABI_VERSION` stays 1 (only exports were added).
 - Sizes are a step of `npm test` (`scripts/check-bundle-size.js` after the build).
 - Worker path: `DecodeWasmRequest` in `src/workers/protocol.ts` carries the compiled module; the worker instantiates once per codec and drops the instance on a trap. A trap on the main thread drops the module from the loader (`dropModule`).
-- Not done: `cargo-deny`/`cargo audit` (needs the tools installed; licences checked by hand: `jxl-oxide` and `hayro-jpeg2000` MIT/Apache-2.0, `tiff` MIT).
+- Not done: `cargo-deny`/`cargo audit` (needs the tools installed; licences checked by hand: `jxl` (jxl-rs) BSD-3-Clause, `hayro-jpeg2000` MIT/Apache-2.0, `tiff` MIT).
 
 ### W1. Codecs in the decode worker (after TS phase 4)
 
@@ -706,8 +706,8 @@ New pieces:
 **Done when:** a JXL, a 16-bit TIFF and a JP2 pyramid render in Chrome and Firefox, the main-thread time per decoded tile is ~0 (decode happens in the worker), and the `.wasm` sizes are within §9.2.
 
 **Done 2026-12-04** (on `ts/types-to-src`; Chromium only, Firefox not tried):
-- Spike, report only: all three formats have pure-Rust decoders, so no C toolchain (§12.5). `jxl-oxide` 0.12 (no `rayon`), `hayro-jpeg2000` 0.5 (`simd` feature, no `image`), `tiff` 0.11 (`deflate`, `lzw`; no JPEG-in-TIFF, no fax). Each decodes every fixture to the same samples as ImageMagick (libjxl, OpenJPEG, libtiff), lossless fixtures agreeing across formats.
-- Sizes after `wasm-opt -Oz`, gzipped: `osd_jxl` 407 kB (over the 400 kB target; limit set to 420 kB), `osd_jp2` 77 kB (limit 100), `osd_tiff` 67 kB (limit 80). No imports.
+- Spike, report only: all three formats have pure-Rust decoders, so no C toolchain (§12.5). `jxl` 0.8 (jxl-rs, from the libjxl project; switched from `jxl-oxide` 0.12, which was 407 kB gzipped and slower in the `wasm/w1-jxl` spike), `hayro-jpeg2000` 0.5 (`simd` feature, no `image`), `tiff` 0.11 (`deflate`, `lzw`; no JPEG-in-TIFF, no fax). Each decodes every fixture to the same samples as ImageMagick (libjxl, OpenJPEG, libtiff), lossless fixtures agreeing across formats.
+- Sizes after `wasm-opt -Oz`, gzipped: `osd_jxl` 369 kB (limit 400 kB), `osd_jp2` 77 kB (limit 100), `osd_tiff` 67 kB (limit 80). No imports.
 - ABI: one `osd_decode(ptr, len) → handle` per codec, and the `osd_image_*` handle exports of `osd-abi` (feature `image`): 1–4 channels, 8 or 16 bits, at most 64 Mi pixels.
 - Routing: by URL extension (to download as bytes) and by magic bytes (`src/internal/encoded-types.ts`), rather than per tile source: Deep Zoom, IIIF (`tileFormat`) and any source with such URLs work. `$.setImageFormatsSupported` registers `jxl`, `jp2`, `tif`… where WebAssembly exists, since `DziTileSource` refuses unknown formats (it throws inside the XHR callback, so a refused DZI opened silently: neither `open` nor `open-failed`).
 - Fallback: with `wasm: false` or a missing module, the browser's decoder (`createImageBitmap` on a typed Blob), else a tile failure naming the cause. Current Chromium decodes JPEG XL natively; JPEG 2000 and TIFF it does not.
@@ -795,7 +795,7 @@ Plan:
 | --- | --- |
 | `openseadragon.min.js` | 100 kB gzipped / 400 kB raw (raw raised from 375 kB on 2026-12-03: lowering async-heavy modules to ES5 costs more raw bytes than gzip bytes; gzip raised from 95 kB on 2026-12-04, at 94.88 kB after T4.1, before Phase 6) |
 | `wasm/osd_core.wasm` | 60 kB gzipped |
-| each codec `.wasm` | set after the W1 spike (2026-12-04): `osd_jxl` 420 kB, `osd_jp2` 100 kB, `osd_tiff` 80 kB gzipped |
+| each codec `.wasm` | set after the W1 spike (2026-12-04): `osd_jxl` 400 kB, `osd_jp2` 100 kB, `osd_tiff` 80 kB gzipped |
 
 The limits need no script change: `bundlesize` in `package.json` is already a list of `{ path, maxSize, compression }` entries (`compression` is `"gzip"` or `"none"`, one limit per entry) and `scripts/check-bundle-size.js` loops over all of them. Add the `.wasm` entries there. The PR comment is separate: its numbers come from hard-coded shell steps in `bundle-size.yml` for the two JS files and have to be extended for every row.
 

@@ -97,7 +97,7 @@
         },
         {
             "path": "build/openseadragon/wasm/osd_jxl.wasm",
-            "maxSize": "420 kB",
+            "maxSize": "400 kB",
             "compression": "gzip",
             "optional": true
         },
