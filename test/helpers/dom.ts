@@ -45,13 +45,9 @@ export function findOne(root: ParentNode, selector: string): HTMLElement {
 // jQuery's .width()/.height() are content-box numbers, even when the element
 // has padding or a border. getBoundingClientRect() includes both, so subtract
 // them (getComputedStyle returns used values in px in Chromium).
+// <html> and <body> are measured like any element, as jQuery does (it only
+// special-cases window and document, which this helper does not take).
 export function size(element: HTMLElement): { width: number; height: number } {
-    if (element === document.documentElement || element === document.body) {
-        return {
-            width: document.documentElement.clientWidth,
-            height: document.documentElement.clientHeight
-        };
-    }
     // offsetWidth/Height are the layout box: unlike getBoundingClientRect()
     // they ignore CSS transforms, which is what jQuery .width() measures.
     const style = getComputedStyle(element);

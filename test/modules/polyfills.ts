@@ -111,8 +111,8 @@ describe('Polyfills', function() {
 
 
         // Teardown
-        Dom.setSize(document.body, origWidth, Dom.size(document.body).height);
-        Dom.setSize(document.body, Dom.size(document.body).width, origHeight);
+        document.body.style.width = "";
+        document.body.style.height = "";
         Dom.scroll(document, 0, Dom.scrollPosition(document).top);
         Dom.scroll(document, Dom.scrollPosition(document).left, 0);
     } );
