@@ -85,7 +85,7 @@
 // The Promise OpenSeadragon uses: window.Promise, or a synchronous stand-in
 // where there is none (or async support is turned off).
 
-import $ from "../internal/namespace.js";
+import $ from "../internal/namespace";
 
 /**
  * @template T

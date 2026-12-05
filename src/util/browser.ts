@@ -86,7 +86,7 @@
 // once, when src/openseadragon.ts loads; the detection functions take their
 // environment as arguments, so the tests can drive every branch.
 
-import $ from "../internal/namespace.js";
+import $ from "../internal/namespace";
 
 //TODO: $.console is often used inside a try/catch block which generally
 //      prevents allowings errors to occur with detection until a debugger

@@ -37,7 +37,7 @@
 // into the tracker's handler calls (press, release, click, double click, drag,
 // pinch, stop, ...). Imported by the facade, never listed in src/index.ts.
 
-import $ from "../openseadragon.js";
+import $ from "../openseadragon";
 import type { GesturePoint, MouseTracker } from "../mousetracker";
 import {
     THIS, type EventInfo, getCenterPoint, getMouseRelative, getPointRelativeToAbsolute,

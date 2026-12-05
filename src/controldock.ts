@@ -32,7 +32,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import $ from "./openseadragon.js";
+import $ from "./openseadragon";
 import { Control, ControlAnchor, type TControlOptions } from "./control";
 
 /** The four corner containers a dock lays its anchored controls out in. */

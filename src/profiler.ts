@@ -36,7 +36,7 @@
 // part of the bundle, and nothing attaches it to the OpenSeadragon namespace.
 // Import the class from this module directly.
 
-import $ from "./openseadragon.js";
+import $ from "./openseadragon";
 
 /**
  * @class Profiler

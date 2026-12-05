@@ -32,7 +32,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
-import $ from "./openseadragon.js";
+import $ from "./openseadragon";
 import { EventSource } from "./eventsource";
 import { keepAccessorsEnumerable, keepEs5PrototypeShape } from "./internal/inherit";
 
@@ -634,6 +634,25 @@ export class TiledImage extends EventSource<$.TiledImageEventMap> {
      * @returns {Boolean} Whether the TiledImage needs to be drawn.
      */
     update(viewportChanged: boolean): boolean {
+        // Fast path for collections: when this item's springs are at rest and it
+        // cannot contribute tiles (hidden or axis-aligned outside the viewport),
+        // skip Date.now springs and level bookkeeping. W3 profiling showed
+        // world.update cost scales with item count, not with visible tiles.
+        if (!this._needsUpdate && !this._tilesInvalidated &&
+                this._xSpring.isAtTargetValue() &&
+                this._ySpring.isAtTargetValue() &&
+                this._scaleSpring.isAtTargetValue() &&
+                this._degreesSpring.isAtTargetValue() &&
+                this._canSkipLevelUpdate()) {
+            this._tileSelectionChanged = this._clearDrawStateIfNeeded(viewportChanged);
+            this._tilesInvalidated = false;
+            this._needsUpdate = false;
+            if (!this._fullyLoaded) {
+                this._setFullyLoaded(true);
+            }
+            return false;
+        }
+
         const xUpdated = this._xSpring.update();
         const yUpdated = this._ySpring.update();
         const scaleUpdated = this._scaleSpring.update();
@@ -660,6 +679,69 @@ export class TiledImage extends EventSource<$.TiledImageEventMap> {
         }
 
         return false;
+    }
+
+    /**
+     * Whether level/tile selection can be skipped this frame: hidden without
+     * preload, or (when unrotated and non-wrapping) outside the viewport AABB.
+     * A viewport pan that brings the item into view fails the AABB test and
+     * falls through to the full update path.
+     * @internal
+     */
+    _canSkipLevelUpdate(): boolean {
+        if (this._opacity === 0 && !this._preload) {
+            return true;
+        }
+        return !this.wrapHorizontal && !this.wrapVertical &&
+            this._isAxisAlignedOutsideViewport();
+    }
+
+    /**
+     * Axis-aligned box test against the margin-expanded viewport. Returns false
+     * (do not cull) when the image or viewport is rotated, so behaviour stays
+     * correct; collections are almost always unrotated.
+     * @internal
+     */
+    _isAxisAlignedOutsideViewport(): boolean {
+        if ((this.getRotation(true) % 360) !== 0) {
+            return false;
+        }
+        if ((this.viewport.getRotation(true) % 360) !== 0) {
+            return false;
+        }
+        const view = this.viewport.getBoundsNoRotateWithMargins(true);
+        const x = this._xSpring.current.value;
+        const y = this._ySpring.current.value;
+        const w = this._worldWidthCurrent;
+        const h = this._worldHeightCurrent;
+        return (x + w <= view.x) || (view.x + view.width <= x) ||
+            (y + h <= view.y) || (view.y + view.height <= y);
+    }
+
+    /**
+     * Drops stale draw flags when an item is culled. Returns whether tile
+     * selection changed (so the loader can drop jobs for tiles no longer wanted).
+     * @internal
+     */
+    _clearDrawStateIfNeeded(viewportChanged: boolean): boolean {
+        let changed = false;
+        if (this._lastDrawn.length) {
+            for (const tileInfo of this._lastDrawn) {
+                tileInfo.tile.beingDrawn = false;
+            }
+            this._lastDrawn.length = 0;
+            changed = true;
+        }
+        if (this._tilesToDraw.length) {
+            this._tilesToDraw.length = 0;
+            changed = true;
+            this._needsDraw = true;
+        } else {
+            this._needsDraw = false;
+        }
+        // A viewport move that leaves us culled still invalidates queued jobs
+        // that were selected for the previous view.
+        return changed || viewportChanged;
     }
 
     /**
@@ -1806,7 +1888,19 @@ export class TiledImage extends EventSource<$.TiledImageEventMap> {
     _updateLevelsForViewport(): boolean {
         const drawArea = this.getDrawArea();
 
-        let loadArea = drawArea;
+        // Cull before clearing bookkeeping: off-screen / hidden images used to
+        // pay for getDrawArea and then rebuild loadingCoverage every frame while
+        // staying !_fullyLoaded forever (empty draw area returned the old flag).
+        if (!drawArea) {
+            this._clearDrawStateIfNeeded(false);
+            this._tilesLoading = 0;
+            // Nothing to load for this view (opacity 0 without preload, or no
+            // intersection). Mark loaded so idle frames skip this path; a later
+            // viewportChange or spring motion re-enters normally.
+            return true;
+        }
+
+        let loadArea: $.Rect | null = drawArea;
         let bestLoadTileCandidates: TileCandidates = this._getCachedArray<$.Tile | null>('bestLoadTileCandidates', 0);
 
         if (this.loadDestinationTilesOnAnimation) {
@@ -1822,11 +1916,6 @@ export class TiledImage extends EventSource<$.TiledImageEventMap> {
         this._tilesToDraw.length = 0;
         this._tilesLoading = 0;
         this.loadingCoverage = {};
-
-        if (!drawArea){
-            this._needsDraw = false;
-            return this._fullyLoaded;
-        }
 
         // Figure the list of levels we should draw at the current zoom
         const minLevel = this.source.minLevel || 0;

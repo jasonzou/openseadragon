@@ -86,7 +86,7 @@
 // picks the addEvent/removeEvent implementations once the supports* flags are
 // set.
 
-import $ from "../internal/namespace.js";
+import $ from "../internal/namespace";
 
 /** The options addEventListener takes, or the legacy useCapture boolean. */
 export type EventListenerOptionsArgument = boolean | { capture?: boolean; passive?: boolean; once?: boolean };

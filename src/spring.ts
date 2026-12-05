@@ -32,7 +32,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import $ from "./openseadragon.js";
+import $ from "./openseadragon";
 
 /**
  * A spring's value at a point in time.
@@ -185,7 +185,9 @@ export class Spring {
             "[OpenSeadragon.Spring.springTo] target must be non-zero for exponential springs");
 
         this.start.value = this.current.value;
-        this.start.time = this.current.time;
+        // Fresh clock so update() can skip Date.now while at rest without
+        // making the next animation inherit a stale start.time.
+        this.start.time = $.now();
         this.target.value = target;
         this.target.time = this.start.time + 1000 * this.animationTime;
 
@@ -231,6 +233,13 @@ export class Spring {
      * already at the target value.
      */
     update(): boolean {
+        // Idle springs are the common case in multi-image worlds (four per
+        // TiledImage every frame). Skip Date.now and the interpolation when
+        // already at rest; springTo() stamps a fresh start.time.
+        if (this.current.value === this.target.value) {
+            return false;
+        }
+
         this.current.time = $.now();
 
         let startValue: number, targetValue: number;

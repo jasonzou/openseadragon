@@ -37,7 +37,7 @@
 // option names, and $.determineDrawer. An internal part of Viewer, never listed
 // in src/index.ts.
 
-import $ from "../openseadragon.js";
+import $ from "../openseadragon";
 
 /** A drawer type or a drawer class, as the "drawer" option lists them. */
 export type DrawerCandidate = string | $.DrawerConstructor;

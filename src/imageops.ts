@@ -38,7 +38,7 @@
 // (see WASM_KERNELS). Both twins apply tables computed here, so their
 // results are identical byte for byte.
 
-import $ from "./openseadragon.js";
+import $ from "./openseadragon";
 import { applyLut, colormap as colormapKernel, rawToRgba } from "./internal/pixels";
 import { checkStatus, isTrap, view, withAllocations } from "./internal/wasm-abi";
 import { dropModule, loadCore } from "./wasm/loader";

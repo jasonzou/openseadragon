@@ -39,7 +39,7 @@
 // src/viewer/drawers.ts; this module, at Viewer's place in src/index.ts,
 // holds the class.
 
-import $ from "./openseadragon.js";
+import $ from "./openseadragon";
 import { EventSource } from "./eventsource";
 import type { NavigatorOptions } from "./navigator";
 import { callAsFunction, keepAccessorsEnumerable, keepEs5PrototypeShape, mixInMissing } from "./internal/inherit";

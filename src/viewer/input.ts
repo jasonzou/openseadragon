@@ -38,7 +38,7 @@
 // pinch, cooperative gestures). An internal part of Viewer, never listed in
 // src/index.ts.
 
-import $ from "../openseadragon.js";
+import $ from "../openseadragon";
 import type { Viewer } from "../viewer";
 import { THIS } from "./state";
 import { abortControlsAutoHide, beginControlsAutoHide } from "./update";

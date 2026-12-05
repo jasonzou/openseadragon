@@ -38,7 +38,7 @@
 // src/mousetracker/events.ts; this module, at MouseTracker's place in
 // src/index.ts, holds the public classes and the feature detection.
 
-import $ from "./openseadragon.js";
+import $ from "./openseadragon";
 import { keepAccessorsEnumerable } from "./internal/inherit";
 import { THIS, gesturePointVelocityTracker, startTracking, stopTracking, uniqueHash } from "./mousetracker/state";
 import { createTrackerState } from "./mousetracker/events";

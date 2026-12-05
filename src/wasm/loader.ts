@@ -41,7 +41,7 @@
 // The modules export plain C-ABI functions (rust/osd-abi): no generated
 // glue, whose ES-module loader would not fit the UMD bundle.
 
-import $ from "../openseadragon.js";
+import $ from "../openseadragon";
 import type { AbiExports } from "../internal/wasm-abi";
 
 /**

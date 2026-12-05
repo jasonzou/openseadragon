@@ -37,7 +37,7 @@
 // conversions from DOM events to gesture points and positions. Imported by the
 // facade, never listed in src/index.ts.
 
-import $ from "../openseadragon.js";
+import $ from "../openseadragon";
 import type { GesturePoint, GesturePointList, MouseTracker } from "../mousetracker";
 
 /**

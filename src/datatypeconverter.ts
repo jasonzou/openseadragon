@@ -32,7 +32,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import $ from "./openseadragon.js";
+import $ from "./openseadragon";
 import { PriorityQueue } from "./priorityqueue";
 import { imageWorkerSource } from "./internal/worker-source";
 import type { DecodedSamples } from "./internal/wasm-abi";

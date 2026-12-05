@@ -33,7 +33,7 @@
  *
  */
 
-import $ from "./openseadragon.js";
+import $ from "./openseadragon";
 import { TileSource, type ConfigureOptions, type TileSourceOptions } from "./tilesource";
 import { keepEs5PrototypeShape } from "./internal/inherit";
 

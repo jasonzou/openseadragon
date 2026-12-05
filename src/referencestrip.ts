@@ -32,7 +32,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import $ from "./openseadragon.js";
+import $ from "./openseadragon";
 
 // dictionary from id to private properties
 const THIS: Record<string, { animating: boolean }> = {};

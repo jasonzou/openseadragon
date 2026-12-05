@@ -88,8 +88,8 @@
 // the implementation the browser supports, and they call each other through
 // the namespace, so a replaced member is honoured.
 
-import $ from "../internal/namespace.js";
-import type { WritableNamespace } from "../internal/namespace.js";
+import $ from "../internal/namespace";
+import type { WritableNamespace } from "../internal/namespace";
 
 const writable = $ as unknown as WritableNamespace;
 

@@ -32,7 +32,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import $ from "./openseadragon.js";
+import $ from "./openseadragon";
 
 /**
  * An enumeration of supported locations where controls can be anchored.

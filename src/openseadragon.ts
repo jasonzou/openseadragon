@@ -82,8 +82,8 @@
  */
 
 
-import $ from "./internal/namespace.js";
-import type { Namespace, WritableNamespace } from "./internal/namespace.js";
+import $ from "./internal/namespace";
+import type { Namespace, WritableNamespace } from "./internal/namespace";
 import {
     extend, freezeObject, isArray, isEmptyObject, isFunction, isPlainObject, isWindow, type
 } from "./util/types";

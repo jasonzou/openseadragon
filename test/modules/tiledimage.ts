@@ -907,6 +907,30 @@ describe('TiledImage', function() {
         await finished;
     });
 
+    // ----------
+    test('off-screen idle items count as fully loaded for the current view', async function() {
+        const { promise: finished, resolve: done } = Promise.withResolvers<void>();
+        viewer.addHandler('open', function() {
+            const image = viewer.world.getItemAt(0);
+            // Far outside the home viewport; immediate=true settles springs now.
+            image.setPosition(new OpenSeadragon.Point(100, 100), true);
+            viewer.world.update(true);
+            expect.soft(image.getFullyLoaded(), 'empty draw area marks fully loaded').toBe(true);
+
+            // Idle frames must not reopen loading while still off-screen.
+            viewer.world.update(false);
+            expect.soft(image.getFullyLoaded(), 'stays fully loaded while culled').toBe(true);
+
+            // Back into view: the next update with a viewport/item change loads again.
+            image.setPosition(new OpenSeadragon.Point(0, 0), true);
+            viewer.world.update(true);
+            expect.soft(image.getBounds(true).x, 'back at the origin').toBe(0);
+            done();
+        });
+        viewer.open('/test/data/testpattern.dzi');
+        await finished;
+    });
+
     describe('computeVisibleTiles (pure, per level)', function() {
         // A 4 x 2 grid of 0.25 tiles: the image is 1 wide and 0.5 high.
         function grid(overrides: Partial<OpenSeadragon.VisibleTilesParams>): OpenSeadragon.VisibleTilesParams {

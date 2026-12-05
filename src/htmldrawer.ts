@@ -31,7 +31,7 @@
  * NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
-import $ from "./openseadragon.js";
+import $ from "./openseadragon";
 import { DrawerBase, type DrawerConstructorParameters } from "./drawerbase";
 import { keepEs5PrototypeShape } from "./internal/inherit";
 
@@ -262,17 +262,17 @@ export class HTMLDrawer extends DrawerBase{
      */
     /** @internal */
     _drawTiles( tiledImage: $.TiledImage ): void {
-        const lastDrawn = tiledImage.getTilesToDraw().map(info => info.tile);
-        if (tiledImage.opacity === 0 || (lastDrawn.length === 0 && !tiledImage.placeholderFillStyle)) {
+        const tilesToDraw = tiledImage.getTilesToDraw();
+        if (tiledImage.opacity === 0 || (tilesToDraw.length === 0 && !tiledImage.placeholderFillStyle)) {
             return;
         }
 
         // Iterate over the tiles to draw, and draw them
-        for (let i = 0; i < lastDrawn.length; i++) {
-            const tile = lastDrawn[ i ];
+        for (let i = 0; i < tilesToDraw.length; i++) {
+            const tile = tilesToDraw[ i ].tile;
             this._drawTile( tile );
 
-            if( this.viewer ){
+            if (this.viewer && this.viewer.numberOfHandlers('tile-drawn')) {
                 /**
                  * Raised when a tile is drawn to the canvas. Only valid for
                  * context2d and html drawers.

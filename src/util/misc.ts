@@ -86,8 +86,8 @@
 // now and indexOf replace themselves on their first call, trace on its first
 // call starts the interval that prints its log.
 
-import $ from "../internal/namespace.js";
-import type { WritableNamespace } from "../internal/namespace.js";
+import $ from "../internal/namespace";
+import type { WritableNamespace } from "../internal/namespace";
 
 const writable = $ as unknown as WritableNamespace;
 

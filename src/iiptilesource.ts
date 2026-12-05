@@ -33,7 +33,7 @@
  *
  */
 
-import $ from "./openseadragon.js";
+import $ from "./openseadragon";
 import { EventSource } from "./eventsource";
 import { TileSource, type ConfigureOptions, type TileSourceOptions } from "./tilesource";
 import { callAsFunction, mixInMissing } from "./internal/inherit";

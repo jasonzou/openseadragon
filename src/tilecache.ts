@@ -36,7 +36,7 @@
 // GPU texture, ...), so it stays `any`, as in the published types.
 /* eslint-disable @typescript-eslint/no-explicit-any -- cache data of any registered type */
 
-import $ from "./openseadragon.js";
+import $ from "./openseadragon";
 
 const DRAWER_INTERNAL_CACHE = Symbol("DRAWER_INTERNAL_CACHE");
 

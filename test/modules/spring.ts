@@ -112,6 +112,30 @@ describe("spring", function() {
         expect(spring.isAtTargetValue(), 'at target').toBe(true);
     });
 
+    test('update at rest skips the clock and springTo starts from now', function() {
+        const spring = new OpenSeadragon.Spring({ initial: 1, animationTime: 1, springStiffness: 5 });
+        let nowCalls = 0;
+        OpenSeadragon.now = function() {
+            nowCalls += 1;
+            return now;
+        };
+
+        now = 100;
+        expect(spring.update(), 'already at rest').toBe(false);
+        expect(nowCalls, 'idle update does not call now()').toBe(0);
+        expect(spring.current.time, 'current.time stays at construction time').toBe(0);
+
+        now = 500;
+        spring.springTo(3);
+        expect(spring.start.time, 'springTo stamps a fresh start.time').toBe(500);
+        expect(spring.target.time, 'target.time is start plus animationTime').toBe(1500);
+        expect(nowCalls, 'springTo reads now() once').toBe(1);
+
+        now = 1000;
+        expect(spring.update(), 'animating').toBe(true);
+        expect(nowCalls, 'animating update reads now()').toBe(2);
+    });
+
     test('shiftBy moves start and target, keeping the animation going', function() {
         const spring = new OpenSeadragon.Spring({ initial: 0, animationTime: 1, springStiffness: 0.000001 });
         spring.springTo(10);

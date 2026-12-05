@@ -31,7 +31,7 @@
  * NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
-import $ from "./openseadragon.js";
+import $ from "./openseadragon";
 import { DrawerBase, type DrawerConstructorParameters } from "./drawerbase";
 import { keepEs5PrototypeShape } from "./internal/inherit";
 
@@ -320,12 +320,13 @@ export class CanvasDrawer extends DrawerBase{
      */
     /** @internal */
     _drawTiles( tiledImage: $.TiledImage ): void {
-        const lastDrawn =  tiledImage.getTilesToDraw().map(info => info.tile);
-        if (tiledImage.opacity === 0 || (lastDrawn.length === 0 && !tiledImage.placeholderFillStyle)) {
+        // Keep DrawTileInfo[]; mapping to Tile[] every image every frame was pure GC.
+        const tilesToDraw = tiledImage.getTilesToDraw();
+        if (tiledImage.opacity === 0 || (tilesToDraw.length === 0 && !tiledImage.placeholderFillStyle)) {
             return;
         }
 
-        let tile = lastDrawn[0];
+        let tile: $.Tile | undefined = tilesToDraw[0] && tilesToDraw[0].tile;
         let useSketch;
 
         if (tile) {
@@ -341,7 +342,7 @@ export class CanvasDrawer extends DrawerBase{
         const zoom = this.viewport.getZoom(true);
         const imageZoom = tiledImage.viewportToImageZoom(zoom);
 
-        if (lastDrawn.length > 1 &&
+        if (tile && tilesToDraw.length > 1 &&
             imageZoom > tiledImage.smoothTileEdgesMinZoom &&
             !tiledImage.iOSDevice &&
             tiledImage.getRotation(true) % 360 === 0 ){ // TODO: support tile edge smoothing with tiled image rotation.
@@ -457,8 +458,8 @@ export class CanvasDrawer extends DrawerBase{
         }
 
         // Iterate over the tiles to draw, and draw them
-        for (let i = 0; i < lastDrawn.length; i++) {
-            tile = lastDrawn[ i ];
+        for (let i = 0; i < tilesToDraw.length; i++) {
+            tile = tilesToDraw[ i ].tile;
             this._drawTile( tile, tiledImage, useSketch, sketchScale,
                 sketchTranslate, shouldRoundPositionAndSize, tiledImage.source );
 
@@ -516,10 +517,14 @@ export class CanvasDrawer extends DrawerBase{
             }
         }
 
-        this._drawDebugInfo( tiledImage, lastDrawn );
-
-        // Fire tiled-image-drawn event.
-        this._raiseTiledImageDrawnEvent(tiledImage, lastDrawn);
+        // Tile[] only when debug mode or someone listens — avoid a per-image map otherwise.
+        const needTileArray = tiledImage.debugMode ||
+            (this.viewer && this.viewer.numberOfHandlers('tiled-image-drawn') > 0);
+        if (needTileArray) {
+            const lastDrawn = tilesToDraw.map(info => info.tile);
+            this._drawDebugInfo( tiledImage, lastDrawn );
+            this._raiseTiledImageDrawnEvent(tiledImage, lastDrawn);
+        }
     }
 
     /**

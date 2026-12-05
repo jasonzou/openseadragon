@@ -32,7 +32,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import $ from "./openseadragon.js";
+import $ from "./openseadragon";
 import type { Button } from "./button";
 
 /** Options of a {@link OpenSeadragon.ButtonGroup}; every option is copied onto the group. */

@@ -37,7 +37,7 @@
 // and their translation into pointer state changes for src/mousetracker/gestures.ts.
 // Imported by the facade, never listed in src/index.ts.
 
-import $ from "../openseadragon.js";
+import $ from "../openseadragon";
 import type { GesturePoint, MouseTracker } from "../mousetracker";
 import {
     type EventInfo, type TrackerState, dom, getIsPrimary, getMouseAbsolute, getMouseRelative,

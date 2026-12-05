@@ -8,7 +8,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import $ from "./openseadragon.js";
+import $ from "./openseadragon";
 
 // The published type is `OpenSeadragon.PriorityQueue.Node<K, V>`, a class
 // nested in the PriorityQueue namespace; this declares it, and the class

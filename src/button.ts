@@ -32,7 +32,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import $ from "./openseadragon.js";
+import $ from "./openseadragon";
 import { EventSource } from "./eventsource";
 import { keepEs5PrototypeShape } from "./internal/inherit";
 

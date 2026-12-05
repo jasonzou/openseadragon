@@ -37,7 +37,7 @@
 // An internal part of Viewer: imported by the facade and the other parts,
 // never listed in src/index.ts.
 
-import $ from "../openseadragon.js";
+import $ from "../openseadragon";
 
 /** The private state of a viewer. */
 export interface ViewerState {

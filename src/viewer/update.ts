@@ -38,7 +38,7 @@
 // draw) and the controls fade. An internal part of Viewer, never listed in
 // src/index.ts.
 
-import $ from "../openseadragon.js";
+import $ from "../openseadragon";
 import type { Viewer } from "../viewer";
 import { THIS, _getSafeElemSize } from "./state";
 

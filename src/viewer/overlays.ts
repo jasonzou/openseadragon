@@ -36,7 +36,7 @@
 // Overlay lookup for Viewer (src/viewer.ts). An internal part of Viewer,
 // never listed in src/index.ts.
 
-import $ from "../openseadragon.js";
+import $ from "../openseadragon";
 import type { Viewer } from "../viewer";
 
 /** An overlay, or the options of one, as addOverlay and the overlays option take them. */

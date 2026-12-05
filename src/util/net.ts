@@ -86,8 +86,8 @@
 // Attached to the namespace by src/openseadragon.ts, which also fills in the
 // URL parameters when it loads.
 
-import $ from "../internal/namespace.js";
-import type { WritableNamespace } from "../internal/namespace.js";
+import $ from "../internal/namespace";
+import type { WritableNamespace } from "../internal/namespace";
 
 const writable = $ as unknown as WritableNamespace;
 

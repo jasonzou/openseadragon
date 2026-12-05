@@ -46,7 +46,7 @@
 // decoder is tried (Safari decodes JPEG XL and TIFF), and the tile fails with
 // a message naming the cause if it cannot decode the format either.
 
-import $ from "../openseadragon.js";
+import $ from "../openseadragon";
 import { decodeWasmInWorker } from "../datatypeconverter";
 import { ImageOps } from "../imageops";
 import type { RawPixels } from "../imageops";

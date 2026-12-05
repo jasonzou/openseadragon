@@ -86,7 +86,7 @@
 // (in the order the members were always computed); they are functions here
 // so that order stays in one place.
 
-import $ from "../internal/namespace.js";
+import $ from "../internal/namespace";
 
 /**
  * True if the browser supports the HTML5 canvas element

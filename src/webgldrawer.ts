@@ -31,7 +31,7 @@
  * NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
-import $ from "./openseadragon.js";
+import $ from "./openseadragon";
 import { DrawerBase, type BaseDrawerOptions, type DrawerConstructorParameters } from "./drawerbase";
 import { keepEs5PrototypeShape } from "./internal/inherit";
 
@@ -1367,8 +1367,9 @@ export class WebGLDrawer extends DrawerBase{
             }
 
             // after drawing the first TiledImage, fire the tiled-image-drawn event (for testing)
-            if(tiledImageIndex === 0){
-                this._raiseTiledImageDrawnEvent(tiledImage, tilesToDraw.map(info=>info.tile));
+            if (tiledImageIndex === 0 && this.viewer &&
+                    this.viewer.numberOfHandlers('tiled-image-drawn') > 0) {
+                this._raiseTiledImageDrawnEvent(tiledImage, tilesToDraw.map(info => info.tile));
             }
         }
 
