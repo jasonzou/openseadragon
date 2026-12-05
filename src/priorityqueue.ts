@@ -53,7 +53,6 @@ export class PriorityQueue<K = any, V = any> {
      * @private
      * @internal
      */
-    // eslint-disable-next-line no-use-before-define -- a type reference, which the core rule cannot tell apart from a value
     nodes_: PriorityQueue.Node<K, V>[];
 
     constructor(optHeap: PriorityQueue<K, V> | undefined = undefined) {
@@ -126,7 +125,7 @@ export class PriorityQueue<K = any, V = any> {
         const rootNode = nodes[0];
         if (count <= 0) {
             return undefined;
-        } else if (count == 1) {  // eslint-disable-line
+        } else if (count == 1) {
             nodes.length = 0;
         } else {
             nodes[0] = nodes.pop() as PriorityQueue.Node<K, V>;
@@ -148,7 +147,7 @@ export class PriorityQueue<K = any, V = any> {
      */
     peek(): V | undefined {
         const nodes = this.nodes_;
-        if (nodes.length == 0) {  // eslint-disable-line
+        if (nodes.length == 0) {
             return undefined;
         }
         return nodes[0].value;
@@ -302,7 +301,7 @@ export class PriorityQueue<K = any, V = any> {
      * @return {boolean} Whether the heap contains the value.
      */
     containsValue(val: V): boolean {
-        return this.nodes_.some((node) => node.value == val);  // eslint-disable-line
+        return this.nodes_.some((node) => node.value == val);
     }
 
     /**
@@ -311,7 +310,7 @@ export class PriorityQueue<K = any, V = any> {
      * @return {boolean} Whether the heap contains the key.
      */
     containsKey(key: K): boolean {
-        return this.nodes_.some((node) => node.key == key);  // eslint-disable-line
+        return this.nodes_.some((node) => node.key == key);
     }
 
     /**

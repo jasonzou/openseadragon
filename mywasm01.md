@@ -110,6 +110,7 @@ will sit on.
    question (§12: this repo vs an `openseadragon-codecs` package) early since it constrains
    the workspace layout. Once third-party codec crates enter, add `cargo-deny`/`cargo audit`
    to the Rust checks — the JPEG 2000 decision in particular has licensing landmines.
+   (**Done 2026-12-05:** `rust/deny.toml`, optional step in `checkRust()`.)
 
 ## 6. Bottom line
 

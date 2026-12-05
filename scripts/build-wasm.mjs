@@ -108,8 +108,14 @@ export function copyWasm(outDir) {
     }
 }
 
-// Runs the Rust checks: formatting, clippy with warnings as errors, and the
-// unit tests on the host. Returns false (after a warning) without cargo.
+function hasCargoDeny() {
+    const result = spawnSync("cargo", ["deny", "--version"], { cwd: rustDir, stdio: "ignore" });
+    return !result.error && result.status === 0;
+}
+
+// Runs the Rust checks: formatting, clippy with warnings as errors, the host
+// unit tests, and (when cargo-deny is installed) `cargo deny check` against
+// rust/deny.toml. Returns false (after a warning) without cargo.
 export function checkRust() {
     if (process.env.OSD_SKIP_WASM === "1" || !hasCargo()) {
         console.warn("Rust checks skipped (no cargo, or OSD_SKIP_WASM=1).");
@@ -124,6 +130,17 @@ export function checkRust() {
         if (result.status !== 0) {
             throw new Error("cargo " + args[0] + " failed");
         }
+    }
+    // Optional: licences + advisories (covers cargo-audit). Skip with a warning
+    // when the tool is missing so contributors without it can still `npm test`.
+    if (hasCargoDeny()) {
+        const result = spawnSync("cargo", ["deny", "check"], { cwd: rustDir, stdio: "inherit" });
+        if (result.status !== 0) {
+            throw new Error("cargo deny check failed");
+        }
+    } else {
+        console.warn("cargo-deny not installed; licence/advisory check skipped. " +
+            "Install with: cargo install cargo-deny --locked");
     }
     return true;
 }

@@ -1416,9 +1416,8 @@ describe("viewport", function() {
         expect(positional.wrapHorizontal, 'config').toBe(true);
         expect(positional.getAspectRatio(), 'aspect').toBe(2);
 
-        // Pinned, not fixed: without a degrees option the rotation spring
-        // starts at Spring's fallback, 1 (the Viewer always passes degrees).
-        expect(positional.getRotation(), 'rotation without degrees').toBe(1);
+        // Without a degrees option, DEFAULT_SETTINGS.degrees (0) is used.
+        expect(positional.getRotation(), 'rotation without degrees').toBe(0);
     });
 
     test('keeps the ES5 runtime shape legacy code and plugins rely on', function() {

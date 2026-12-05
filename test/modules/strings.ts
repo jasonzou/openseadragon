@@ -13,6 +13,7 @@ describe("strings", function() {
 
     test("getStringWithPlaceholders", function() {
         expect(OpenSeadragon.getString("Errors.OpenFailed", "foo", "bar"), "String placeholder replacement").toBe("Unable to open foo: bar");
+        expect(OpenSeadragon.getString("Errors.IIIF"), "IIIF error message").toMatch(/IIIF/);
     });
 
     test("getString placeholders without an argument are emptied", function() {

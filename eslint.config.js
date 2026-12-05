@@ -24,13 +24,25 @@ module.exports = [
     js.configs.recommended,
     compat.configs["flat/recommended"],
     {
-        // ES5 sources that attach to the global OpenSeadragon namespace.
+        // Register @stylistic for every linted file so eslint-disable comments
+        // that name its rules resolve. The rules themselves are scoped below.
+        files: [
+            ...typescriptSources,
+            ...browserTestModules,
+            ...nodeModules,
+            ...nodeCommonJs,
+            "src/internal/namespace.js"
+        ],
         plugins: {
             "@stylistic": stylistic
-        },
+        }
+    },
+    {
+        // The only remaining JavaScript source: the callable namespace.
+        files: ["src/internal/namespace.js"],
         languageOptions: {
             ecmaVersion: 2015,
-            sourceType: "script",
+            sourceType: "module",
             globals: Object.assign({}, globals.browser, {
                 OpenSeadragon: "writable"
             })
@@ -108,14 +120,6 @@ module.exports = [
             "no-useless-assignment": ["off"]
         }
     },
-    {
-        // The callable namespace (src/internal/namespace.js) is an ES module
-        // exporting it.
-        files: ["src/internal/namespace.js"],
-        languageOptions: {
-            sourceType: "module"
-        }
-    },
     ...tseslint.configs.recommended.map(config => Object.assign({ files: [...typescriptSources, ...browserTestModules] }, config)),
     {
         files: [...typescriptSources, ...browserTestModules],
@@ -158,7 +162,9 @@ module.exports = [
             globals: Object.assign({}, globals.node)
         },
         rules: {
-            "compat/compat": "off"
+            "compat/compat": "off",
+            // Match the previous global setting so catch (error) placeholders stay valid.
+            "no-unused-vars": ["error", {"args": "none", "caughtErrors": "none"}]
         }
     },
     {

@@ -2,13 +2,12 @@
 
 Two documents in one file:
 
-1. **Part 1 — How to run and test.** Every command, checked against `package.json` and `scripts/` on 2026-12-03.
-2. **Part 2 — Migration plan: JavaScript → TypeScript + Rust/WebAssembly.** A proposal, not implemented yet. Its claims
-   were checked against the code on 2026-12-03; §13 lists the corrections made then.
+1. **Part 1 — How to run and test.** Commands checked against `package.json` and `scripts/` on 2026-12-05 (aligned with `AGENTS.md`).
+2. **Part 2 — Migration plan: JavaScript → TypeScript + Rust/WebAssembly.** Written as a proposal on 2026-12-03; **implemented** on `ts/types-to-src` (and related branches) by 2026-12-04. The phase tables below keep their historical "Done" notes. §14 records the 2026-12-05 audit and follow-up fixes.
 
-> **Test runner: Vitest (since 2026-12-03).** The suite in `test/modules/` is written with the native Vitest API
-> (`describe`/`test`/`expect`) and runs in headless Chromium. QUnit, Puppeteer, nyc, `test/test.html` and
-> `test/coverage.html` are gone; `npm test`, `npm run coverage` and CI all go through Vitest.
+> **Test runner: Vitest (since 2026-12-03).** The suite in `test/modules/` uses the native Vitest API
+> (`describe`/`test`/`expect`) in headless Chromium. QUnit, Puppeteer, nyc, `test/test.html` and
+> `test/coverage.html` are gone; `npm test`, `npm run coverage` and any CI go through Vitest.
 
 ---
 
@@ -23,12 +22,12 @@ Two documents in one file:
 | re-run tests while editing | `npm run test:watch` |
 | run one test file, or tests by name | `npx vitest run navigator`, `npx vitest run -t "zoom"` |
 | check everything before pushing (what CI runs) | `npm test` |
-| serve the demo pages | `npm run dev` → `http://localhost:8000/test/demo/basic.html` |
+| serve the demo pages | `npm run dev` → `http://localhost:8001/test/demo/basic.html` |
 | lint, type-check | `npm run lint`, `npm run typecheck` |
 
 ## Setup
 
-Requires Node `^22.13.0 || >=24`; CI uses 24.
+Requires Node `^22.13.0 || >=24`; CI (when present) uses 24. Rust is optional: without `cargo` (or with `OSD_SKIP_WASM=1`), the WebAssembly build and Rust checks skip with a warning, and tests that need `.wasm` modules skip with the reason in their names.
 
 ```bash
 npm install                           # also runs `prepare` -> `npm run build`, so build/openseadragon/ exists afterwards
@@ -38,12 +37,11 @@ npx playwright install chromium       # once: Vitest runs the tests in this brow
 ## Build
 
 ```bash
-npm run build          # build-wasm (rust/ -> wasm/, skipped without cargo) + vite build (bundles, minified copy, images) + node scripts/build-types.mjs (declarations)
+npm run build          # build-wasm (rust/ -> wasm/, skipped without cargo) + vite build (bundles, minified copy, images, wasm/) + node scripts/build-types.mjs (declarations)
 ```
 
 Output lands in `build/openseadragon/` (`openseadragon.js`, `openseadragon.min.js`, `openseadragon.d.ts`, `images/`, and `wasm/` where Rust is installed).
-`build` does not lint, type check or test. `npm test`, `npm run dev` and `npm run coverage` call Vite's `build()`
-directly; they never run `npm run build`.
+`build` does not lint, type check or test. `npm test`, `npm run dev` and `npm run coverage` call `buildWasm()` and Vite's `build()` themselves; they never run `npm run build`.
 
 ## Run (dev server)
 
@@ -51,10 +49,10 @@ directly; they never run `npm run build`.
 npm run dev
 ```
 
-Serves the repository at `http://localhost:8000` and rebuilds `build/openseadragon/` when a source file changes
+Serves the repository at `http://localhost:8001` and rebuilds `build/openseadragon/` when a source file changes
 (the declarations are not rebuilt). Pages must be served, not opened via `file://`.
 
-- Demo: `http://localhost:8000/test/demo/basic.html` (other demos under `/test/demo/`)
+- Demo: `http://localhost:8001/test/demo/basic.html` (other demos under `/test/demo/`)
 
 ## Test with Vitest
 
@@ -72,13 +70,12 @@ npx vitest run --browser.headless=false     # watch the browser window (needs a 
 - The tests import `src/` directly, through the same Vite plugins as the build, so source changes need no rebuild.
   They do need a build once: the navigation images come from `build/openseadragon/images/`, and
   `test/modules/bundle.ts` tests the published `build/openseadragon/openseadragon.min.js` (loaded in an iframe).
-- `vitest.config.mjs` sets a 10 s limit per test (`testTimeout`), a 1024x768 viewport and port 8000.
-- Measured on 2026-12-03 after the conversion: 44 files, 514 tests, about 40 s.
+- `vitest.config.mjs` sets a 10 s limit per test (`testTimeout`), a 1024x768 viewport and **port 8001**.
 
-### Port 8000
+### Port 8001
 
-The IIIF fixtures under `test/data/` hard-code `http://localhost:8000`, so Vitest serves the tests on that port
-(`api.port`, `strictPort`). It stops at once with `Port 8000 is already in use` if anything else listens there. Stop
+The IIIF fixtures under `test/data/` hard-code `http://localhost:8001`, so Vitest serves the tests on that port
+(`api.port`, `strictPort`). It stops at once with `Port 8001 is already in use` if anything else listens there. Stop
 `npm run dev`, `npm test` and any other test run first: they cannot run side by side.
 
 ## `npm test` (what CI runs)
@@ -86,21 +83,24 @@ The IIIF fixtures under `test/data/` hard-code `http://localhost:8000`, so Vites
 `npm test` = `node scripts/test.mjs`, which runs in order:
 
 1. `eslint`
-2. `tsc --noEmit -p tsconfig.json` (type check)
-3. `vite build`
-4. type declarations build
-5. Vitest, the whole suite (`vitest run`)
-6. dts checks (`tsc -p tsconfig.dts.json` + `tsd`); the `tsd` step alone takes minutes
+2. script tests (`node --test scripts/build-types.test.mjs`)
+3. namespace aliases up to date (`build-types.mjs --check-aliases`)
+4. `tsc --noEmit -p tsconfig.json` (src) and `tsc -p tsconfig.test.json` (tests)
+5. Rust checks (`cargo fmt --check`, `clippy -D warnings`, `cargo test`; skipped without cargo)
+6. WebAssembly build (`buildWasm()`)
+7. `vite build` + type declarations
+8. bundle size (`scripts/check-bundle-size.js`, the `package.json` limits)
+9. Vitest, the whole suite (`vitest run`)
+10. dts checks (`tsc -p tsconfig.dts.json` + `tsd`)
 
 ```bash
 npm test                                   # everything
-npm test -- --module="navigator"           # step 5 limited to one top-level describe() block
+npm test -- --module="navigator"           # Vitest limited to one top-level describe() block
 ```
 
 The `--module` value is a top-level `describe()` name, case-sensitive: `navigator`, `Drawer-webgl`, `Multi-Image-canvas`,
 `TileCache`, … A name that matches no test fails the run. The other steps, including the dts checks, always run in full,
-so iterate with `npx vitest run` and run `npm test` before pushing. CI (`.github/workflows/prs.yml`) installs Playwright
-Chromium and runs `npm test` on Node 24 with a 10-minute job limit.
+so iterate with `npx vitest run` and run `npm test` before pushing.
 
 ## Coverage
 
@@ -119,9 +119,10 @@ Builds, then runs Vitest with Istanbul coverage (`@vitest/coverage-istanbul`, `t
 | `npm run lint` | ESLint on `src`, `scripts`, `test/vitest`, `vite.config.mjs`, `vitest.config.mjs`. `test/modules` and `test/helpers` are not linted (the test type check covers them). |
 | `npm run typecheck` | `tsc --noEmit -p tsconfig.json` (src), then `tsc -p tsconfig.test.json` (the tests, see "Test types" below) |
 | `npm run dts` | `dts:check` + `dts:smoke` (type declaration tests; needs a prior build, takes minutes) |
-| `npm run bundlesize` | Enforce the limits in `package.json` `bundlesize` (needs a prior build; 100 kB gzipped / 400 kB raw; `osd_core.wasm` 60 kB gzipped, skipped when not built) |
+| `npm run bundlesize` | Enforce the limits in `package.json` `bundlesize` (needs a prior build; 100 kB gzipped / 400 kB raw; wasm modules optional when not built) |
 | `npm run build:wasm` | Build the WebAssembly modules from `rust/` (one warning and nothing else without `cargo`) |
 | `npm run test:rust` | `cargo fmt --check`, `clippy -D warnings`, `cargo test` in `rust/` (also run by `npm test`) |
+| `npm run types:aliases` | Regenerate `types/index.d.ts` after an export change |
 | `npm run bundlesize:visualize` | Explore what makes up the minified bundle |
 | `npm run audit-dts` | Heuristic JS-vs-`.d.ts` diff (not part of `test` or CI) |
 | `npm run package` | Grunt: zip/tar.gz into `build/releases/` |
@@ -163,20 +164,16 @@ The tests are TypeScript. Vitest only strips the types; `tsc -p tsconfig.test.js
 - The config is `strict` except `noImplicitAny` and `strictNullChecks`: tests build ad-hoc mocks and event payloads,
   pass `null` on purpose and look up fixtures that are known to exist.
 - `test/types/openseadragon.d.ts` augments the namespace with what tests reach but `types/index.d.ts` does not declare:
-  internals (`Tile._caches`, `TileCache._cachesLoaded`, …), statics (`MouseTracker.subscribeEvents`, `Placement.properties`),
-  namespace utilities (`$.console`, `$.type`, …) and classes the tests register (`TestCacheDrawer`, …). It is never
-  published. Public members listed there should eventually move to `types/index.d.ts`.
-- Where a call is valid JavaScript but `types/index.d.ts` rejects it (optional arguments declared as required, legacy
-  signatures), the line carries `// @ts-expect-error -- types/index.d.ts: <what is missing>`. Fixing the declaration
-  makes that directive "unused", which fails the check, so the comment gets removed at the same time. Inputs that are
-  invalid on purpose are marked the same way, with the reason.
+  internals, statics, namespace utilities and classes the tests register. It is never published.
+- Where a call is valid JavaScript but `types/index.d.ts` rejects it, the line carries
+  `// @ts-expect-error -- types/index.d.ts: <what is missing>`. Inputs that are invalid on purpose are marked the same way.
 - Stand-in objects are cast once where they are made (`asTile({...})`, `{} as OpenSeadragon.ImageJob`), not at each use.
 
 ## Troubleshooting
 
 | Symptom | Cause and fix |
 | --- | --- |
-| `Port 8000 is already in use` | Another dev server or test run is active. Stop it (see "Port 8000"). |
+| `Port 8001 is already in use` | Another dev server or test run is active. Stop it (see "Port 8001"). |
 | `browserType.launch: Executable doesn't exist at .../ms-playwright/...` | Run `npx playwright install chromium`. |
 | `Test timed out in 10000ms` | The per-test limit in `vitest.config.mjs`; usually an event callback that never fired, or a `done()` that is never called. |
 | `no tests matched --module="…"` | The value must be a top-level `describe()` name, with the same case. |
@@ -186,9 +183,9 @@ The tests are TypeScript. Vitest only strips the types; `tsc -p tsconfig.test.js
 
 # Migration plan: JavaScript → TypeScript + Rust/WebAssembly
 
-_Written 2026-12-03, from the code as it is on `master` plus the uncommitted Vite/TS migration work. Line counts, file names and function names below come from the code. Numbers marked **(target)** are proposals to agree on, not measurements._
+_Written 2026-12-03 as a proposal. **Status (2026-12-05):** implemented — TypeScript phases 0–8, WASM W0–W2, and W3 profiled as no-go. Only `src/internal/namespace.js` remains JavaScript in the bundle path; `types/index.d.ts` is generated. See §14 for the audit and follow-up fixes. The phase tables below keep their historical Done notes from the conversion PRs._
 
-_Checked against the working tree later the same day; §13 lists every correction made then. Test-runner wording: the suite was converted from QUnit to native Vitest the same day, so "add a test module" below means a file in `test/modules/` with a Vitest `describe` block, found automatically. The `test.html`/`coverage.html` listings no longer apply; `npm test -- --module=<describe name>` does (see Part 1)._
+_Checked against the working tree on 2026-12-03; §13 lists every correction made then. Test-runner wording: the suite was converted from QUnit to native Vitest the same day. `npm test -- --module=<describe name>` selects Vitest only (see Part 1)._
 
 ## 0. Summary
 
@@ -549,7 +546,7 @@ Each row is one PR unless marked "group".
 | PR | Module | Notes |
 | --- | --- | --- |
 | T8.1 | `openseadragon.js` → `openseadragon.ts` | Callable namespace (`function OpenSeadragon(options)` must stay callable without `new`), `DEFAULT_SETTINGS`, utilities, `$.Promise`, `$.makeAjaxRequest`, browser detection. Split utilities into `src/util/*.ts` mixed in with §4.5. Keep it the **only** default export of `src/index.ts`. **Tests first 2026-12-04, branch `tests/namespace` (on `ts/viewer`):** coverage was 60.8% lines / 52.1% branches, now **73.5% / 65.4%**. New `test/modules/namespace.ts` (suite `Namespace`, 25 tests). The self-replacing utilities (`now`, `indexOf`, `getMousePosition`, `getWindowSize`, `getCssPropertyWithVendorPrefix`, `trace`) are kept as loaded and driven through each branch, with stubs for the missing-API fallbacks (`Date.now`, `Array.prototype.indexOf`); the tests also cover the type helpers, `pointInElement`, `setElementOpacity`/`setElementTouchAction` (IE branches through stub elements), `normalizeEventListenerOptions` without options support, image formats, `parseXml`/`parseJSON`, the version template, the callable namespace and `Browser`. What stays uncovered can't run in Chromium: the `Promise` fallback class (41 statements), the non-Chrome browser detection (19), the `requestAnimationFrame` fallback (26) and the `attachEvent` paths. The conversion should make those testable the way `fullscreen` was (an `@internal` function taking its environment). Gaps in `types/index.d.ts` pinned with `@ts-expect-error`: `isWindow` is undeclared and `normalizeEventListenerOptions`'s argument is optional; `isEmptyObject`, `trace` and `createFromDZI` are undeclared too (reached through a cast). Suite 782 tests, 1 failure (`pageScroll`, pre-existing). **Converted 2026-12-04, branch `ts/namespace` (on `tests/namespace`), first of two PRs:** the runtime is TypeScript; the declarations stay hand-written for the second PR. *Layout:* `src/openseadragon.ts` keeps the `@namespace`/`Options` JSDoc and the version placeholders, attaches every member in the original order (computing `supportsCanvas`, `pixelDensityRatio`, `addEvent`/`removeEvent`, `Browser`, the URL parameters, `requestAnimationFrame` and `Promise` once, from the members before them), and re-exports the namespace. The utilities are split by concern into `src/util/` (`types` with `extend`, `support`, `settings`, `dom`, `events`, `net`, `misc`, `browser`, `promise`), imported only by `src/openseadragon.ts` and never listed in `src/index.ts`. **The callable function itself stays JavaScript:** `src/internal/namespace.js` (the original five lines) with `src/internal/namespace.d.ts` next to it, which is the former `src/openseadragon.d.ts` bridge (namespace type from `types/index.d.ts` plus the private members). A TypeScript module cannot export the namespace both as a value and as the namespace of the types (`$.Point`, `$.Options`) that every converted module uses (checked: two `default` exports are rejected), and a `.ts` file shadows a `.d.ts` of the same name; the JS/`.d.ts` pair is the existing mechanism, and T8.2 replaces it with generated declarations. `src/util/*` import the namespace from there, so there is no import cycle; they read it only at call time, and still call each other through it, so replaced members are honoured. The self-replacing utilities (`now`, `getMousePosition`, …) write through a `writable` view (the declaration makes namespace functions read-only). *Testable now:* browser detection (`detectBrowser(browser, env)`), the URL parameters, the console fallback, the `requestAnimationFrame` stand-in and the synchronous `Promise` stand-in (`SyncPromise`) take their environment; 11 new tests drive every branch (`Namespace` suite: 36 tests). Coverage of `src/util/` 88.3% lines / 76.7% branches (the file was at 73.5% / 65.4%); what remains is the IE event and scroll fallbacks. *Runtime:* behaviour is kept to the letter (the always-true `options !== null || options !== undefined` in `extend`, `isWindow` returning the falsy argument itself), with three differences: `extend` and `delegate` take rest parameters instead of reading `arguments` (same values), the `Promise` stand-in is an ES5-lowered class named `SyncPromise` (was an anonymous native class), and the URL parameters are read after browser detection rather than in its middle (only the order of two console errors on IE could change). *Checks:* the members object is checked against the declaration's names only (`satisfies`): with the declared types, eight hand-written signatures are wrong and are left for the second PR — `DEFAULT_SETTINGS` (its `null`s are not valid `Options`), `SUBPIXEL_ROUNDING_OCCURRENCES` (declared as a class), `getMousePosition`/`cancelEvent`/`eventIsCanceled`/`stopEvent` (typed with `OSDEvent`, they take DOM events), `normalizeEventListenerOptions` (declared to return `string`) and `getUrlParameter` (returns `null` too). `isWindow`, `isEmptyObject`, `trace`, `createFromDZI`, `getUrlProtocol` and `createAjaxRequest` joined the private members (the test-only `getUrlProtocol` went); the `@ts-expect-error`s for `isWindow` are gone. *Tooling:* `vite.config.mjs`'s template plugin targets `src/openseadragon.ts`; ESLint's ES-module override moved to `src/internal/namespace.js`; `scripts/audit-dts.js` reads `writable.x = …` and a `satisfies`-wrapped literal, so it reports what it did before (the private members as missing). **No public type changes.** Suite 793 tests, 1 failure (`pageScroll`, pre-existing). `openseadragon.min.js` 383.86 → **384.66 kB raw** / 96.27 → **95.75 kB gzipped** (`npm run bundlesize`). **Declarations 2026-12-04, branch `ts/namespace-types` (on `ts/namespace`), T8.1b:** the 43 hand-written utility declarations in `types/index.d.ts` are replaced by aliases of the `src/util/*` exports (one import per module), so the published declarations are generated from the sources. `BROWSERS` and `SUBPIXEL_ROUNDING_OCCURRENCES` moved to `src/util/enums.ts` as `as const` objects with a union type (the `Placement` pattern; left unfrozen as before). Internals are `@internal`: the `detect*` support probes, `selectAddEvent`/`selectRemoveEvent`, `parseUrlParameters`, `getUrlProtocol`, `createAjaxRequest`. `makeAjaxRequest` has two overloads, the options object and the deprecated `(url, onSuccess, onError)`, each with its JSDoc block. `build-types.mjs` also drops the `$.` qualifier of a namespace imported from `internal/namespace` (the `src/util/` modules), with a script test. The members check in `src/openseadragon.ts` is now `satisfies Partial<Namespace>` on the full types, except `DEFAULT_SETTINGS`, which stays hand-written (`Options`) until T8.2: its `null` defaults are not valid `Options`. Also still hand-written: `Browser`, `version`, the `supports*` constants, `pixelDensityRatio`, `addEvent`/`removeEvent`. The bridge keeps only what is still private (`console`, `supportsAsync`, `Promise`, `requestAnimationFrame`/`cancelAnimationFrame`, `_viewers`, `determineDrawer`, `getUrlProtocol`, `createAjaxRequest`, `prepareWasm`). **Public type changes (changelog):** `BROWSERS` and `SUBPIXEL_ROUNDING_OCCURRENCES` are value objects plus a union of their values (were a TS `enum` and a class; `OpenSeadragon.BROWSERS.CHROME` as a *type* no longer compiles, use `typeof OpenSeadragon.BROWSERS.CHROME`). `getMousePosition` takes a `MousePositionEvent` (new: `pageX`/`pageY`/`clientX`/`clientY`), `cancelEvent`/`eventIsCanceled`/`stopEvent` take a DOM `Event` (were an optional `OSDEvent`). `normalizeEventListenerOptions`'s options are optional and it returns `boolean | AddEventListenerOptions`. `getUrlParameter` returns `string | null`, `makeTransparentImage` returns `HTMLImageElement`, and `makeAjaxRequest` gains the deprecated positional overload. `AjaxRequestOptions`, `JsonpOptions` and `EventListenerOptionsArgument` are new named types. Newly published: `isFunction` (a type guard), `isArray`, `type`, `isPlainObject`, `isWindow`, `isEmptyObject`, `isCanvasTainted`, `trace`, `createFromDZI` (`never`). `getViewer`, `indexOf` and `trace` declare the `this` they use (the namespace), as the JavaScript did. *Tests:* the `@ts-expect-error`s for the legacy `makeAjaxRequest` form and the optional `normalizeEventListenerOptions` argument are gone; the two `makeAjaxRequest` mocks cast to the declared type (they answer with a stand-in, not an `XMLHttpRequest`). `test-dts` covers every changed and newly published member. Suite 799 tests, 1 failure (`pageScroll`, pre-existing); `audit-dts` lists only the private members. `openseadragon.min.js` **384.65 kB raw / 95.76 kB gzipped** (no runtime change). |
-| T8.2 | Clean-up | Remove the `osd:legacy-namespace` bridge and the template-variable plugin if unused, `src/openseadragon.d.ts`, and the hand-written `types/index.d.ts` (`build-types.mjs` then only bundles generated output). Remove the legacy-JS ESLint block. `npm run audit-dts` should report nothing. Update AGENTS.md/CLAUDE.md "Migrating a module" sections. **First step (T8.2a) 2026-12-04, branch `ts/types-to-src` (on `ts/namespace-types`): no hand-written declarations left.** The ~900 lines still written by hand in `types/index.d.ts` moved, unchanged apart from the fixes below, into type-only TypeScript modules in `src/types/` (`options.ts`: `Options`, `GestureSettings`, `NavImages`, `DrawerType`/`DrawerConstructor`/`DrawerOptions`, `ImageOptions`/`TileSourceSpecifier`/`SimpleImageOptions`, `Issue`; `events.ts`: the five event maps, `OSDEvent` and the 74 payload interfaces; `mousetracker-events.ts`: `MouseTrackerOptions` and the handler payloads, `PointerType`, `EventPhase`, `WheelDeltaMode`; `namespace.ts`: `declare`d members that `src/openseadragon.ts` computes at load — `Browser`, `version`, the `supports*` constants, `pixelDensityRatio`, `addEvent`/`removeEvent` — held to the values by the members check). They are aliased like any source, so `types/index.d.ts` is now only imports, alias lines and the callable function, which is what T8.2b can generate. Done with a script over the TypeScript AST (it also added the `import type`s each module needs); the four empty `interface X extends …Event {}` stay interfaces (merging), with a lint exception. `DEFAULT_SETTINGS` is now the real object, annotated `Options` in `src/util/settings.ts`, and the members check in `src/openseadragon.ts` is a plain `satisfies Partial<Namespace>`. **Public type changes (changelog):** the 20 options whose default is `null` accept `null` (`tileSources`, `xmlPath`, `minZoomLevel`/`maxZoomLevel`, `navigationControlAnchor`/`sequenceControlAnchor`, `navigatorElement`/`Id`/`Position`/`Top`/`Left`/`Height`/`Width`/`Drawer`, `compositeOperation`, `placeholderFillStyle`, `subPixelRoundingForTransparency`, `referenceStripElement`/`Height`/`Width`), as do `ImageOptions.compositeOperation`/`placeholderFillStyle` and `TiledImageInitOptions.placeholderFillStyle`; `tileHost` (in `DEFAULT_SETTINGS`, read nowhere) is declared, `@deprecated`. Suite 799 tests, 1 failure (`pageScroll`, pre-existing); bundle unchanged (384.65 kB raw / 95.76 kB gzipped). **Second step (T8.2b), same branch: `types/index.d.ts` is generated.** Option 1 of two (the other, rewriting the ~1,000 `$.X` type references as direct `import type`s and dropping the file, was judged too invasive). `scripts/build-types.mjs --aliases` (`npm run types:aliases`) writes it from the exports of the published modules — those `src/index.ts` lists, the `src/util/` modules `src/openseadragon.ts` imports, and `src/types/*.ts` — minus the `@internal` ones, plus the callable function; one block per module, marked `// src/x.ts`. `--check-aliases` runs in `npm test` before the type checks (step "namespace aliases"), and `buildTypes()` checks too, so a stale file fails with the command to run. `export { … }`/`export … from`/`export default` in a published module are refused. Generating it surfaced two differences from the hand-kept list: `src/util/browser.ts` and `src/util/promise.ts` were imported but deliberately unaliased, so their exports are now `@internal`; `TSpringObj` gains an alias (it was already published, as every export of an aliased source is). The published `openseadragon.d.ts` has the same declarations (compared sorted; the order follows the modules now), and no longer carries the alias file's comments. The `osd:legacy-namespace` Vite plugin is removed: nothing went through it (the bundle is byte-identical). Still to do for T8.2: the ESLint block for legacy scripts (it has no `files` pattern and `src/profiler.js` is still tracked; it goes with the profiler conversion another agent is doing). Script tests 14 (3 new: alias kinds, refused re-exports, the published module list). Suite 799 tests, 1 failure (`pageScroll`, pre-existing; one run also timed out `Drawer-html` › "clears the tile flip", which passed 3/3 alone and 43/43 for the module). |
+| T8.2 | Clean-up | Remove the `osd:legacy-namespace` bridge and the template-variable plugin if unused, `src/openseadragon.d.ts`, and the hand-written `types/index.d.ts` (`build-types.mjs` then only bundles generated output). Remove the legacy-JS ESLint block. `npm run audit-dts` should report nothing. Update AGENTS.md/CLAUDE.md "Migrating a module" sections. **First step (T8.2a) 2026-12-04, branch `ts/types-to-src` (on `ts/namespace-types`): no hand-written declarations left.** The ~900 lines still written by hand in `types/index.d.ts` moved, unchanged apart from the fixes below, into type-only TypeScript modules in `src/types/` (`options.ts`: `Options`, `GestureSettings`, `NavImages`, `DrawerType`/`DrawerConstructor`/`DrawerOptions`, `ImageOptions`/`TileSourceSpecifier`/`SimpleImageOptions`, `Issue`; `events.ts`: the five event maps, `OSDEvent` and the 74 payload interfaces; `mousetracker-events.ts`: `MouseTrackerOptions` and the handler payloads, `PointerType`, `EventPhase`, `WheelDeltaMode`; `namespace.ts`: `declare`d members that `src/openseadragon.ts` computes at load — `Browser`, `version`, the `supports*` constants, `pixelDensityRatio`, `addEvent`/`removeEvent` — held to the values by the members check). They are aliased like any source, so `types/index.d.ts` is now only imports, alias lines and the callable function, which is what T8.2b can generate. Done with a script over the TypeScript AST (it also added the `import type`s each module needs); the four empty `interface X extends …Event {}` stay interfaces (merging), with a lint exception. `DEFAULT_SETTINGS` is now the real object, annotated `Options` in `src/util/settings.ts`, and the members check in `src/openseadragon.ts` is a plain `satisfies Partial<Namespace>`. **Public type changes (changelog):** the 20 options whose default is `null` accept `null` (`tileSources`, `xmlPath`, `minZoomLevel`/`maxZoomLevel`, `navigationControlAnchor`/`sequenceControlAnchor`, `navigatorElement`/`Id`/`Position`/`Top`/`Left`/`Height`/`Width`/`Drawer`, `compositeOperation`, `placeholderFillStyle`, `subPixelRoundingForTransparency`, `referenceStripElement`/`Height`/`Width`), as do `ImageOptions.compositeOperation`/`placeholderFillStyle` and `TiledImageInitOptions.placeholderFillStyle`; `tileHost` (in `DEFAULT_SETTINGS`, read nowhere) is declared, `@deprecated`. Suite 799 tests, 1 failure (`pageScroll`, pre-existing); bundle unchanged (384.65 kB raw / 95.76 kB gzipped). **Second step (T8.2b), same branch: `types/index.d.ts` is generated.** Option 1 of two (the other, rewriting the ~1,000 `$.X` type references as direct `import type`s and dropping the file, was judged too invasive). `scripts/build-types.mjs --aliases` (`npm run types:aliases`) writes it from the exports of the published modules — those `src/index.ts` lists, the `src/util/` modules `src/openseadragon.ts` imports, and `src/types/*.ts` — minus the `@internal` ones, plus the callable function; one block per module, marked `// src/x.ts`. `--check-aliases` runs in `npm test` before the type checks (step "namespace aliases"), and `buildTypes()` checks too, so a stale file fails with the command to run. `export { … }`/`export … from`/`export default` in a published module are refused. Generating it surfaced two differences from the hand-kept list: `src/util/browser.ts` and `src/util/promise.ts` were imported but deliberately unaliased, so their exports are now `@internal`; `TSpringObj` gains an alias (it was already published, as every export of an aliased source is). The published `openseadragon.d.ts` has the same declarations (compared sorted; the order follows the modules now), and no longer carries the alias file's comments. The `osd:legacy-namespace` Vite plugin is removed: nothing went through it (the bundle is byte-identical). **T8.2 ESLint leftover done 2026-12-05:** the legacy-script rule block is scoped to `src/internal/namespace.js` only; `src/profiler.ts` is TypeScript and still unlisted. Obsolete `eslint-disable` comments for the old global rules were removed. Script tests 14 (3 new: alias kinds, refused re-exports, the published module list). Suite 799 tests, 1 failure (`pageScroll`, pre-existing; one run also timed out `Drawer-html` › "clears the tile flip", which passed 3/3 alone and 43/43 for the module). |
 
 **Definition of done (TS):** no `src/*.js` in `src/index.ts`; `types/index.d.ts` gone; `test-dts` passes against generated declarations only; bundle gzip size ≤ baseline + 3% **(target)**; same test count or more.
 
@@ -653,7 +650,7 @@ test/data/codecs/            # small .jxl/.tif/.jp2 tiles + expected RGBA hashes
 
 ## 7. Rust/WASM: steps
 
-Steps after W0 start with a profile (`src/profiler.js` exists but isn't in the build; load it in a dev page, or use browser DevTools performance traces) and go ahead only if the gain is real.
+Steps after W0 start with a profile (`src/profiler.ts` exists but isn't in the build; load it in a dev page, or use browser DevTools performance traces) and go ahead only if the gain is real.
 
 ### W0. Infrastructure (alongside TS phase 1)
 Tasks:
@@ -683,7 +680,7 @@ Tasks:
 - The conventions are written down in `rust/osd-abi/src/lib.rs` (input, output ownership, growth, errors, no panics, versions); `ABI_VERSION` stays 1 (only exports were added).
 - Sizes are a step of `npm test` (`scripts/check-bundle-size.js` after the build).
 - Worker path: `DecodeWasmRequest` in `src/workers/protocol.ts` carries the compiled module; the worker instantiates once per codec and drops the instance on a trap. A trap on the main thread drops the module from the loader (`dropModule`).
-- Not done: `cargo-deny`/`cargo audit` (needs the tools installed; licences checked by hand: `jxl` (jxl-rs) BSD-3-Clause, `hayro-jpeg2000` MIT/Apache-2.0, `tiff` MIT).
+- `cargo-deny` is wired: `rust/deny.toml` (licences + advisories; covers cargo-audit) runs from `checkRust()` / `npm run test:rust` / `npm test` when `cargo-deny` is on `PATH`. Without it, those steps print one warning and continue. Hand-checked codecs remain: `jxl` BSD-3-Clause, `hayro-jpeg2000` MIT/Apache-2.0, `tiff` MIT.
 
 ### W1. Codecs in the decode worker (after TS phase 4)
 
@@ -912,3 +909,41 @@ Every row was checked against the working tree before the change. "Was" quotes t
 | 9.2 | "Extend `check-bundle-size.js` to read a list of `{ path, gzip, raw }` entries" | The list already exists (`path`, `maxSize`, `compression`). Only new entries and the PR comment need work. |
 
 Checked and left unchanged: all 39 line counts; the other 10 style entries that were sampled; the 8 `EventSource` mixin sites; `downloadTileStart`, `context.finish`, `"rasterBlob"`, `$.converter.learn` and `learnDestroy`; the single `getImageData` in core; the demo pages; `timeout-minutes: 10`; the missing `.wasm` MIME type; `enum Placement`; the `build-types.mjs` alias pair.
+
+---
+
+## 14. Status on 2026-12-05 (audit + fixes)
+
+Checked on branch `ts/types-to-src`. Part 1 and `AGENTS.md` were brought in line with the tree the same day.
+
+### Implementation vs Part 2
+
+| Track | Status |
+| --- | --- |
+| TypeScript phases 0–8 | **Done.** Published modules are TypeScript; `types/index.d.ts` is generated (`npm run types:aliases`). |
+| WASM W0–W2 | **Done.** `osd_core` / `osd_jxl` / `osd_jp2` / `osd_tiff`; `ImageOps` public; `wasm: "auto"`. |
+| WASM W3 | **No-go** (profiled); the TS `computeVisibleTiles` extraction stays. |
+| Remaining JS | `src/internal/namespace.js` only. `src/profiler.ts` is TypeScript, unlisted in `src/index.ts`. |
+
+### Fixes applied 2026-12-05
+
+| Item | Change |
+| --- | --- |
+| `Errors.IIIF` | Added to the string table (`src/strings.ts`). |
+| `ButtonGroup.destroy` with `options.group` | Skips `removeChild` when the button was never appended. |
+| `ReferenceStrip` with `id` / element | Resolves via `$.getElement`; missing id throws a clear error. |
+| Viewport without `degrees` | Rotation spring uses `this.initialDegrees` (default 0), not an undefined settings field. |
+| Emulated pointer capture | `pointerup` always calls `releasePointer`, so document listeners are removed even when the event target is not the tracked element. |
+| ESLint legacy block | Scoped to `src/internal/namespace.js` only (T8.2 leftover). |
+| Docs | Part 1 port **8001**, full `npm test` pipeline; `AGENTS.md` migration-complete wording and `profiler.ts`. |
+| IIIF `maxLevel` without scale factors | Uses log₂ (`Math.log(x) * Math.LOG2E`) instead of ln. Tile URL levels for a 2000-wide source shift by +3 (maxLevel 8 → 11); tests remapped. |
+| `Tile` constructor with `context2D` | Initialises `_caches` / keys before the deprecated setter; without an owner the setter keeps a standalone `CacheRecord` and marks the tile loaded. |
+| `cargo-deny` | `rust/deny.toml`; optional step in `checkRust()` when `cargo-deny` is installed (advisories cover cargo-audit). |
+
+### Left as deliberate quirks
+
+| Item | Why |
+| --- | --- |
+| §2.5 perf-page baselines | Still need a person on real hardware. |
+| W1 on Firefox | Codecs verified in Chromium only. |
+| GitHub Actions workflows | Absent in this checkout; `npm test` is the gate. |

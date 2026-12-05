@@ -493,7 +493,6 @@ export class MouseTracker {
          * @memberof OpenSeadragon.MouseTracker#
          */
         this.dblClickDistThreshold = opts.dblClickDistThreshold || $.DEFAULT_SETTINGS.dblClickDistThreshold as number;
-        /*eslint-disable @stylistic/no-multi-spaces*/
         this.userData              = opts.userData          || null;
         this.stopDelay             = opts.stopDelay         || 50;
 
@@ -521,7 +520,6 @@ export class MouseTracker {
         this.keyHandler               = opts.keyHandler               || null;
         this.focusHandler             = opts.focusHandler             || null;
         this.blurHandler              = opts.blurHandler              || null;
-        /*eslint-enable @stylistic/no-multi-spaces*/
 
         /**
          * If true, a single touch contact is left to the browser (not captured / preventDefault'd)

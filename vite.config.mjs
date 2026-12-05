@@ -276,7 +276,6 @@ function minify() {
             }
             const { minify: terserMinify } = await import("terser");
             const result = await terserMinify(entry.code, {
-                // eslint-disable-next-line camelcase
                 compress: { sequences: false, join_vars: false },
                 format: { comments: false },
                 sourceMap: {

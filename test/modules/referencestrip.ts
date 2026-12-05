@@ -329,11 +329,30 @@ describe('ReferenceStrip', function() {
         expect(viewer.referenceStrip, 'not the old one').not.toBe(strip);
     });
 
-    test('pinned: an id without an element throws (referenceStripElement)', function() {
+    test('an id resolves an existing element; a missing id throws', function() {
         makeStrip();
-        // The constructor only creates the element when no id is given, then
-        // sets its tabIndex: with an id it has none.
-        expect(() => new OpenSeadragon.ReferenceStrip({ id: 'given', viewer }), 'throws').toThrow(TypeError);
+        const host = document.createElement('div');
+        host.id = 'given-strip';
+        document.getElementById('test-fixture').appendChild(host);
+
+        const strip = new OpenSeadragon.ReferenceStrip({ id: 'given-strip', viewer });
+        expect(strip.element, 'resolved').toBe(host);
+        expect(host.tabIndex, 'focusable').toBe(0);
+        strip.destroy();
+
+        expect(() => new OpenSeadragon.ReferenceStrip({ id: 'missing-strip', viewer }), 'missing')
+            .toThrow(/element not found/);
+    });
+
+    test('an element passed as id (referenceStripElement) is used', function() {
+        makeStrip();
+        const host = document.createElement('div');
+        document.getElementById('test-fixture').appendChild(host);
+
+        const strip = new OpenSeadragon.ReferenceStrip({ id: host, viewer });
+        expect(strip.element, 'the given element').toBe(host);
+        expect(host.id, 'got an id').toMatch(/^referencestrip-/);
+        strip.destroy();
     });
 
     test('keeps the ES5 runtime shape legacy code and plugins rely on', function() {

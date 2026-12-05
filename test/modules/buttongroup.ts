@@ -75,9 +75,7 @@ describe('ButtonGroup', function() {
         expect(group.element.style.touchAction, 'touch action still set').toBe('none');
         expect(group.buttons, 'still listed').toStrictEqual([button]);
 
-        // Pinned, not fixed: destroy() removes each button element from the
-        // group element, where options.group never put them, so it throws.
-        expect(() => group.destroy(), 'destroy throws').toThrow(/removeChild/);
+        expect(() => group.destroy(), 'destroy skips removeChild').not.toThrow();
         groups.splice(groups.indexOf(group), 1);
     });
 

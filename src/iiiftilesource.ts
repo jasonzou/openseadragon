@@ -136,7 +136,8 @@ export class IIIFTileSource {
     /** Whether the service only has level 0 compliance. */
     declare isLevel0: boolean;
     /** The scale factors the tiles are available at. */
-    declare scale_factors?: number[]; // eslint-disable-line camelcase -- the IIIF 1.x name
+    /** IIIF 1.x name (snake_case). */
+    declare scale_factors?: number[];
     /** The tiles entries of the info.json. */
     declare tiles?: IIIFTileSourceOptions["tiles"];
     /** The sizes of the info.json. */
@@ -152,12 +153,10 @@ export class IIIFTileSource {
     declare id?: string;
     /** @internal */
     declare identifier?: string;
-    /* eslint-disable camelcase -- IIIF 1.x names */
-    /** @internal */
+    /** @internal IIIF 1.x name. */
     declare tile_width?: number;
-    /** @internal */
+    /** @internal IIIF 1.x name. */
     declare tile_height?: number;
-    /* eslint-enable camelcase */
     /** @internal Tile size by scale factor, when the tiles entries differ. */
     declare tileSizePerScaleFactor?: Record<number, Size>;
     /** @internal Set when the service can only serve whole images at the listed sizes. */
@@ -171,8 +170,6 @@ export class IIIFTileSource {
     };
 
     constructor( options: IIIFTileSourceOptions ) {
-
-        /* eslint-disable camelcase */
 
         const config = options as IIIFConfig;
 
@@ -267,9 +264,10 @@ export class IIIFTileSource {
 
         if (!config.maxLevel && !this.emulateLegacyImagePyramid) {
             if (!this.scale_factors) {
-                // (The JS passed a second argument, 2, which Math.log ignores:
-                // this is the natural log.)
-                config.maxLevel = Number(Math.round(Math.log(Math.max(this.width, this.height))));
+                // log₂ of the longest side (was Math.log(x) / ln: Math.log ignores a
+                // base argument, so the historical call with ", 2" was natural log).
+                config.maxLevel = Math.round(
+                    Math.log(Math.max(this.width, this.height)) * Math.LOG2E);
             } else {
                 const maxScaleFactor = Math.max.apply(null, this.scale_factors);
                 config.maxLevel = Math.round(Math.log(maxScaleFactor) * Math.LOG2E);
@@ -312,7 +310,6 @@ export class IIIFTileSource {
         }
 
         callAsFunction( TileSource, this, [ options ] );
-        /* eslint-enable camelcase */
     }
 
     /**

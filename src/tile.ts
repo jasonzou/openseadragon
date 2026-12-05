@@ -302,9 +302,6 @@ export class Tile {
         this.exists  = exists;
         this._url     = url;
         this.postData  = postData as string | object | null;
-        if (context2D) {
-            this.context2D = context2D;
-        }
         this.loadWithAjax = loadWithAjax as boolean;
         this.ajaxHeaders = ajaxHeaders as object | null;
 
@@ -334,9 +331,14 @@ export class Tile {
         this.isRightMost = false;
         this.isBottomMost = false;
         this.tiledImage = null;
+        // Before any context2D assignment: the setter reads _caches and cacheKey.
         this._caches = {};
         this.processing = false;
         this.processingPromise = $.Promise.resolve(this);
+
+        if (context2D) {
+            this.context2D = context2D;
+        }
     }
 
     /**
@@ -533,11 +535,29 @@ export class Tile {
      */
     set context2D(value: CanvasRenderingContext2D) {
         $.console.error("[Tile.context2D] property has been deprecated. Use 'tile-invalidated' routine event instead.");
-        const cache = this._caches[this.cacheKey];
-        if (cache) {
-            this.removeCache(this.cacheKey);
+        const key = this.cacheKey;
+        const existing = this._caches[key];
+        if (existing) {
+            if (this.tiledImage) {
+                this.removeCache(key);
+            } else {
+                existing.removeTile(this);
+                if (!existing._tiles || existing._tiles.length === 0) {
+                    existing.destroy();
+                }
+                delete this._caches[key];
+            }
         }
-        this.addCache(this.cacheKey, value, 'context2d', true, false);
+        // Without an owner, addCache returns null: keep a standalone CacheRecord
+        // so the deprecated constructor argument and a setter before attach still work.
+        if (!this.tiledImage) {
+            const record = new $.CacheRecord();
+            record.addTile(this, value, "context2d");
+            this._caches[key] = record;
+            this.loaded = true;
+            return;
+        }
+        this.addCache(key, value, "context2d", true, false);
     }
 
     /**

@@ -1055,13 +1055,10 @@ export function handlePointerUp(tracker: MouseTracker, event: PointerEvent): voi
 
     // Per spec, pointerup events are supposed to release capture. Not all browser
     //   versions have adhered to the spec, and there's no harm in releasing
-    //   explicitly
+    //   explicitly. Always call releasePointer: with emulated capture it removes
+    //   the document listeners; only clearing the flag left them swallowing moves.
     if ( eventInfo.shouldReleaseCapture ) {
-        if ( event.target === tracker.element ) {
-            releasePointer( tracker, gPoint );
-        } else {
-            updatePointerCaptured( tracker, gPoint, false );
-        }
+        releasePointer( tracker, gPoint );
     }
 }
 

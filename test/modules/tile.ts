@@ -176,18 +176,15 @@ describe('Tile', function() {
         expect(tile.originalCacheKey, 'the original key is the same').toBe(tile.cacheKey);
     });
 
-    test('constructing with context2D throws: the setter runs too early', function() {
+    test('constructing with context2D stores a standalone cache without an owner', function() {
         const context = { canvas: { width: 10, height: 10 } };
-
-        // Kept from the JavaScript version, and not only a matter of order:
-        // the tile has no owner until the tile cache attaches it, so the
-        // setter's addCache() would return null without storing anything
-        // either. Core always passes undefined (the only Tile construction
-        // does). Making the argument work, or removing it, is a behaviour
-        // change for its own PR.
-        expect(function() {
-            makeTile({ context2D: context });
-        }).toThrow(TypeError);
+        const tile = makeTile({ context2D: context });
+        expect(tile.loaded, 'marked loaded').toBe(true);
+        const cache = tile.getCache();
+        expect(cache, 'cache present').toBeTruthy();
+        expect(cache.type, 'context2d').toBe('context2d');
+        expect(cache.data, 'the context').toBe(context);
+        expect(tile.tiledImage, 'no owner yet').toBe(null);
     });
 
     // ----------

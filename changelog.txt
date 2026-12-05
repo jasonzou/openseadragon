@@ -3,6 +3,14 @@ OPENSEADRAGON CHANGELOG
 
 6.2.0: (in progress...)
 
+* Fixed: Errors.IIIF was missing from the string table, so invalid IIIF descriptors produced an empty error message
+* Fixed: ButtonGroup.destroy() threw when constructed with options.group (buttons were never appended to the group element)
+* Fixed: ReferenceStrip accepted an id / referenceStripElement but then threw when setting tabIndex; it now resolves the element via getElement
+* Fixed: a Viewport built without a degrees option started at rotation 1 (Spring's fallback) instead of 0
+* Fixed: with emulated pointer capture, a pointerup whose target was not the tracked element left document listeners installed, which could swallow later pointer moves
+* BREAKING CHANGE: IIIFTileSource maxLevel for descriptors without scale factors is now log₂ of the longest side (was natural log). Tile URL levels for those sources renumber; e.g. a 2000-wide image goes from maxLevel 8 to 11
+* Fixed: constructing a Tile with a context2D argument no longer throws; the deprecated setter keeps a standalone CacheRecord until the tile has an owner
+* Rust checks optionally run cargo deny check (rust/deny.toml) when cargo-deny is installed; covers licence allow-list and advisories
 * Tiles in JPEG XL, JPEG 2000 and TIFF (8 and 16 bits) are decoded by optional WebAssembly codecs (osd_jxl.wasm, osd_jp2.wasm, osd_tiff.wasm next to the bundle, loaded on first use per the wasm and wasmUrl options), off the main thread when the decode worker is available. Deep Zoom and IIIF sources with these formats (tileFormat: "jxl", "jp2" or "tif") are downloaded as bytes; OpenSeadragon.wasmStatus().codecs reports the modules
 * Added OpenSeadragon.ImageOps: brightness, contrast, invert, greyscale, threshold, levels, colormap and windowLevel on ImageData, each with an …Async variant that may run in WebAssembly
 * Added the rawPixelsWindow option (viewer and addTiledImage) and TiledImage.setRawPixelsWindow() to choose which sample values of high-bit-depth TIFF tiles are displayed

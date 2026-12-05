@@ -1,0 +1,47 @@
+# cargo-deny config for the optional WebAssembly workspace.
+# Run: cargo deny check   (from rust/, or via npm run test:rust / npm test
+# when cargo-deny is on PATH). Advisories cover the same ground as cargo-audit.
+
+[graph]
+# Host and wasm targets used by the crates and by scripts/build-wasm.mjs.
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "x86_64-apple-darwin",
+    "aarch64-apple-darwin",
+    "x86_64-pc-windows-msvc",
+    "wasm32-unknown-unknown",
+]
+all-features = true
+
+[advisories]
+# Fail on known vulnerabilities; warn on unmaintained / yanked / notices.
+yanked = "warn"
+unmaintained = "workspace"
+ignore = []
+
+[licenses]
+confidence-threshold = 0.8
+# Hand-checked codec crates (W1): jxl BSD-3-Clause, hayro-jpeg2000 MIT/Apache-2.0,
+# tiff MIT. Transitive crates below are the current allow-list from `cargo deny list`.
+allow = [
+    "0BSD",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "MIT",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+]
+
+[bans]
+# Duplicate versions of proc-macro crates (syn, …) are common; warn only.
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

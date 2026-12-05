@@ -44,8 +44,8 @@ type ReferenceStripPanel = HTMLElement & { activePanel: boolean };
 export interface ReferenceStripOptions {
     /** The viewer whose tile sources the strip shows; the strip is added to its controls. */
     viewer: $.Viewer;
-    /** Id of an existing element. Currently throws: the strip only creates its element without one. */
-    id?: string | null;
+    /** Id of an existing element, or the element itself (the Viewer passes `referenceStripElement` here). */
+    id?: string | Element | null;
     /** Size of a panel relative to the viewer (default from DEFAULT_SETTINGS). */
     sizeRatio?: number;
     /** Position option (default from DEFAULT_SETTINGS); not used by the layout. */
@@ -124,17 +124,24 @@ export class ReferenceStrip {
         const viewer      = options.viewer;
         const viewerSize  = $.getElementSize( viewer.element );
 
-        //We may need to create a new element and id if they did not
-        //provide the id for the existing element
+        // Create an element when none was given; otherwise resolve an id or
+        // element (the Viewer passes referenceStripElement as id).
         if ( !options.id ) {
             options.id              = 'referencestrip-' + $.now();
             this.element            = $.makeNeutralElement( "div" ) as HTMLElement;
             this.element.id         = options.id;
             this.element.className  = 'referencestrip';
+        } else {
+            this.element = $.getElement( options.id ) as HTMLElement;
+            if ( !this.element ) {
+                throw new Error( "[ReferenceStrip] element not found: " + String( options.id ) );
+            }
+            options.id = this.element.id || ( 'referencestrip-' + $.now() );
+            if ( !this.element.id ) {
+                this.element.id = options.id;
+            }
         }
 
-        // With an id, no element is created here: the tabIndex below then throws
-        // (pinned by a test; the referenceStripElement path).
         const settings: ReferenceStripOptions = $.extend( true, {
             sizeRatio:  $.DEFAULT_SETTINGS.referenceStripSizeRatio,
             position:   $.DEFAULT_SETTINGS.referenceStripPosition,

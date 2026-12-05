@@ -179,7 +179,10 @@ export class ButtonGroup {
     destroy(): void {
         while (this.buttons.length) {
             const button = this.buttons.pop() as Button;
-            this.element.removeChild(button.element);
+            // With options.group the buttons were never appended here.
+            if (button.element.parentNode === this.element) {
+                this.element.removeChild(button.element);
+            }
             button.destroy();
         }
         this.tracker.destroy();

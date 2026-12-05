@@ -51,7 +51,8 @@ const I18N: StringTable = {
         Security:       "It looks like a security restriction stopped us from " +
                         "loading this Deep Zoom Image.",
         Status:         "This space unintentionally left blank ({0} {1}).",
-        OpenFailed:     "Unable to open {0}: {1}"
+        OpenFailed:     "Unable to open {0}: {1}",
+        IIIF:           "Hmm, this doesn't appear to be a valid IIIF Image API info.json."
     },
 
     Tooltips: {

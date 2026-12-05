@@ -270,8 +270,6 @@ describe('MouseTracker', function() {
         element.dispatchEvent(pointer('pointerdown', { buttons: 1, clientX: 30, clientY: 50 }));
         // Dispatched on the document: only the capture-phase listeners on it see these.
         document.dispatchEvent(pointer('pointermove', { buttons: 1, clientX: 300, clientY: 50 }));
-        // The document listener takes the release first. Only a pointerup whose target is the
-        // element removes the document listeners; one targeted elsewhere leaves them in place.
         element.dispatchEvent(pointer('pointerup', { clientX: 300, clientY: 50 }));
         expect(calls.map(call => call[0]), 'press, drag, release').toStrictEqual(['press', 'drag', 'release']);
         expect(calls[1][1], 'drag delta').toStrictEqual(new OpenSeadragon.Point(270, 0));
@@ -281,6 +279,24 @@ describe('MouseTracker', function() {
         // After the release the document listeners are gone.
         document.dispatchEvent(pointer('pointermove', { buttons: 1, clientX: 310, clientY: 50 }));
         expect(calls.length, 'no more calls').toBe(3);
+    });
+
+    test('emulated capture: a pointerup whose target is not the element still releases', function() {
+        MT.havePointerCapture = false;
+        const calls = [];
+        track({
+            pressHandler: () => calls.push('press'),
+            dragHandler: () => calls.push('drag'),
+            releaseHandler: () => calls.push('release')
+        });
+        element.dispatchEvent(pointer('pointerdown', { buttons: 1, clientX: 30, clientY: 50 }));
+        document.dispatchEvent(pointer('pointermove', { buttons: 1, clientX: 40, clientY: 50 }));
+        // Capture-phase document listener sees this; target is document, not the element.
+        document.dispatchEvent(pointer('pointerup', { clientX: 40, clientY: 50 }));
+        expect(calls, 'press, drag, release').toStrictEqual(['press', 'drag', 'release']);
+
+        document.dispatchEvent(pointer('pointermove', { buttons: 1, clientX: 50, clientY: 50 }));
+        expect(calls.length, 'document listeners removed').toBe(3);
     });
 
     test('two touch pointers: moves are reported at their center, and pinches', function() {

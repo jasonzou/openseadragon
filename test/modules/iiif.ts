@@ -258,20 +258,24 @@ describe('IIIF', function() {
     });
 
     test('IIIFTileSource.getTileUrl returns the correct URLs', function(  ) {
+        // 2000×1000 without scale factors: maxLevel = round(log2(2000)) = 11.
+        // Levels below are the same sizes the suite used when maxLevel was ln-based 8
+        // (old L → new L+3).
         const source11Level1 = getSource(infoJson11level1);
-        expect(source11Level1.getTileUrl(0, 0, 0)).toBe("http://example.com/identifier/full/8,/0/native.jpg");
-        expect(source11Level1.getTileUrl(7, 0, 0)).toBe("http://example.com/identifier/0,0,1024,1000/512,500/0/native.jpg");
-        expect(source11Level1.getTileUrl(7, 1, 0)).toBe("http://example.com/identifier/1024,0,976,1000/488,500/0/native.jpg");
-        expect(source11Level1.getTileUrl(8, 0, 0)).toBe("http://example.com/identifier/0,0,512,512/512,512/0/native.jpg");
+        expect(source11Level1.maxLevel, 'log2 pyramid').toBe(11);
+        expect(source11Level1.getTileUrl(3, 0, 0)).toBe("http://example.com/identifier/full/8,/0/native.jpg");
+        expect(source11Level1.getTileUrl(10, 0, 0)).toBe("http://example.com/identifier/0,0,1024,1000/512,500/0/native.jpg");
+        expect(source11Level1.getTileUrl(10, 1, 0)).toBe("http://example.com/identifier/1024,0,976,1000/488,500/0/native.jpg");
+        expect(source11Level1.getTileUrl(11, 0, 0)).toBe("http://example.com/identifier/0,0,512,512/512,512/0/native.jpg");
 
         const source2Level1 = getSource(infoJson2level1);
-        expect(source2Level1.getTileUrl(0, 0, 0)).toBe("http://example.com/identifier/full/8,/0/default.jpg");
-        expect(source2Level1.getTileUrl(7, 0, 0)).toBe("http://example.com/identifier/0,0,1024,1000/512,500/0/default.jpg");
-        expect(source2Level1.getTileUrl(7, 1, 0)).toBe("http://example.com/identifier/1024,0,976,1000/488,500/0/default.jpg");
-        expect(source2Level1.getTileUrl(8, 0, 0)).toBe("http://example.com/identifier/0,0,512,512/512,512/0/default.jpg");
-        expect(source2Level1.getTileUrl(8, 3, 0)).toBe("http://example.com/identifier/1536,0,464,512/464,512/0/default.jpg");
-        expect(source2Level1.getTileUrl(8, 0, 1)).toBe("http://example.com/identifier/0,512,512,488/512,488/0/default.jpg");
-        expect(source2Level1.getTileUrl(8, 3, 1)).toBe("http://example.com/identifier/1536,512,464,488/464,488/0/default.jpg");
+        expect(source2Level1.getTileUrl(3, 0, 0)).toBe("http://example.com/identifier/full/8,/0/default.jpg");
+        expect(source2Level1.getTileUrl(10, 0, 0)).toBe("http://example.com/identifier/0,0,1024,1000/512,500/0/default.jpg");
+        expect(source2Level1.getTileUrl(10, 1, 0)).toBe("http://example.com/identifier/1024,0,976,1000/488,500/0/default.jpg");
+        expect(source2Level1.getTileUrl(11, 0, 0)).toBe("http://example.com/identifier/0,0,512,512/512,512/0/default.jpg");
+        expect(source2Level1.getTileUrl(11, 3, 0)).toBe("http://example.com/identifier/1536,0,464,512/464,512/0/default.jpg");
+        expect(source2Level1.getTileUrl(11, 0, 1)).toBe("http://example.com/identifier/0,512,512,488/512,488/0/default.jpg");
+        expect(source2Level1.getTileUrl(11, 3, 1)).toBe("http://example.com/identifier/1536,512,464,488/464,488/0/default.jpg");
 
         const source2Level0 = getSource(infoJson2level0);
         expect(source2Level0.getTileUrl(0, 0, 0)).toBe("http://example.com/identifier/full/1000,/0/default.jpg");
@@ -283,13 +287,13 @@ describe('IIIF', function() {
         expect(source3Level0WithTiles.getTileUrl(2, 0, 0)).toBe("http://example.com/identifier/0,0,256,256/256,256/0/default.jpg");
 
         const source3Level1 = getSource(infoJson3level1);
-        expect(source3Level1.getTileUrl(0, 0, 0)).toBe("http://example.com/identifier/full/8,4/0/default.jpg");
-        expect(source3Level1.getTileUrl(7, 0, 0)).toBe("http://example.com/identifier/0,0,1024,1000/512,500/0/default.jpg");
-        expect(source3Level1.getTileUrl(7, 1, 0)).toBe("http://example.com/identifier/1024,0,976,1000/488,500/0/default.jpg");
-        expect(source3Level1.getTileUrl(8, 0, 0)).toBe("http://example.com/identifier/0,0,512,512/512,512/0/default.jpg");
-        expect(source3Level1.getTileUrl(8, 3, 0)).toBe("http://example.com/identifier/1536,0,464,512/464,512/0/default.jpg");
-        expect(source3Level1.getTileUrl(8, 0, 1)).toBe("http://example.com/identifier/0,512,512,488/512,488/0/default.jpg");
-        expect(source3Level1.getTileUrl(8, 3, 1)).toBe("http://example.com/identifier/1536,512,464,488/464,488/0/default.jpg");
+        expect(source3Level1.getTileUrl(3, 0, 0)).toBe("http://example.com/identifier/full/8,4/0/default.jpg");
+        expect(source3Level1.getTileUrl(10, 0, 0)).toBe("http://example.com/identifier/0,0,1024,1000/512,500/0/default.jpg");
+        expect(source3Level1.getTileUrl(10, 1, 0)).toBe("http://example.com/identifier/1024,0,976,1000/488,500/0/default.jpg");
+        expect(source3Level1.getTileUrl(11, 0, 0)).toBe("http://example.com/identifier/0,0,512,512/512,512/0/default.jpg");
+        expect(source3Level1.getTileUrl(11, 3, 0)).toBe("http://example.com/identifier/1536,0,464,512/464,512/0/default.jpg");
+        expect(source3Level1.getTileUrl(11, 0, 1)).toBe("http://example.com/identifier/0,512,512,488/512,488/0/default.jpg");
+        expect(source3Level1.getTileUrl(11, 3, 1)).toBe("http://example.com/identifier/1536,512,464,488/464,488/0/default.jpg");
 
         const source3DescendingSizeOrder = getSource(infoJson3DescendingSizeOrder);
         expect(source3DescendingSizeOrder.getTileUrl(0, 0, 0)).toBe("http://example.com/identifier/full/500,250/0/default.jpg");
@@ -305,7 +309,8 @@ describe('IIIF', function() {
         expect(source.emulateLegacyImagePyramid, 'An empty sizes array does not trigger a legacy pyramid').toBeFalsy();
         expect(source.maxLevel, 'Max level matches a source with no sizes array').toBe(reference.maxLevel);
         expect(source.getTileWidth(source.maxLevel), 'Tile width matches a source with no sizes array').toBe(reference.getTileWidth(reference.maxLevel));
-        expect(source.getTileUrl(8, 0, 0), 'Tile URLs match a source with no sizes array').toBe(reference.getTileUrl(8, 0, 0));
+        expect(source.getTileUrl(source.maxLevel, 0, 0), 'Tile URLs match a source with no sizes array')
+            .toBe(reference.getTileUrl(reference.maxLevel, 0, 0));
     });
 
     test('IIIFTileSource.getTileUrl honours tileQuality option', function(  ) {
@@ -313,14 +318,15 @@ describe('IIIF', function() {
             return OpenSeadragon.extend({}, info, { tileQuality: quality });
         };
 
+        // Level 3 is size 8 on a 2000-wide log₂ pyramid (see getTileUrl test).
         const source11Grey = getSource(withQuality(infoJson11level1, "grey"));
-        expect(source11Grey.getTileUrl(0, 0, 0), "Version 1 source uses supplied tileQuality instead of 'native'").toBe("http://example.com/identifier/full/8,/0/grey.jpg");
+        expect(source11Grey.getTileUrl(3, 0, 0), "Version 1 source uses supplied tileQuality instead of 'native'").toBe("http://example.com/identifier/full/8,/0/grey.jpg");
 
         const source2Gray = getSource(withQuality(infoJson2level1, "gray"));
-        expect(source2Gray.getTileUrl(0, 0, 0), "Version 2 source uses supplied tileQuality instead of 'default'").toBe("http://example.com/identifier/full/8,/0/gray.jpg");
+        expect(source2Gray.getTileUrl(3, 0, 0), "Version 2 source uses supplied tileQuality instead of 'default'").toBe("http://example.com/identifier/full/8,/0/gray.jpg");
 
         const source3Bitonal = getSource(withQuality(infoJson3level1, "bitonal"));
-        expect(source3Bitonal.getTileUrl(0, 0, 0), "Version 3 source uses supplied tileQuality instead of 'default'").toBe("http://example.com/identifier/full/8,4/0/bitonal.jpg");
+        expect(source3Bitonal.getTileUrl(3, 0, 0), "Version 3 source uses supplied tileQuality instead of 'default'").toBe("http://example.com/identifier/full/8,4/0/bitonal.jpg");
 
         const source2Level0Gray = getSource(withQuality(infoJson2level0, "gray"));
         expect(source2Level0Gray.getTileUrl(0, 0, 0), "Version 2 legacy pyramid uses supplied tileQuality instead of 'default'").toBe("http://example.com/identifier/full/1000,/0/gray.jpg");
@@ -340,7 +346,7 @@ describe('IIIF', function() {
             const source = getSource(data);
             expect(calls.length, "Unknown quality triggers exactly one warning").toBe(1);
             expect(calls[0][0].indexOf("[IIIFTileSource]") === 0, "Warning is namespaced").toBeTruthy();
-            expect(source.getTileUrl(0, 0, 0), "Unknown quality is still used in tile URL").toBe("http://example.com/identifier/full/8,4/0/sepia.jpg");
+            expect(source.getTileUrl(3, 0, 0), "Unknown quality is still used in tile URL").toBe("http://example.com/identifier/full/8,4/0/sepia.jpg");
         } finally {
             OpenSeadragon.console.warn = originalWarn;
         }
@@ -359,7 +365,7 @@ describe('IIIF', function() {
             });
             const source = getSource(data);
             expect(calls.length, "Quality listed in extraQualities does not warn").toBe(0);
-            expect(source.getTileUrl(0, 0, 0), "extraQualities value is used in tile URL").toBe("http://example.com/identifier/full/8,4/0/sepia.jpg");
+            expect(source.getTileUrl(3, 0, 0), "extraQualities value is used in tile URL").toBe("http://example.com/identifier/full/8,4/0/sepia.jpg");
         } finally {
             OpenSeadragon.console.warn = originalWarn;
         }
@@ -380,7 +386,7 @@ describe('IIIF', function() {
             base.tileQuality = "sepia";
             const source = getSource(base);
             expect(calls.length, "Quality listed in profile.qualities does not warn").toBe(0);
-            expect(source.getTileUrl(0, 0, 0), "profile.qualities value is used in tile URL").toBe("http://example.com/identifier/full/8,/0/sepia.jpg");
+            expect(source.getTileUrl(3, 0, 0), "profile.qualities value is used in tile URL").toBe("http://example.com/identifier/full/8,/0/sepia.jpg");
         } finally {
             OpenSeadragon.console.warn = originalWarn;
         }
@@ -499,8 +505,8 @@ describe('IIIFTileSourceDetails', function() {
     test('without tiles, a tileable service gets the largest standard tile that fits', function() {
         const medium = create(v2({ width: 1000, height: 600 }));
         expect(medium.getTileWidth(medium.maxLevel), 'short side 600: 512').toBe(512);
-        // (Math.log ignores its second argument: this is the natural log, as it always was.)
-        expect(medium.maxLevel, 'maxLevel from ln(1000)').toBe(7);
+        // log2(1000) ≈ 9.97 → 10.
+        expect(medium.maxLevel, 'maxLevel from log2(1000)').toBe(10);
         const small = create(v2({ width: 200, height: 100 }));
         expect(small.getTileWidth(small.maxLevel), 'short side below 256: itself').toBe(100);
     });
@@ -571,7 +577,9 @@ describe('IIIFTileSourceDetails', function() {
         OpenSeadragon.extend(Sub.prototype, IIIF.prototype);
         const source = new Sub(configure(v2({})));
         expect([source.ready, source._id], 'configured through apply').toStrictEqual([true, id]);
-        expect(source.getTileUrl(8, 0, 0), 'inherited getTileUrl').toBe(create(v2({})).getTileUrl(8, 0, 0));
+        const plain = create(v2({}));
+        expect(source.getTileUrl(source.maxLevel, 0, 0), 'inherited getTileUrl')
+            .toBe(plain.getTileUrl(plain.maxLevel, 0, 0));
         expect(testLog.warn.contains('Could not copy inherited property'), 'nothing inherited').toBe(false);
     });
 });

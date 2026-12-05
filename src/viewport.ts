@@ -267,8 +267,10 @@ export class Viewport {
             animationTime:   this.animationTime
         });
 
+        // this.initialDegrees (after extend), not settings: an omitted degrees
+        // leaves settings.initialDegrees undefined, and Spring then falls back to 1.
         this.degreesSpring = new $.Spring({
-            initial: settings.initialDegrees,
+            initial: this.initialDegrees,
             springStiffness: this.springStiffness,
             animationTime: this.animationTime
         });
