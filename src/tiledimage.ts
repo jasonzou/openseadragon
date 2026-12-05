@@ -222,6 +222,12 @@ export class TiledImage extends EventSource<$.TiledImageEventMap> {
     declare _needsDraw: boolean;
     /** @internal */
     declare _needsUpdate: boolean;
+    /**
+     * True when the item is hidden or outside the viewport and should not keep
+     * the render loop alive via setDrawn()'s empty-_lastDrawn keep-alive.
+     * @internal
+     */
+    declare _viewportCulled: boolean;
     /** Were the tiles wiped (reset()) since the last update? @internal */
     declare _tilesInvalidated: boolean;
     /** Could the set of wanted tiles have changed in the last update? @internal */
@@ -420,6 +426,7 @@ export class TiledImage extends EventSource<$.TiledImageEventMap> {
             lastResetTime:  0,     // Last time for which the tiledImage was reset.
             _needsDraw:     true,  // Does the tiledImage need to be drawn again?
             _needsUpdate:   true,  // Does the tiledImage need to update the viewport again?
+            _viewportCulled: false, // Outside viewport / hidden: skip draw keep-alive
             _tilesInvalidated: false, // Were the tiles wiped (reset()) since the last update?
             _tileSelectionChanged: true, // Could the set of wanted tiles have changed in the last update?
             _hasOpaqueTile: false,  // Do we have even one fully opaque tile?
@@ -644,6 +651,7 @@ export class TiledImage extends EventSource<$.TiledImageEventMap> {
                 this._scaleSpring.isAtTargetValue() &&
                 this._degreesSpring.isAtTargetValue() &&
                 this._canSkipLevelUpdate()) {
+            this._viewportCulled = true;
             this._tileSelectionChanged = this._clearDrawStateIfNeeded(viewportChanged);
             this._tilesInvalidated = false;
             this._needsUpdate = false;
@@ -735,13 +743,28 @@ export class TiledImage extends EventSource<$.TiledImageEventMap> {
         if (this._tilesToDraw.length) {
             this._tilesToDraw.length = 0;
             changed = true;
-            this._needsDraw = true;
-        } else {
-            this._needsDraw = false;
         }
+        // One more world draw so the canvas clear erases tiles that were on
+        // screen; after that, setDrawn() sees _viewportCulled and stops.
+        this._needsDraw = changed;
         // A viewport move that leaves us culled still invalidates queued jobs
         // that were selected for the previous view.
         return changed || viewportChanged;
+    }
+
+    /**
+     * Whether the drawers should spend work on this item this frame. Culled or
+     * fully transparent items are skipped before getTilesToDraw().
+     * @internal
+     */
+    hasContentToDraw(): boolean {
+        if (this._opacity === 0 || this._viewportCulled) {
+            return false;
+        }
+        if (this.placeholderFillStyle && this._hasOpaqueTile === false) {
+            return true;
+        }
+        return this._tilesToDraw.length > 0 || this._lastDrawn.length > 0;
     }
 
     /**
@@ -751,6 +774,12 @@ export class TiledImage extends EventSource<$.TiledImageEventMap> {
      * @returns {Boolean} whether the item still needs to be drawn due to blending
      */
     setDrawn(): boolean {
+        // Off-screen / hidden items must not keep the loop alive just because
+        // they have never produced tiles for the current view.
+        if (this._viewportCulled) {
+            this._needsDraw = false;
+            return false;
+        }
         this._needsDraw = this._isBlending || this._wasBlending ||
             (this.opacity > 0 && this._lastDrawn.length < 1);
         return this._needsDraw;
@@ -1892,6 +1921,7 @@ export class TiledImage extends EventSource<$.TiledImageEventMap> {
         // pay for getDrawArea and then rebuild loadingCoverage every frame while
         // staying !_fullyLoaded forever (empty draw area returned the old flag).
         if (!drawArea) {
+            this._viewportCulled = true;
             this._clearDrawStateIfNeeded(false);
             this._tilesLoading = 0;
             // Nothing to load for this view (opacity 0 without preload, or no
@@ -1900,6 +1930,7 @@ export class TiledImage extends EventSource<$.TiledImageEventMap> {
             return true;
         }
 
+        this._viewportCulled = false;
         let loadArea: $.Rect | null = drawArea;
         let bestLoadTileCandidates: TileCandidates = this._getCachedArray<$.Tile | null>('bestLoadTileCandidates', 0);
 

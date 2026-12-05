@@ -916,6 +916,9 @@ describe('TiledImage', function() {
             image.setPosition(new OpenSeadragon.Point(100, 100), true);
             viewer.world.update(true);
             expect.soft(image.getFullyLoaded(), 'empty draw area marks fully loaded').toBe(true);
+            expect.soft(image.hasContentToDraw(), 'drawers skip culled items').toBe(false);
+            image.setDrawn();
+            expect.soft(image.needsDraw(), 'setDrawn does not keep culled items dirty').toBe(false);
 
             // Idle frames must not reopen loading while still off-screen.
             viewer.world.update(false);
@@ -925,6 +928,8 @@ describe('TiledImage', function() {
             image.setPosition(new OpenSeadragon.Point(0, 0), true);
             viewer.world.update(true);
             expect.soft(image.getBounds(true).x, 'back at the origin').toBe(0);
+            expect.soft(image.hasContentToDraw() || !image.getFullyLoaded(),
+                'visible again: either has tiles or is loading them').toBe(true);
             done();
         });
         viewer.open('/test/data/testpattern.dzi');

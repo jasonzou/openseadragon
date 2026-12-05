@@ -1190,6 +1190,11 @@ export class WebGLDrawer extends DrawerBase{
         //iterate over tiled images and draw each one using a two-pass rendering pipeline if needed
         tiledImages.forEach( (tiledImage, tiledImageIndex) => {
 
+        // Skip culled / empty items before getTilesToDraw (collections).
+        if (!tiledImage.hasContentToDraw()) {
+            return;
+        }
+
         if(tiledImage.getIssue('webgl')){
             // first, draw any data left in the rendering buffer onto the output canvas
             if(renderingBufferHasImageData){

@@ -72,6 +72,7 @@
         "dts:smoke": "tsd",
         "dts": "npm run dts:check && npm run dts:smoke",
         "bundlesize": "node scripts/check-bundle-size.js",
+        "bench:vs-js": "node scripts/bench-vs-js.mjs",
         "bundlesize:visualize": "source-map-explorer build/openseadragon/openseadragon.min.js --no-border-checks",
         "audit-dts": "node scripts/audit-dts.js",
         "package": "grunt package"

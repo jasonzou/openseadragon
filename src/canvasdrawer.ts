@@ -163,7 +163,7 @@ export class CanvasDrawer extends DrawerBase{
             this._flip();
         }
         for(const tiledImage of tiledImages){
-            if (tiledImage.opacity !== 0) {
+            if (tiledImage.hasContentToDraw()) {
                 this._drawTiles(tiledImage);
             }
         }
@@ -603,8 +603,15 @@ export class CanvasDrawer extends DrawerBase{
         const context = this._getContext(useSketch);
         scale = scale || 1;
 
-        let position = (tile.position as $.Point).times($.pixelDensityRatio),
-            size     = (tile.size as $.Point).times($.pixelDensityRatio);
+        // Numeric locals avoid 2–4 Point allocations per tile per frame
+        // (times/plus on position and size were the hot GC path in collections).
+        const density = $.pixelDensityRatio;
+        const tilePos = tile.position as $.Point;
+        const tileSize = tile.size as $.Point;
+        let posX = tilePos.x * density;
+        let posY = tilePos.y * density;
+        let sizeX = tileSize.x * density;
+        let sizeY = tileSize.y * density;
 
         context.save();
 
@@ -613,13 +620,16 @@ export class CanvasDrawer extends DrawerBase{
 
         if (typeof scale === 'number' && scale !== 1) {
             // draw tile at a different scale
-            position = position.times(scale);
-            size = size.times(scale);
+            posX *= scale;
+            posY *= scale;
+            sizeX *= scale;
+            sizeY *= scale;
         }
 
         if (translate instanceof $.Point) {
             // shift tile position slightly
-            position = position.plus(translate);
+            posX += translate.x;
+            posY += translate.y;
         }
 
         //if we are supposed to be rendering fully opaque rectangle,
@@ -629,20 +639,15 @@ export class CanvasDrawer extends DrawerBase{
         if (opacity === 1 && tile.hasTransparency) {
             if (shouldRoundPositionAndSize) {
                 // Round to the nearest whole pixel so we don't get seams from overlap.
-                position.x = Math.round(position.x);
-                position.y = Math.round(position.y);
-                size.x = Math.round(size.x);
-                size.y = Math.round(size.y);
+                posX = Math.round(posX);
+                posY = Math.round(posY);
+                sizeX = Math.round(sizeX);
+                sizeY = Math.round(sizeY);
             }
 
             //clearing only the inside of the rectangle occupied
             //by the png prevents edge flikering
-            context.clearRect(
-                position.x,
-                position.y,
-                size.x,
-                size.y
-            );
+            context.clearRect(posX, posY, sizeX, sizeY);
         }
 
         this._raiseTileDrawingEvent(tiledImage, context, tile, rendered);
@@ -656,7 +661,7 @@ export class CanvasDrawer extends DrawerBase{
             sourceHeight = rendered.canvas.height;
         }
 
-        context.translate(position.x + size.x / 2, 0);
+        context.translate(posX + sizeX / 2, 0);
         if (tile.flipped) {
             context.scale(-1, 1);
         }
@@ -666,10 +671,10 @@ export class CanvasDrawer extends DrawerBase{
             0,
             sourceWidth,
             sourceHeight,
-            -size.x / 2,
-            position.y,
-            size.x,
-            size.y
+            -sizeX / 2,
+            posY,
+            sizeX,
+            sizeY
         );
 
         context.restore();

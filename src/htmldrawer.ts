@@ -213,7 +213,7 @@ export class HTMLDrawer extends DrawerBase{
     override draw(tiledImages: $.TiledImage[]): void {
         this._prepareNewFrame(); // prepare to draw a new frame
         tiledImages.forEach(tiledImage => {
-            if (tiledImage.opacity !== 0) {
+            if (tiledImage.hasContentToDraw()) {
                 this._drawTiles(tiledImage);
             }
         });
