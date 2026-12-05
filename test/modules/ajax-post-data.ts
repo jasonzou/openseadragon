@@ -120,7 +120,7 @@ describe('AjaxPostData', function() {
 
             // Note that our preferred API is that you pass in a single object; the named
             // arguments are for legacy support.
-            if( $.isPlainObject( url ) ){
+            if( OpenSeadragon.isPlainObject( url ) ){
                 onSuccess = url.success;
                 onError = url.error;
                 withCredentials = url.withCredentials;

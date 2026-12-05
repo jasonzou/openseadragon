@@ -15,7 +15,7 @@
         "noImplicitAny": false,
         "strictNullChecks": false,
         "lib": ["ES2024", "DOM", "DOM.Iterable"],
-        "types": ["jquery", "jqueryui"]
+        "types": []
     },
     "include": [
         "test/modules/**/*.ts",

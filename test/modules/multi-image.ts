@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 type LegacyPyramidSpecifier = OpenSeadragon.TileSourceSpecifier & {
     tileSource: { type: string; levels: { url: string; width: number; height: number }[] };
 };
-/* global $, testLog */
+/* global testLog */
 
 ( function() {
     let viewer;

@@ -132,9 +132,13 @@ Do not run `grunt publish` without a sibling `../site-build` checkout; it delete
 
 - A test file is `test/modules/<name>.ts`: import `describe`, `test`, `expect` and the hooks from `vitest`, and wrap the
   tests in a `describe('<Module name>', …)` block (the name `--module` selects). Vitest picks the file up by itself.
-- `test/vitest/setup.ts` runs first in every file: it sets `window.OpenSeadragon` from `src/index.ts`, loads jQuery,
-  jQuery UI and jquery.simulate from `test/lib/`, and the helpers in `test/helpers/` (`Util`, `testLog`, `MockSeadragon`,
-  `TouchUtil`).
+- `test/vitest/setup.ts` runs first in every file: it sets `window.OpenSeadragon` from `src/index.ts` and loads the
+  helpers in `test/helpers/` (`Util`, `testLog`, `MockSeadragon`, `TouchUtil`, `Dom`, `simulateMouse`).
+- The tests use no jQuery. `Dom` (`test/helpers/dom.ts`) measures elements with jQuery 1.9's numbers (`size` is the
+  content box, `offset` page coordinates, `position` relative to the offset parent) and builds fixtures (`appendTo`);
+  `simulateMouse(element, type, init)` (`test/helpers/events.ts`) dispatches the mouse events jquery.simulate did. To
+  move the focus, call `element.focus()`/`blur()`. `test/modules/test-helpers.ts` covers both. The demos in
+  `test/demo/` still load jQuery from `test/lib/`.
 - Tests render into `#test-fixture`, which the setup file replaces with an empty copy before every test.
 - Assertions inside event handlers, timers or promise callbacks use `expect.soft(...)`, which records the failure on the
   running test. A throwing `expect` there can be swallowed by OSD's event code. Use plain `expect` in the test body.
@@ -153,9 +157,9 @@ The tests are TypeScript. Vitest only strips the types; `tsc -p tsconfig.test.js
 `npm test`) checks them against the published declarations: `types/index.d.ts`, plus the converted classes from
 `src/*.ts`.
 
-- `OpenSeadragon` is the UMD global (`allowUmdGlobalAccess`), as on a page that loads the bundle. `$` comes from
-  `@types/jquery` and `@types/jqueryui`, `simulate()` from `test/types/jquery-plugins.d.ts`, and the helper globals
-  (`Util`, `testLog`, …) from `test/types/globals.d.ts`.
+- `OpenSeadragon` is the UMD global (`allowUmdGlobalAccess`), as on a page that loads the bundle. The helper globals
+  (`Util`, `testLog`, `Dom`, `simulateMouse`, …) are typed in `test/types/globals.d.ts`; `types: []` keeps
+  `@types/*` packages out.
 - The config is `strict` except `noImplicitAny` and `strictNullChecks`: tests build ad-hoc mocks and event payloads,
   pass `null` on purpose and look up fixtures that are known to exist.
 - `test/types/openseadragon.d.ts` augments the namespace with what tests reach but `types/index.d.ts` does not declare:

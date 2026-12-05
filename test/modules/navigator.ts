@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 /* eslint-disable new-cap */
-/* global Util, $ */
+/* global Dom, Util, simulateMouse */
 
 describe("navigator", function() {
     const debug = false;
@@ -31,8 +31,7 @@ describe("navigator", function() {
     beforeEach(function () {
         Util.initializeTestDOM();
         resetTestVariables();
-        $(document).scrollTop(0);
-        $(document).scrollLeft(0);
+        Dom.scroll(document, 0, 0);
     });
 
     afterEach(function () {
@@ -46,23 +45,23 @@ describe("navigator", function() {
     });
 
     const assessNavigatorLocation = function (expectedX, expectedY) {
-        navigatorElement = navigatorElement || $(".navigator");
-        Util.assessNumericValue(navigatorElement.offset().left, expectedX, 10, ' Navigator x Position');
-        Util.assessNumericValue(navigatorElement.offset().top, expectedY, 10, ' Navigator y Position');
+        navigatorElement = navigatorElement || find(".navigator");
+        Util.assessNumericValue(Dom.offset(navigatorElement).left, expectedX, 10, ' Navigator x Position');
+        Util.assessNumericValue(Dom.offset(navigatorElement).top, expectedY, 10, ' Navigator y Position');
     };
 
     const assessNavigatorSize = function (expectedWidth, expectedHeight, msg?) {
         msg = msg || "";
-        navigatorElement = navigatorElement || $(".navigator");
-        Util.assessNumericValue(navigatorElement.width(), expectedWidth, 2, ' Navigator Width ' + msg);
-        Util.assessNumericValue(navigatorElement.height(), expectedHeight, 2, ' Navigator Height ' + msg);
+        navigatorElement = navigatorElement || find(".navigator");
+        Util.assessNumericValue(Dom.size(navigatorElement).width, expectedWidth, 2, ' Navigator Width ' + msg);
+        Util.assessNumericValue(Dom.size(navigatorElement).height, expectedHeight, 2, ' Navigator Height ' + msg);
     };
 
     const assessNavigatorAspectRatio = function (expectedAspectRatio, variance, msg?) {
         msg = msg || "";
-        navigatorElement = navigatorElement || $(".navigator");
+        navigatorElement = navigatorElement || find(".navigator");
         Util.assessNumericValue(
-            navigatorElement.width() / navigatorElement.height(),
+            Dom.size(navigatorElement).width / Dom.size(navigatorElement).height,
             expectedAspectRatio,
             variance,
             ' Navigator Aspect Ratio ' + msg
@@ -71,11 +70,11 @@ describe("navigator", function() {
 
     const assessNavigatorArea = function (expectedArea, msg) {
         msg = msg || "";
-        navigatorElement = navigatorElement || $(".navigator");
+        navigatorElement = navigatorElement || find(".navigator");
         Util.assessNumericValue(
-            navigatorElement.width() * navigatorElement.height(),
+            Dom.size(navigatorElement).width * Dom.size(navigatorElement).height,
             expectedArea,
-            Math.max(navigatorElement.width(), navigatorElement.height()),
+            Math.max(Dom.size(navigatorElement).width, Dom.size(navigatorElement).height),
             ' Navigator Area ' + msg
         );
     };
@@ -88,15 +87,15 @@ describe("navigator", function() {
         let expectedDisplayRegionYLocation;
 
         if (navigatorElement === null) {
-            navigatorElement = $(".navigator");
+            navigatorElement = find(".navigator");
             navigatorScaleFactor = Math.min(
-                navigatorElement.width() / viewer.viewport._contentSize.x,
-                navigatorElement.height() / viewer.viewport._contentSize.y
+                Dom.size(navigatorElement).width / viewer.viewport._contentSize.x,
+                Dom.size(navigatorElement).height / viewer.viewport._contentSize.y
             );
             displayRegionWidth = viewer.viewport._contentSize.x * navigatorScaleFactor;
             displayRegionHeight = viewer.viewport._contentSize.y * navigatorScaleFactor;
-            contentStartFromLeft = (navigatorElement.width() - displayRegionWidth) / 2;
-            contentStartFromTop = (navigatorElement.height() - displayRegionHeight) / 2;
+            contentStartFromLeft = (Dom.size(navigatorElement).width - displayRegionWidth) / 2;
+            contentStartFromTop = (Dom.size(navigatorElement).height - displayRegionHeight) / 2;
         }
         expectedDisplayRegionWidth = viewer.viewport.getBounds().width * displayRegionWidth;
         expectedDisplayRegionHeight = viewer.viewport.getBounds().height * displayRegionHeight * viewer.source.aspectRatio;
@@ -112,8 +111,8 @@ describe("navigator", function() {
         if (debug) {
             console.log('Image width: ' + viewer.viewport._contentSize.x + '\n' +
                         'Image height: ' + viewer.viewport._contentSize.y + '\n' +
-                        'navigatorElement.width(): ' + navigatorElement.width() + '\n' +
-                        'navigatorElement.height(): ' + navigatorElement.height() + '\n' +
+                        'Dom.size(navigatorElement).width: ' + Dom.size(navigatorElement).width + '\n' +
+                        'Dom.size(navigatorElement).height: ' + Dom.size(navigatorElement).height + '\n' +
                         'navigatorScaleFactor: ' + navigatorScaleFactor + '\n' +
                         'contentStartFromLeft: ' + contentStartFromLeft + '\n' +
                         'contentStartFromTop: ' + contentStartFromTop + '\n' +
@@ -134,19 +133,19 @@ describe("navigator", function() {
         }
         const expectedBounds = navigatorRegionBoundsInPoints();
         Util.assessNumericValue(
-            displayRegion.width() + viewer.navigator.totalBorderWidths.x,
+            Dom.size(displayRegion).width + viewer.navigator.totalBorderWidths.x,
             expectedBounds.width,
             2,
             status + ' Width synchronization'
         );
         Util.assessNumericValue(
-            displayRegion.height() + viewer.navigator.totalBorderWidths.y,
+            Dom.size(displayRegion).height + viewer.navigator.totalBorderWidths.y,
             expectedBounds.height,
             2,
             status + ' Height synchronization'
         );
-        Util.assessNumericValue(displayRegion.position().left, expectedBounds.x, 2, status + ' Left synchronization');
-        Util.assessNumericValue(displayRegion.position().top, expectedBounds.y, 2, status + ' Top synchronization');
+        Util.assessNumericValue(Dom.position(displayRegion).left, expectedBounds.x, 2, status + ' Left synchronization');
+        Util.assessNumericValue(Dom.position(displayRegion).top, expectedBounds.y, 2, status + ' Top synchronization');
     };
 
 
@@ -156,7 +155,7 @@ describe("navigator", function() {
                 currentDisplayRegionLeft,
                 currentDisplayWidth;
             if (displayRegion === null) {
-                displayRegion = $(".displayregion");
+                displayRegion = find(".displayregion");
             }
             if (typeof count !== "number") {
                 count = 0;
@@ -164,8 +163,8 @@ describe("navigator", function() {
                 lastDisplayWidth = null;
             }
             try {
-                currentDisplayRegionLeft = displayRegion.position().left;
-                currentDisplayWidth = displayRegion.width();
+                currentDisplayRegionLeft = Dom.position(displayRegion).left;
+                currentDisplayWidth = Dom.size(displayRegion).width;
                 viewerAndNavigatorDisplayReady = viewer.drawer !== null &&
                     !viewer.world.needsDraw() &&
                     currentDisplayWidth > 0 &&
@@ -206,43 +205,44 @@ describe("navigator", function() {
         };
     }();
 
+    const find = (selector: string): HTMLElement => document.querySelector<HTMLElement>(selector);
+
     const simulateNavigatorClick = function (viewer, locationX, locationY) {
         //Assumes that the page has not been scrolled from the top or left
-        const $canvas = $(viewer.element).find('.openseadragon-canvas'),
-            offset = $canvas.offset(),
+        const canvas = viewer.canvas,
+            offset = Dom.offset(canvas),
             event = {
                 clientX: offset.left + locationX,
                 clientY: offset.top + locationY
             };
-        $canvas
-            .simulate('mouseenter', event)
-            .simulate('mousedown', event)
-            .simulate('mouseup', event);
+        simulateMouse(canvas, 'mouseenter', event);
+        simulateMouse(canvas, 'mousedown', event);
+        simulateMouse(canvas, 'mouseup', event);
     };
 
     const simulateNavigatorDrag = function (viewer, distanceX, distanceY) {
-        const $canvas = $(viewer.element).find('.openseadragon-canvas'),
-            offset = $canvas.offset(),
+        const canvas = viewer.canvas,
+            offset = Dom.offset(canvas),
             event: SimulatedMouseInit = {};
 
         event.clientX = offset.left + 1;
         event.clientY = offset.top + 1;
-        $canvas.simulate( 'mouseenter', event );
+        simulateMouse( canvas, 'mouseenter', event );
 
         event.button = 0;
-        $canvas.simulate( 'mousedown', event );
+        simulateMouse( canvas, 'mousedown', event );
 
         event.clientX += distanceX;
         event.clientY += distanceY;
-        $canvas.simulate( 'mousemove', event );
+        simulateMouse( canvas, 'mousemove', event );
 
         event.button = 0;
-        $canvas.simulate( 'mouseup', event );
+        simulateMouse( canvas, 'mouseup', event );
 
         event.clientX = offset.left - 1;
         event.clientY = offset.top - 1;
         event.relatedTarget = document.body;
-        $canvas.simulate( 'mouseleave', event );
+        simulateMouse( canvas, 'mouseleave', event );
     };
 
     const dragNavigatorBackToCenter = function () {
@@ -250,9 +250,8 @@ describe("navigator", function() {
         simulateNavigatorDrag(viewer.navigator, delta.x, delta.y);
     };
 
-    const resizeElement = function ($element, width, height) {
-        $element.width(width);
-        $element.height(height);
+    const resizeElement = function (element: HTMLElement, width: number, height: number) {
+        Dom.setSize(element, width, height);
     };
 
 
@@ -381,7 +380,7 @@ describe("navigator", function() {
         let viewerOriginalSize = null;
         let navigatorOriginalSize = null;
 
-        if ($.isNumeric(testProperties.topNavigatorClickAdjustment))
+        if (typeof testProperties.topNavigatorClickAdjustment === "number")
         {
             topNavigatorClickAdjustment = testProperties.topNavigatorClickAdjustment;
         }
@@ -467,13 +466,13 @@ describe("navigator", function() {
                         if (seadragonProperties.navigatorMaintainSizeRatio) {
                             // Navigator should maintain aspect ratio and size proportioned to viewer size
                             assessNavigatorAspectRatio(
-                                viewerElement.width() / viewerElement.height(),
+                                Dom.size(viewerElement).width / Dom.size(viewerElement).height,
                                 0.0001,
                                 viewerResizeScenarios[step].assessmentMessage
                             );
                             assessNavigatorSize(
-                                viewerElement.width() * seadragonProperties.navigatorSizeRatio,
-                                viewerElement.height() * seadragonProperties.navigatorSizeRatio,
+                                Dom.size(viewerElement).width * seadragonProperties.navigatorSizeRatio,
+                                Dom.size(viewerElement).height * seadragonProperties.navigatorSizeRatio,
                                 viewerResizeScenarios[step].assessmentMessage
                             );
                         }
@@ -482,7 +481,7 @@ describe("navigator", function() {
                             // Variances are loosened up here, since 1 pixel rounding difference in resizing to maintain area
                             //   can cause a relatively large difference in area and aspect ratio.
                             assessNavigatorAspectRatio(
-                                viewerElement.width() / viewerElement.height(),
+                                Dom.size(viewerElement).width / Dom.size(viewerElement).height,
                                 0.1,
                                 viewerResizeScenarios[step].assessmentMessage
                             );
@@ -515,8 +514,8 @@ describe("navigator", function() {
         const captureInitialStateThenAct = function () {
             assessDisplayRegion("After image load");
             testProperties.determineExpectationsAndAssessNavigatorLocation(seadragonProperties, testProperties);
-            viewerOriginalSize = new OpenSeadragon.Point(viewerElement.width(), viewerElement.height());
-            navigatorOriginalSize = new OpenSeadragon.Point(navigatorElement.width(), navigatorElement.height());
+            viewerOriginalSize = new OpenSeadragon.Point(Dom.size(viewerElement).width, Dom.size(viewerElement).height);
+            navigatorOriginalSize = new OpenSeadragon.Point(Dom.size(navigatorElement).width, Dom.size(navigatorElement).height);
 
             resizeElement(viewerElement, viewerOriginalSize.x * viewerResizeScenarios[0].resizeFactorX, viewerOriginalSize.y * viewerResizeScenarios[0].resizeFactorY);
 
@@ -524,33 +523,33 @@ describe("navigator", function() {
         };
 
         const assessAutoFadeTriggered = function () {
-            expect.soft(navigatorElement.parent().css("opacity") < 1, "Expecting navigator to be autofade when in the default location").toBeTruthy();
+            expect.soft(Number(getComputedStyle(navigatorElement.parentElement).opacity) < 1, "Expecting navigator to be autofade when in the default location").toBeTruthy();
             waitForViewer(captureInitialStateThenAct());
         };
 
         const assessAutoFadeDisabled = function () {
-            expect.soft(navigatorElement.parent().css("opacity") > 0, "Expecting navigator to be always visible when in a custom location").toBeTruthy();
+            expect.soft(Number(getComputedStyle(navigatorElement.parentElement).opacity) > 0, "Expecting navigator to be always visible when in a custom location").toBeTruthy();
             waitForViewer(captureInitialStateThenAct());
         };
 
         const openHandler = function () {
             viewer.removeHandler('open', openHandler);
-            navigatorElement = navigatorElement || $(testProperties.navigatorLocator);
-            viewerElement = $("#" + seadragonProperties.id);
-            displayRegion = displayRegion || $(testProperties.displayRegionLocator);
+            navigatorElement = navigatorElement || find(testProperties.navigatorLocator);
+            viewerElement = find("#" + seadragonProperties.id);
+            displayRegion = displayRegion || find(testProperties.displayRegionLocator);
 
             //TODO This should be testProperties.testAutoFade, but test hangs. Fix this!
             if (!testProperties.testAutohide) {
                 waitForViewer(captureInitialStateThenAct());
             }
             else {
-                expect.soft(navigatorElement.parent().css("opacity") > 0, "Expecting navigator to be visible initially").toBeTruthy();
+                expect.soft(Number(getComputedStyle(navigatorElement.parentElement).opacity) > 0, "Expecting navigator to be visible initially").toBeTruthy();
                 const event = {
                      clientX: 1,
                      clientY: 1
                  };
 
-                viewerElement.simulate('blur', event);
+                viewerElement.blur();
 
                 if (testProperties.expectedAutoFade) {
                     setTimeout(assessAutoFadeTriggered, autoFadeWaitTime);
@@ -578,17 +577,17 @@ describe("navigator", function() {
                 navigatorLocator: '.navigator',
                 testAutoFade: false,
                 determineExpectationsAndAssessNavigatorLocation: function (seadragonProperties, testProperties) {
-                    const mainViewerElement = $("#" + seadragonProperties.id);
-                    navigatorElement = navigatorElement || $(testProperties.navigatorLocator);
+                    const mainViewerElement = find("#" + seadragonProperties.id);
+                    navigatorElement = navigatorElement || find(testProperties.navigatorLocator);
                     assessNavigatorLocation(
-                        mainViewerElement.offset().left + mainViewerElement.width() - navigatorElement.width(),
-                        mainViewerElement.offset().top
+                        Dom.offset(mainViewerElement).left + Dom.size(mainViewerElement).width - Dom.size(navigatorElement).width,
+                        Dom.offset(mainViewerElement).top
                     );
                     assessNavigatorSize(
-                        mainViewerElement.width() * seadragonProperties.navigatorSizeRatio,
-                        mainViewerElement.height() * seadragonProperties.navigatorSizeRatio
+                        Dom.size(mainViewerElement).width * seadragonProperties.navigatorSizeRatio,
+                        Dom.size(mainViewerElement).height * seadragonProperties.navigatorSizeRatio
                     );
-                    assessNavigatorAspectRatio(mainViewerElement.width() / mainViewerElement.height(), 0.0001);
+                    assessNavigatorAspectRatio(Dom.size(mainViewerElement).width / Dom.size(mainViewerElement).height, 0.0001);
                 }
             });
     });
@@ -611,12 +610,12 @@ describe("navigator", function() {
                 testAutoFade: true,
                 expectedAutoFade: true,
                 determineExpectationsAndAssessNavigatorLocation: function (seadragonProperties, testProperties) {
-                    const mainViewerElement = $("#" + seadragonProperties.id);
-                    navigatorElement = navigatorElement || $(testProperties.navigatorLocator);
-                    assessNavigatorLocation(mainViewerElement.offset().left + mainViewerElement.width() - navigatorElement.width(),
-                        mainViewerElement.offset().top);
-                    assessNavigatorSize(mainViewerElement.width() * seadragonProperties.navigatorSizeRatio, mainViewerElement.height() * seadragonProperties.navigatorSizeRatio);
-                    assessNavigatorAspectRatio(mainViewerElement.width() / mainViewerElement.height(), 0.0001);
+                    const mainViewerElement = find("#" + seadragonProperties.id);
+                    navigatorElement = navigatorElement || find(testProperties.navigatorLocator);
+                    assessNavigatorLocation(Dom.offset(mainViewerElement).left + Dom.size(mainViewerElement).width - Dom.size(navigatorElement).width,
+                        Dom.offset(mainViewerElement).top);
+                    assessNavigatorSize(Dom.size(mainViewerElement).width * seadragonProperties.navigatorSizeRatio, Dom.size(mainViewerElement).height * seadragonProperties.navigatorSizeRatio);
+                    assessNavigatorAspectRatio(Dom.size(mainViewerElement).width / Dom.size(mainViewerElement).height, 0.0001);
                 }
             });
     });
@@ -641,11 +640,11 @@ describe("navigator", function() {
                 testAutoFade: true,
                 expectedAutoFade: true,
                 determineExpectationsAndAssessNavigatorLocation: function (seadragonProperties, testProperties) {
-                    const mainViewerElement = $("#" + seadragonProperties.id);
-                    assessNavigatorLocation(mainViewerElement.offset().left,
-                        mainViewerElement.offset().top);
-                    assessNavigatorSize(mainViewerElement.width() * seadragonProperties.navigatorSizeRatio, mainViewerElement.height() * seadragonProperties.navigatorSizeRatio);
-                    assessNavigatorAspectRatio(mainViewerElement.width() / mainViewerElement.height(), 0.0001);
+                    const mainViewerElement = find("#" + seadragonProperties.id);
+                    assessNavigatorLocation(Dom.offset(mainViewerElement).left,
+                        Dom.offset(mainViewerElement).top);
+                    assessNavigatorSize(Dom.size(mainViewerElement).width * seadragonProperties.navigatorSizeRatio, Dom.size(mainViewerElement).height * seadragonProperties.navigatorSizeRatio);
+                    assessNavigatorAspectRatio(Dom.size(mainViewerElement).width / Dom.size(mainViewerElement).height, 0.0001);
                 }
             });
     });
@@ -670,12 +669,12 @@ describe("navigator", function() {
                 testAutoFade: true,
                 expectedAutoFade: true,
                 determineExpectationsAndAssessNavigatorLocation: function (seadragonProperties, testProperties) {
-                    const mainViewerElement = $("#" + seadragonProperties.id);
-                    navigatorElement = navigatorElement || $(testProperties.navigatorLocator);
-                    assessNavigatorLocation(mainViewerElement.offset().left + mainViewerElement.width() - navigatorElement.width(),
-                        mainViewerElement.offset().top);
-                    assessNavigatorSize(mainViewerElement.width() * seadragonProperties.navigatorSizeRatio, mainViewerElement.height() * seadragonProperties.navigatorSizeRatio);
-                    assessNavigatorAspectRatio(mainViewerElement.width() / mainViewerElement.height(), 0.0001);
+                    const mainViewerElement = find("#" + seadragonProperties.id);
+                    navigatorElement = navigatorElement || find(testProperties.navigatorLocator);
+                    assessNavigatorLocation(Dom.offset(mainViewerElement).left + Dom.size(mainViewerElement).width - Dom.size(navigatorElement).width,
+                        Dom.offset(mainViewerElement).top);
+                    assessNavigatorSize(Dom.size(mainViewerElement).width * seadragonProperties.navigatorSizeRatio, Dom.size(mainViewerElement).height * seadragonProperties.navigatorSizeRatio);
+                    assessNavigatorAspectRatio(Dom.size(mainViewerElement).width / Dom.size(mainViewerElement).height, 0.0001);
                 }
             });
     });
@@ -700,12 +699,12 @@ describe("navigator", function() {
                 testAutoFade: true,
                 expectedAutoFade: true,
                 determineExpectationsAndAssessNavigatorLocation: function (seadragonProperties, testProperties) {
-                    const mainViewerElement = $("#" + seadragonProperties.id);
-                    navigatorElement = navigatorElement || $(testProperties.navigatorLocator);
-                    assessNavigatorLocation(mainViewerElement.offset().left,
-                        mainViewerElement.offset().top + mainViewerElement.height() - navigatorElement.height());
-                    assessNavigatorSize(mainViewerElement.width() * seadragonProperties.navigatorSizeRatio, mainViewerElement.height() * seadragonProperties.navigatorSizeRatio);
-                    assessNavigatorAspectRatio(mainViewerElement.width() / mainViewerElement.height(), 0.0001);
+                    const mainViewerElement = find("#" + seadragonProperties.id);
+                    navigatorElement = navigatorElement || find(testProperties.navigatorLocator);
+                    assessNavigatorLocation(Dom.offset(mainViewerElement).left,
+                        Dom.offset(mainViewerElement).top + Dom.size(mainViewerElement).height - Dom.size(navigatorElement).height);
+                    assessNavigatorSize(Dom.size(mainViewerElement).width * seadragonProperties.navigatorSizeRatio, Dom.size(mainViewerElement).height * seadragonProperties.navigatorSizeRatio);
+                    assessNavigatorAspectRatio(Dom.size(mainViewerElement).width / Dom.size(mainViewerElement).height, 0.0001);
                 }
             });
     });
@@ -730,12 +729,12 @@ describe("navigator", function() {
                 testAutoFade: true,
                 expectedAutoFade: true,
                 determineExpectationsAndAssessNavigatorLocation: function (seadragonProperties, testProperties) {
-                    const mainViewerElement = $("#" + seadragonProperties.id);
-                    navigatorElement = navigatorElement || $(testProperties.navigatorLocator);
-                    assessNavigatorLocation(mainViewerElement.offset().left + mainViewerElement.width() - navigatorElement.width(),
-                        mainViewerElement.offset().top + mainViewerElement.height() - navigatorElement.height());
-                    assessNavigatorSize(mainViewerElement.width() * seadragonProperties.navigatorSizeRatio, mainViewerElement.height() * seadragonProperties.navigatorSizeRatio);
-                    assessNavigatorAspectRatio(mainViewerElement.width() / mainViewerElement.height(), 0.0001);
+                    const mainViewerElement = find("#" + seadragonProperties.id);
+                    navigatorElement = navigatorElement || find(testProperties.navigatorLocator);
+                    assessNavigatorLocation(Dom.offset(mainViewerElement).left + Dom.size(mainViewerElement).width - Dom.size(navigatorElement).width,
+                        Dom.offset(mainViewerElement).top + Dom.size(mainViewerElement).height - Dom.size(navigatorElement).height);
+                    assessNavigatorSize(Dom.size(mainViewerElement).width * seadragonProperties.navigatorSizeRatio, Dom.size(mainViewerElement).height * seadragonProperties.navigatorSizeRatio);
+                    assessNavigatorAspectRatio(Dom.size(mainViewerElement).width / Dom.size(mainViewerElement).height, 0.0001);
                 }
             });
     });
@@ -762,9 +761,9 @@ describe("navigator", function() {
     //             testAutoFade: true,
     //             expectedAutoFade: true,
     //             determineExpectationsAndAssessNavigatorLocation: function (seadragonProperties, testProperties) {
-    //                 const mainViewerElement = $("#" + seadragonProperties.id);
-    //                 assessNavigatorLocation(mainViewerElement.offset().left + seadragonProperties.navigatorLeft,
-    //                     mainViewerElement.offset().top + seadragonProperties.navigatorTop);
+    //                 const mainViewerElement = find("#" + seadragonProperties.id);
+    //                 assessNavigatorLocation(Dom.offset(mainViewerElement).left + seadragonProperties.navigatorLeft,
+    //                     Dom.offset(mainViewerElement).top + seadragonProperties.navigatorTop);
     //                 assessNavigatorSize(seadragonProperties.navigatorWidth, seadragonProperties.navigatorHeight);
     //             }
     //         });
@@ -784,52 +783,10 @@ describe("navigator", function() {
     //             navigatorLocator: '#exampleNavigator',
     //             testAutoFade: false,
     //             determineExpectationsAndAssessNavigatorLocation: function (seadragonProperties, testProperties) {
-    //                 const mainViewerElement = $("#" + seadragonProperties.id);
-    //                 const navigatorViewerElement = $("#" + seadragonProperties.navigatorId);
-    //                 assessNavigatorLocation(mainViewerElement.offset().left,
-    //                     mainViewerElement.offset().top - navigatorViewerElement.parent().height());
-    //             }
-    //         });
-    // });
-
-    // test('CustomDialogNavigatorElementWithTallImageTallViewer', function () {
-    //     $('#exampleNavigator').dialog({ width: 150,
-    //                                     height: 100,
-    //                                     open: function (event, ui) {
-    //                                         $('#exampleNavigator').width(150);
-    //                                         $('#exampleNavigator').height(100);
-    //                                     }
-    //                                     //TODO Use this in testing resizable navigator
-    //                                     //resize: function (event, ui) {
-    //                                     //    //ui.size.width
-    //                                     //    //ui.size.height
-    //                                     //    //$('#exampleNavigator').dialog("option", "width", 200);
-    //                                     //    //$('#exampleNavigator').dialog("option", "width", 200);
-    //                                     //}
-    //                                   });
-    //     return assessNavigatorViewerPlacement({
-    //             id: 'tallexample',
-    //             navigatorId: 'exampleNavigator',
-    //             prefixUrl: '/build/openseadragon/images/',
-    //             tileSources: '/test/data/tall.dzi',
-    //             showNavigator: true,
-    //             animationTime: 0,
-    //             controlsFadeDelay: 0,
-    //             controlsFadeLength: 1
-    //         },
-    //         {
-    //             displayRegionLocator: '#exampleNavigator .displayregion',
-    //             navigatorLocator: '#exampleNavigator',
-    //             testAutoFade: true,
-    //             expectedAutoFade: false,
-    //             //On Firefox at some screen size/resolution/magnification combinations, there is an issue with the
-    //             //simulated click.  This property is a work around for that problem
-    //             topNavigatorClickAdjustment: 15,
-    //             determineExpectationsAndAssessNavigatorLocation: function (seadragonProperties, testProperties) {
-    //                 const jqueryDialog = $(testProperties.navigatorLocator);
-    //                 assessNavigatorLocation(jqueryDialog.offset().left,
-    //                     jqueryDialog.offset().top);
-    //                 assessNavigatorSize(jqueryDialog.width(), jqueryDialog.height());
+    //                 const mainViewerElement = find("#" + seadragonProperties.id);
+    //                 const navigatorViewerElement = find("#" + seadragonProperties.navigatorId);
+    //                 assessNavigatorLocation(Dom.offset(mainViewerElement).left,
+    //                     Dom.offset(mainViewerElement).top - Dom.size(navigatorViewerElement.parentElement).height);
     //             }
     //         });
     // });
@@ -1093,16 +1050,16 @@ describe("navigator", function() {
             navigatorHeight: 300
         });
         viewer.addOnceHandler('open', function() {
-            const $navigator = $('.navigator');
+            const navigatorDiv = find('.navigator');
 
             // With the current configuration, the default values would be 100 x 100 if we hadn't set navigatorWidth and navigatorHeight.
-            expect.soft($navigator.width(), "Navigator starts with the correct width.").toBe(200);
-            expect.soft($navigator.height(), "Navigator starts with the correct height.").toBe(300);
+            expect.soft(Dom.size(navigatorDiv).width, "Navigator starts with the correct width.").toBe(200);
+            expect.soft(Dom.size(navigatorDiv).height, "Navigator starts with the correct height.").toBe(300);
 
             viewer.navigator.setWidth(400);
             viewer.navigator.setHeight(500);
-            expect.soft($navigator.width(), "Navigator changes to the correct width.").toBe(400);
-            expect.soft($navigator.height(), "Navigator changes to the correct height.").toBe(500);
+            expect.soft(Dom.size(navigatorDiv).width, "Navigator changes to the correct width.").toBe(400);
+            expect.soft(Dom.size(navigatorDiv).height, "Navigator changes to the correct height.").toBe(500);
 
             done();
         });

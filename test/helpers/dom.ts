@@ -55,9 +55,18 @@ export function size(element: HTMLElement): { width: number; height: number } {
     const paddingY = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
     const borderX = parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
     const borderY = parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
+    // An element that is not rendered (display: none, or inside such an
+    // element) has no layout box: jQuery then falls back to its CSS size,
+    // which is already a content-box number.
+    // Like jQuery, the inline style is used only when there is no computed
+    // number (a rendered element of height 0 measures 0).
+    const cssSize = (value: string, inline: string) => {
+        const computed = parseFloat(value);
+        return (computed >= 0 ? computed : parseFloat(inline)) || 0;
+    };
     return {
-        width: element.offsetWidth - paddingX - borderX,
-        height: element.offsetHeight - paddingY - borderY
+        width: element.offsetWidth > 0 ? element.offsetWidth - paddingX - borderX : cssSize(style.width, element.style.width),
+        height: element.offsetHeight > 0 ? element.offsetHeight - paddingY - borderY : cssSize(style.height, element.style.height)
     };
 }
 

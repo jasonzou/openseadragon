@@ -1,6 +1,6 @@
 import { Dom } from "../helpers/dom";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-/* global Util, $, console, testLog */
+/* global Util, console, testLog */
 
 describe("Overlays", function() {
     let viewer;

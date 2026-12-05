@@ -126,6 +126,25 @@ increasing risk:
    `rg -n "jquery" test --glob '!*.min.js'` — the only remaining hits should be prose/credit lines.
 5. Update `AGENTS.md`, `myviewer.md` and `CLAUDE.md` where they mention jQuery or the vendored files.
 
+### Phases 1 and 2 — completed 2026-12-05
+
+- The last callers are converted: `navigator.ts`, `events.ts`, `cooperative-gestures.ts`, and the jQuery statics
+  (`$.isFunction`, `$.isPlainObject`, deep `$.extend`) in `helpers/test.ts`, `ajax-post-data.ts`, `controls.ts`,
+  `tilecache.ts` and `tilesource-dynamic-url.ts` now use OpenSeadragon's own. `$` is gone from every `/* global */` line.
+- `jquery.simulate`'s `focus`/`blur` called `element.focus()`/`blur()` (its jQuery-triggered fallback never reached
+  OSD's native listeners), so the tests call those directly.
+- `Dom.size` gained jQuery 1.9's fallback for elements that are not rendered (`offsetWidth` 0: the CSS size). The
+  navigator's display region is hidden on the first frame, and its tests depend on it. A rendered element of height 0
+  still measures 0.
+- The commented-out `CustomDialogNavigatorElementWithTallImageTallViewer` test (jQuery UI `.dialog`) is deleted.
+- `phase0-validation.ts` became `test-helpers.ts`, with fixed expected numbers instead of jQuery comparisons.
+- Harness: the setup file loads `test/helpers/dom.ts` and `events.ts` instead of jQuery, jQuery UI, jquery.simulate and
+  the jQuery UI stylesheet; `vitest.config.mjs` lost its source-map plugin for the vendored files;
+  `tsconfig.test.json` has `types: []`; `test/types/jquery-plugins.d.ts`, `@types/jquery` and `@types/jqueryui` are
+  removed.
+- **Kept:** `test/lib/` (jQuery, jQuery UI, jquery.simulate). The demos still load them, so deleting them waits for
+  Phase 3.
+
 ## Phase 3 — Demos (separate effort, can trail Phase 2)
 
 1. For the ~30 HTML pages: remove the jQuery/jQuery UI `<script>` tags; use `type="module"` scripts importing the

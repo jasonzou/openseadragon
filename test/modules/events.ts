@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-/* global $, TouchUtil, Util, testLog */
+/* global Dom, TouchUtil, Util, simulateMouse, testLog */
 
 describe('Events', function() {
     let viewer;
     const sleep = time => new Promise(res => setTimeout(res, time));
 
     beforeEach(function () {
-        $( '<div id="eventsexample"></div>' ).appendTo( "#test-fixture" );
+        Dom.appendTo( '<div id="eventsexample"></div>', "#test-fixture" );
 
         testLog.reset();
 
@@ -28,9 +28,9 @@ describe('Events', function() {
     // ----------
     test( 'MouseTracker: DOM event propagation', async function () {
         const { promise: finished, resolve: done } = Promise.withResolvers<void>();
-        const $canvas = $( viewer.element ).find( '.openseadragon-canvas' ).not( '.navigator .openseadragon-canvas' );
+        const canvas = viewer.canvas;
         let simEvent: SimulatedMouseInit = {};
-        const offset = $canvas.offset();
+        const offset = Dom.offset( canvas );
         const tracker = viewer.innerTracker;
         const parentTracker = viewer.outerTracker;
         let stopPropagation;
@@ -98,21 +98,21 @@ describe('Events', function() {
         const simulateEnter = function (x, y) {
             simEvent.clientX = offset.left + x;
             simEvent.clientY = offset.top + y;
-            $canvas.simulate( 'mouseenter', simEvent );
+            simulateMouse( canvas, 'mouseenter', simEvent );
         };
 
         const simulateLeave = function (x, y) {
             simEvent.clientX = offset.left + x;
             simEvent.clientY = offset.top + y;
             simEvent.relatedTarget = document.body;
-            $canvas.simulate( 'mouseleave', simEvent );
+            simulateMouse( canvas, 'mouseleave', simEvent );
         };
 
         const simulateMove = function (dX, dY, count) {
             for ( let i = 0; i < count; i++ ) {
                 simEvent.clientX += dX;
                 simEvent.clientY += dY;
-                $canvas.simulate( 'mousemove', simEvent );
+                simulateMouse( canvas, 'mousemove', simEvent );
             }
         };
 
@@ -231,9 +231,9 @@ describe('Events', function() {
     // ----------
     test( 'MouseTracker: mouse gestures', async function () {
         const { promise: finished, resolve: done } = Promise.withResolvers<void>();
-        const $canvas = $( viewer.element ).find( '.openseadragon-canvas' ).not( '.navigator .openseadragon-canvas' );
+        const canvas = viewer.canvas;
         let simEvent: SimulatedMouseInit = {};
-        const offset = $canvas.offset();
+        const offset = Dom.offset( canvas );
         const tracker = viewer.innerTracker;
         let origEnterHandler;
         let origLeaveHandler;
@@ -399,56 +399,56 @@ describe('Events', function() {
         const simulateEnter = function (x, y) {
             simEvent.clientX = offset.left + x;
             simEvent.clientY = offset.top + y;
-            $canvas.simulate( 'mouseenter', simEvent );
+            simulateMouse( canvas, 'mouseenter', simEvent );
         };
 
         const simulateLeave = function (x, y) {
             simEvent.clientX = offset.left + x;
             simEvent.clientY = offset.top + y;
             simEvent.relatedTarget = document.body;
-            $canvas.simulate( 'mouseleave', simEvent );
+            simulateMouse( canvas, 'mouseleave', simEvent );
         };
 
         //const simulateLeaveFrame = function (x, y) {
         //    simEvent.clientX = offset.left + x;
         //    simEvent.clientY = offset.top  + y;
         //    simEvent.relatedTarget = document.getElementsByTagName("html")[0];
-        //    $canvas.simulate( 'mouseleave', simEvent );
+        //    simulateMouse( canvas, 'mouseleave', simEvent );
         //};
 
         const simulateDown = function (x, y) {
             simEvent.button = 0;
             simEvent.clientX = offset.left + x;
             simEvent.clientY = offset.top + y;
-            $canvas.simulate( 'mousedown', simEvent );
+            simulateMouse( canvas, 'mousedown', simEvent );
         };
 
         const simulateUp = function (x, y) {
             simEvent.button = 0;
             simEvent.clientX = offset.left + x;
             simEvent.clientY = offset.top + y;
-            $canvas.simulate( 'mouseup', simEvent );
+            simulateMouse( canvas, 'mouseup', simEvent );
         };
 
         const simulateNonPrimaryDown = function (x, y, button) {
             simEvent.button = button;
             simEvent.clientX = offset.left + x;
             simEvent.clientY = offset.top + y;
-            $canvas.simulate( 'mousedown', simEvent );
+            simulateMouse( canvas, 'mousedown', simEvent );
         };
 
         const simulateNonPrimaryUp = function (x, y, button) {
             simEvent.button = button;
             simEvent.clientX = offset.left + x;
             simEvent.clientY = offset.top + y;
-            $canvas.simulate( 'mouseup', simEvent );
+            simulateMouse( canvas, 'mouseup', simEvent );
         };
 
         const simulateMove = function (dX, dY, count) {
             for ( let i = 0; i < count; i++ ) {
                 simEvent.clientX += dX;
                 simEvent.clientY += dY;
-                $canvas.simulate( 'mousemove', simEvent );
+                simulateMouse( canvas, 'mousemove', simEvent );
             }
         };
 
@@ -932,12 +932,11 @@ describe('Events', function() {
     // ----------
     test('Viewer: preventDefaultAction', async function() {
         const { promise: finished, resolve: done } = Promise.withResolvers<void>();
-        const $canvas = $(viewer.element).find('.openseadragon-canvas')
-            .not('.navigator .openseadragon-canvas');
+        const canvas = viewer.canvas;
         const epsilon = 0.0000001;
 
         function simulateClickAndDrag() {
-            $canvas.simulate('focus');
+            canvas.focus();
             // Drag to pan
             Util.simulateViewerClickWithDrag( {
                 viewer: viewer,
@@ -956,7 +955,7 @@ describe('Events', function() {
                 dragDx: 0,
                 dragDy: 0
             } );
-            $canvas.simulate('blur');
+            canvas.blur();
         }
 
         const onOpen = function() {
@@ -1012,35 +1011,35 @@ describe('Events', function() {
     test('Viewer: preventDefaultAction in dblClickHandler', async function() {
         const { promise: finished, resolve: done } = Promise.withResolvers<void>();
         const epsilon = 0.0000001;
-        const $canvas = $( viewer.element ).find( '.openseadragon-canvas' ).not( '.navigator .openseadragon-canvas' ),
+        const canvas = viewer.canvas,
             simEvent: SimulatedMouseInit = {},
-            offset = $canvas.offset();
+            offset = Dom.offset( canvas );
 
         const simulateEnter = function (x, y) {
             simEvent.clientX = offset.left + x;
             simEvent.clientY = offset.top + y;
-            $canvas.simulate( 'mouseenter', simEvent );
+            simulateMouse( canvas, 'mouseenter', simEvent );
         };
 
         const simulateLeave = function (x, y) {
             simEvent.clientX = offset.left + x;
             simEvent.clientY = offset.top + y;
             simEvent.relatedTarget = document.body;
-            $canvas.simulate( 'mouseleave', simEvent );
+            simulateMouse( canvas, 'mouseleave', simEvent );
         };
 
         const simulateDown = function (x, y) {
             simEvent.button = 0;
             simEvent.clientX = offset.left + x;
             simEvent.clientY = offset.top + y;
-            $canvas.simulate( 'mousedown', simEvent );
+            simulateMouse( canvas, 'mousedown', simEvent );
         };
 
         const simulateUp = function (x, y) {
             simEvent.button = 0;
             simEvent.clientX = offset.left + x;
             simEvent.clientY = offset.top + y;
-            $canvas.simulate( 'mouseup', simEvent );
+            simulateMouse( canvas, 'mouseup', simEvent );
         };
 
         function simulateDblTap() {
@@ -1101,7 +1100,7 @@ describe('Events', function() {
     // ----------
     test( 'EventSource/MouseTracker/Viewer: event.originalEvent event.userData canvas-drag canvas-drag-end canvas-release canvas-click', async function () {
         const { promise: finished, resolve: done } = Promise.withResolvers<void>();
-        const $canvas = $( viewer.element ).find( '.openseadragon-canvas' ).not( '.navigator .openseadragon-canvas' );
+        const canvas = viewer.canvas;
         let mouseTracker = null;
         const userData = { item1: 'Test user data', item2: Math.random() };
         const originalUserData = { item1: userData.item1, item2: userData.item2 };
@@ -1226,7 +1225,7 @@ describe('Events', function() {
             viewer.addHandler( 'canvas-click', onEventSourceClick );
 
             mouseTracker = new OpenSeadragon.MouseTracker( {
-                element: $canvas[0],
+                element: canvas,
                 userData: userData,
                 clickTimeThreshold: OpenSeadragon.DEFAULT_SETTINGS.clickTimeThreshold,
                 clickDistThreshold: OpenSeadragon.DEFAULT_SETTINGS.clickDistThreshold,
@@ -1244,12 +1243,7 @@ describe('Events', function() {
                 leaveHandler: onMouseTrackerLeave
             } );
 
-            const event = {
-                clientX: 1,
-                clientY: 1
-            };
-
-            $canvas.simulate( 'focus', event );
+            canvas.focus();
             Util.simulateViewerClickWithDrag( {
                 viewer: viewer,
                 widthFactor: 0.25,
@@ -1258,7 +1252,7 @@ describe('Events', function() {
                 dragDx: 1,
                 dragDy: 1
             } );
-            $canvas.simulate( 'blur', event );
+            canvas.blur();
         };
 
         viewer.addHandler( 'open', onOpen );

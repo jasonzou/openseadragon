@@ -1,7 +1,7 @@
 import { Dom } from "../helpers/dom";
 import { afterEach, beforeEach, describe, test } from "vitest";
 /* eslint-disable camelcase */
-/* global $, Util, testLog */
+/* global Util, testLog */
 
 describe('Units', function() {
     let viewer;

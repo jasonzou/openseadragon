@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest";
-/* global $, TouchUtil, Util, testLog */
+/* global TouchUtil, Util, testLog */
 
 describe('EventSource', function() {
     let context, result=[], eName = "test", eventCounter = 0, finished = false;

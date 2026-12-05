@@ -256,7 +256,7 @@ OpenSeadragon.getBuiltInDrawersForTest = function() {
             proto = drawer.prototype as OpenSeadragon.DrawerBase | undefined;
         if( proto &&
             proto instanceof OpenSeadragon.DrawerBase &&
-            $.isFunction( proto.getType )){
+            OpenSeadragon.isFunction( proto.getType )){
             drawers.push(proto.getType.call( drawer ));
         }
     }

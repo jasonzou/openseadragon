@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-/* global $, testLog */
+/* global Dom, testLog */
 
 describe('Cooperative Gestures', function() {
     let viewer;
 
     beforeEach(function () {
-        $( '<div id="coopexample"></div>' ).appendTo( '#test-fixture' );
+        Dom.appendTo( '<div id="coopexample"></div>', '#test-fixture' );
 
         testLog.reset();
 
@@ -30,7 +30,7 @@ describe('Cooperative Gestures', function() {
         options = options || {};
         // Resets the scroll throttle so back-to-back synthetic wheels in one test aren't dropped
         viewer._lastScrollTime = 0;
-        const offset = $( viewer.canvas ).offset();
+        const offset = Dom.offset( viewer.canvas );
         const event = new WheelEvent( 'wheel', {
             bubbles: true,
             cancelable: true,
@@ -55,7 +55,7 @@ describe('Cooperative Gestures', function() {
 
     // ----------
     test( 'a non-cooperative viewer keeps touch-action none', function (  ) {
-        $( '<div id="coopexample2"></div>' ).appendTo( '#test-fixture' );
+        Dom.appendTo( '<div id="coopexample2"></div>', '#test-fixture' );
         // eslint-disable-next-line new-cap
         const plain = OpenSeadragon( {
             id: 'coopexample2',

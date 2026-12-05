@@ -1,37 +1,10 @@
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig, mergeConfig } from "vitest/config";
 import viteConfig from "./vite.config.mjs";
 
-const root = fileURLToPath(new URL(".", import.meta.url));
-const libDir = path.join(root, "test", "lib") + path.sep;
-const sourceMapComment = /\/\/[#@] sourceMappingURL=\S+/g;
-
-// The vendored jQuery references a jquery.min.map that is not in the repository,
-// and Vite logs an error for every failed source map lookup of a file it reads
-// itself, so the file is served through this plugin with the reference removed.
-function ignoreVendoredSourceMaps() {
-    return {
-        name: "osd:vendored-source-maps",
-        enforce: "pre",
-        load(id) {
-            const file = id.split("?")[0];
-            if (!file.startsWith(libDir) || !file.endsWith(".js")) {
-                return null;
-            }
-            const code = fs.readFileSync(file, "utf8");
-            const stripped = code.replace(sourceMapComment, "");
-            return stripped === code ? null : { code: stripped, map: null };
-        }
-    };
-}
-
 export default defineConfig(async env => mergeConfig(
     await (typeof viteConfig === "function" ? viteConfig(env) : viteConfig),
     defineConfig({
-        plugins: [ignoreVendoredSourceMaps()],
         test: {
             include: ["test/modules/*.ts"],
             setupFiles: ["test/vitest/setup.ts"],

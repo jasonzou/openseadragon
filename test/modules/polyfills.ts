@@ -1,6 +1,6 @@
 import { Dom } from "../helpers/dom";
 import { beforeEach, describe, expect, test } from "vitest";
-/* global $, testLog */
+/* global testLog */
 
 describe('Polyfills', function() {
 

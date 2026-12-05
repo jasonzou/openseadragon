@@ -839,7 +839,7 @@ describe('TileCache', function() {
 
             waitFor(() => {
                 if (tilesFinished === jobCounter && event.item._fullyLoaded) {
-                    coverage = $.extend(true, {}, event.item.coverage);
+                    coverage = OpenSeadragon.extend(true, {}, event.item.coverage);
                     viewer.world.removeAll();
                     return true;
                 }
@@ -929,7 +929,7 @@ describe('TileCache', function() {
 
             waitFor(() => {
                 if (tilesFinished === jobCounter && event.item._fullyLoaded) {
-                    coverage = $.extend(true, {}, event.item.coverage);
+                    coverage = OpenSeadragon.extend(true, {}, event.item.coverage);
                     viewer.addTiledImage({
                         tileSource: '/test/data/testpattern.dzi',
                         index: 0,

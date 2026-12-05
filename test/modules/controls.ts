@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { Dom } from "../helpers/dom";
-/* global $, testLog */
+/* global testLog */
 
 (function () {
     let viewer;
@@ -599,7 +599,7 @@ import { Dom } from "../helpers/dom";
         });
 
         function createFadeViewer(options?) {
-            viewer = OpenSeadragon($.extend({
+            viewer = OpenSeadragon(OpenSeadragon.extend({
                 id:                 'controlsTests',
                 prefixUrl:          '/build/openseadragon/images/',
                 controlsFadeDelay:  0,

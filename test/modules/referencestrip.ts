@@ -1,6 +1,6 @@
 import { Dom } from "../helpers/dom";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-/* global $, testLog */
+/* global testLog */
 
 describe('ReferenceStrip', function() {
     let viewer;

@@ -1,6 +1,6 @@
 import { Dom } from "../helpers/dom";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-/* global $, Util, testLog */
+/* global Util, testLog */
 
 // HTMLCanvasElement.getContext has one overload per context type; the patches
 // below wrap all of them, so they see it as one loose signature.

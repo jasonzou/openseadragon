@@ -1,6 +1,6 @@
 import { Dom } from "../helpers/dom";
 import { describe, expect, test } from "vitest";
-/* global $, testLog */
+/* global testLog */
 
 describe('ImageTileSource', function() {
 

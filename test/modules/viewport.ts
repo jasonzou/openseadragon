@@ -1,7 +1,7 @@
 import { Dom } from "../helpers/dom";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 /* eslint-disable new-cap */
-/* global $, Util, testLog */
+/* global Util, testLog */
 
 describe("viewport", function() {
     let viewer;

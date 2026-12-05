@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-/* global $, testLog */
+/* global testLog */
 
 describe('ViewerRetrieval', function() {
     let viewer1;

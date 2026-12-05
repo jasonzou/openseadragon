@@ -80,7 +80,7 @@ describe('TileSourceDynamicUrl', function() {
         OpenSeadragon.makeAjaxRequest = function(url: any, onSuccess, onError) {
             // Note that our preferred API is that you pass in a single object; the named
             // arguments are for legacy support.
-            if( $.isPlainObject(url)){
+            if( OpenSeadragon.isPlainObject(url)){
                 let withCredentials, headers, responseType, postData, options;
                 onSuccess = url.success;
                 onError = url.error;

@@ -41,7 +41,8 @@ export function simulateMouse(target: Element, type: string, init: SimulatedMous
             Object.defineProperty(event, "pageY", { value: pageY, configurable: true });
         }
     } else if (type === "focus" || type === "blur") {
-        // jquery.simulate dispatches a plain bubbling Event for these types.
+        // A plain bubbling Event, which reaches listeners without moving the
+        // focus; call element.focus()/blur() to move it (jquery.simulate did).
         event = new Event(type, { bubbles: true, cancelable: false });
     } else {
         event = new Event(type, { bubbles: true, cancelable: true });
