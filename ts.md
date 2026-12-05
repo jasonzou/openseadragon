@@ -2,7 +2,7 @@
 
 This is a guide to `src/`. It covers how the parts fit together at runtime and how the build assembles them, then each module
 in turn. References have the form [file:line](src/viewer.ts#L390) and point at the definition. Line numbers are as of commit
-`31bf24c3`; they drift as the files change, but the names next to them stay searchable.
+`9e803fc7`; they drift as the files change, but the names next to them stay searchable.
 
 Related documents: [AGENTS.md](AGENTS.md) (commands, build wiring, conventions, migration rules), [CLAUDE.md](CLAUDE.md)
 (short runtime overview), [myviewer.md](myviewer.md) (working notes and plans), [no-jquery.md](no-jquery.md) (the test
@@ -173,10 +173,10 @@ One frame of `updateOnce`:
 3. `world.update(viewportChanged)` ([262](src/viewer/update.ts#L262); [src/world.ts:764](src/world.ts#L764)) calls
    `TiledImage.update` on every item ([src/world.ts:769](src/world.ts#L769)).
    - `TiledImage.update` ([src/tiledimage.ts:636](src/tiledimage.ts#L636)) runs `_updateLevelsForViewport`
-     ([1806](src/tiledimage.ts#L1806)), which chooses the pyramid levels the view needs, visits the visible tiles
-     ([`_visitTiles`, 2271](src/tiledimage.ts#L2271)), blends and positions them ([`_blendTile`, 2060](src/tiledimage.ts#L2060);
-     [`_positionTile`, 2294](src/tiledimage.ts#L2294)), and starts loads for the best missing tiles
-     ([`_loadTile`, 1959](src/tiledimage.ts#L1959)).
+     ([1888](src/tiledimage.ts#L1888)), which chooses the pyramid levels the view needs, visits the visible tiles
+     ([`_visitTiles`, 2360](src/tiledimage.ts#L2360)), blends and positions them ([`_blendTile`, 2149](src/tiledimage.ts#L2149);
+     [`_positionTile`, 2383](src/tiledimage.ts#L2383)), and starts loads for the best missing tiles
+     ([`_loadTile`, 2048](src/tiledimage.ts#L2048)).
 4. If anything animated, finished, was forced, or `world.needsDraw()` ([307](src/viewer/update.ts#L307)):
    - `drawWorld` ([354](src/viewer/update.ts#L354)) → `world.draw()` ([src/world.ts:789](src/world.ts#L789)) →
      `drawer.draw(items)` ([790](src/world.ts#L790));
@@ -187,8 +187,8 @@ One frame of `updateOnce`:
 
 ### 3.4 Loading a tile
 
-1. `TiledImage._loadTile` ([src/tiledimage.ts:2505](src/tiledimage.ts#L2505)) builds a job and calls
-   `ImageLoader.addJob` ([2509](src/tiledimage.ts#L2509); [src/imageloader.ts:672](src/imageloader.ts#L672)).
+1. `TiledImage._loadTile` ([src/tiledimage.ts:2594](src/tiledimage.ts#L2594)) builds a job and calls
+   `ImageLoader.addJob` ([2598](src/tiledimage.ts#L2598); [src/imageloader.ts:672](src/imageloader.ts#L672)).
 2. `ImageLoader` keeps at most `imageLoaderLimit` jobs running (`canAcceptNewJob`, [791](src/imageloader.ts#L791)).
    Others wait in its queue, which `_pumpQueue` ([917](src/imageloader.ts#L917)) drains. Sources that support batching
    are grouped into a `BatchImageJob` ([403](src/imageloader.ts#L403); staging at [716](src/imageloader.ts#L716)).
@@ -202,10 +202,10 @@ One frame of `updateOnce`:
      ([962](src/tilesource.ts#L962)).
 4. `job.finish(data, request, type)` ([src/imageloader.ts:342](src/imageloader.ts#L342)) → `completeJob`
    ([867](src/imageloader.ts#L867)) → the TiledImage callback → `_setTileLoaded`
-   ([src/tiledimage.ts:2625](src/tiledimage.ts#L2625)).
+   ([src/tiledimage.ts:2714](src/tiledimage.ts#L2714)).
    - `_setTileLoaded` stores the data in the `TileCache` under the tile's cache key
      ([`TileCache.cacheTile`, src/tilecache.ts:1353](src/tilecache.ts#L1353)).
-   - It raises `tile-loaded` with `raiseEventAwaiting` ([2689](src/tiledimage.ts#L2689)), so plugins can await work on
+   - It raises `tile-loaded` with `raiseEventAwaiting` ([2778](src/tiledimage.ts#L2778)), so plugins can await work on
      the data before the tile is drawn.
 5. When the tile is drawn, the drawer asks for data in a format it supports:
    - `DrawerBase.getDataToDraw` ([src/drawerbase.ts:256](src/drawerbase.ts#L256)) calls
@@ -218,7 +218,7 @@ One frame of `updateOnce`:
 | System | Unit | Converted by |
 | --- | --- | --- |
 | Viewport | Width of the first image = 1 (the world's content factor) | `Viewport.pixelFromPoint` / `pointFromPixel` ([src/viewport.ts:1378](src/viewport.ts#L1378), [1425](src/viewport.ts#L1425)) |
-| Image | Pixels of one image | `TiledImage.viewportToImageCoordinates` / `imageToViewportCoordinates` ([src/tiledimage.ts:870](src/tiledimage.ts#L870), [907](src/tiledimage.ts#L907)) |
+| Image | Pixels of one image | `TiledImage.viewportToImageCoordinates` / `imageToViewportCoordinates` ([src/tiledimage.ts:952](src/tiledimage.ts#L952), [989](src/tiledimage.ts#L989)) |
 | Viewer element | CSS pixels from the viewer's top-left | `Viewport.viewerElementToViewportCoordinates` ([1693](src/viewport.ts#L1693)) |
 | Window | Page CSS pixels | `Viewport.windowToViewportCoordinates` ([1740](src/viewport.ts#L1740)) |
 | Drawer | Device pixels of the drawing canvas | `DrawerBase.viewportCoordToDrawerCoord` ([src/drawerbase.ts:465](src/drawerbase.ts#L465)) |
@@ -353,10 +353,10 @@ A 3×3 matrix for the WebGL drawer's transforms ([89](src/matrix3.ts#L89)).
 #### `src/spring.ts` (284 lines) – `Spring`
 An animated value with `current`, `start` and `target`, `Spring` ([61](src/spring.ts#L61)).
 - `springTo(target)` [183](src/spring.ts#L183) animates; `resetTo` [165](src/spring.ts#L165) jumps;
-  `shiftBy` [202](src/spring.ts#L202) moves both ends.
-- `update()` [233](src/spring.ts#L233) advances it on an ease curve (`transform` [279](src/spring.ts#L279)) and
+  `shiftBy` [204](src/spring.ts#L204) moves both ends.
+- `update()` [235](src/spring.ts#L235) advances it on an ease curve (`transform` [288](src/spring.ts#L288)) and
   returns whether it is still moving.
-- In exponential mode ([215](src/spring.ts#L215)) it animates in log space; the viewport's zoom spring uses it.
+- In exponential mode ([217](src/spring.ts#L217)) it animates in log space; the viewport's zoom spring uses it.
 
 #### `src/placement.ts` (156 lines) – `Placement`
 A frozen enum-like object ([67](src/placement.ts#L67)): `CENTER`, `TOP_LEFT`, … Each value carries `isLeft`,
@@ -503,29 +503,29 @@ The ordered list of `TiledImage`s ([78](src/world.ts#L78)).
 One image in the world ([189](src/tiledimage.ts#L189)): a `TileSource` placed at a position and size in viewport
 coordinates, with its own opacity, clip, flip, rotation and cropping polygons.
 - **Frame:** `update(viewportChanged)` [636](src/tiledimage.ts#L636) → `_updateLevelsForViewport`
-  [1806](src/tiledimage.ts#L1806):
-  - visits the tiles in view (`_visitTiles` [2271](src/tiledimage.ts#L2271); `forEachVisibleTile`
-    [3031](src/tiledimage.ts#L3031) and `visibleTileRange` [3086](src/tiledimage.ts#L3086) are the pure versions);
-  - chooses the tiles to load with `_compareTiles` [2779](src/tiledimage.ts#L2779);
-  - tracks which areas are already covered by loaded tiles: `_providesCoverage` [2865](src/tiledimage.ts#L2865),
-    `_isCovered` [2910](src/tiledimage.ts#L2910), `_setCoverage` [2959](src/tiledimage.ts#L2959).
-- **Drawing:** `getTilesToDraw` [1539](src/tiledimage.ts#L1539) is what drawers call; `_getLevelOpacity`
-  [2035](src/tiledimage.ts#L2035) and `_blendTile` [2060](src/tiledimage.ts#L2060) fade levels in.
-- **Loading:** `_loadTile` [2505](src/tiledimage.ts#L2505), `_setTileLoaded` [2625](src/tiledimage.ts#L2625), and
-  `_tryFindTileCacheRecord` [2387](src/tiledimage.ts#L2387), which reuses a record already in the cache.
+  [1888](src/tiledimage.ts#L1888):
+  - visits the tiles in view (`_visitTiles` [2360](src/tiledimage.ts#L2360); `forEachVisibleTile`
+    [3120](src/tiledimage.ts#L3120) and `visibleTileRange` [3175](src/tiledimage.ts#L3175) are the pure versions);
+  - chooses the tiles to load with `_compareTiles` [2868](src/tiledimage.ts#L2868);
+  - tracks which areas are already covered by loaded tiles: `_providesCoverage` [2954](src/tiledimage.ts#L2954),
+    `_isCovered` [2999](src/tiledimage.ts#L2999), `_setCoverage` [3048](src/tiledimage.ts#L3048).
+- **Drawing:** `getTilesToDraw` [1621](src/tiledimage.ts#L1621) is what drawers call; `_getLevelOpacity`
+  [2124](src/tiledimage.ts#L2124) and `_blendTile` [2149](src/tiledimage.ts#L2149) fade levels in.
+- **Loading:** `_loadTile` [2594](src/tiledimage.ts#L2594), `_setTileLoaded` [2714](src/tiledimage.ts#L2714), and
+  `_tryFindTileCacheRecord` [2476](src/tiledimage.ts#L2476), which reuses a record already in the cache.
 - **Geometry:**
-  - `getBounds` [744](src/tiledimage.ts#L744), `getClippedBounds` [782](src/tiledimage.ts#L782),
-    `getTileBounds` [805](src/tiledimage.ts#L805);
-  - `setPosition` [1093](src/tiledimage.ts#L1093), `setWidth`/`setHeight` [1129](src/tiledimage.ts#L1129)/[1139](src/tiledimage.ts#L1139),
-    `fitBounds` [1209](src/tiledimage.ts#L1209);
-  - `setClip` [1278](src/tiledimage.ts#L1278), `setRotation` [1483](src/tiledimage.ts#L1483),
-    `setFlip` [1313](src/tiledimage.ts#L1313), `resetCroppingPolygons` [1193](src/tiledimage.ts#L1193).
-- **Appearance:** `setOpacity` [1411](src/tiledimage.ts#L1411), `setCompositeOperation` [1641](src/tiledimage.ts#L1641),
-  `setPreload` [1460](src/tiledimage.ts#L1460), `setRawPixelsWindow` [601](src/tiledimage.ts#L601) (window/level for
+  - `getBounds` [826](src/tiledimage.ts#L826), `getClippedBounds` [864](src/tiledimage.ts#L864),
+    `getTileBounds` [887](src/tiledimage.ts#L887);
+  - `setPosition` [1175](src/tiledimage.ts#L1175), `setWidth`/`setHeight` [1211](src/tiledimage.ts#L1211)/[1221](src/tiledimage.ts#L1221),
+    `fitBounds` [1291](src/tiledimage.ts#L1291);
+  - `setClip` [1360](src/tiledimage.ts#L1360), `setRotation` [1565](src/tiledimage.ts#L1565),
+    `setFlip` [1395](src/tiledimage.ts#L1395), `resetCroppingPolygons` [1275](src/tiledimage.ts#L1275).
+- **Appearance:** `setOpacity` [1493](src/tiledimage.ts#L1493), `setCompositeOperation` [1723](src/tiledimage.ts#L1723),
+  `setPreload` [1542](src/tiledimage.ts#L1542), `setRawPixelsWindow` [601](src/tiledimage.ts#L601) (window/level for
   16-bit TIFF tiles; it calls `reset` [610](src/tiledimage.ts#L610)).
-- **Conversions:** image ↔ viewport ([870–1081](src/tiledimage.ts#L870)).
+- **Conversions:** image ↔ viewport ([952–1163](src/tiledimage.ts#L952)).
 - **Status:** `needsDraw` [513](src/tiledimage.ts#L513), `getFullyLoaded` [527](src/tiledimage.ts#L527),
-  `setIssue`/`hasIssue` [708](src/tiledimage.ts#L708)/[726](src/tiledimage.ts#L726).
+  `setIssue`/`hasIssue` [790](src/tiledimage.ts#L790)/[808](src/tiledimage.ts#L808).
 - The properties are accessors (`opacity`, `flipped`, `compositeOperation`, …), so the class calls
   `keepAccessorsEnumerable`.
 
@@ -667,8 +667,8 @@ Shared logic:
 | Drawer | Class | `draw` | Notes |
 | --- | --- | --- | --- |
 | HTML | [`HTMLDrawer` htmldrawer.ts:61](src/htmldrawer.ts#L61) | [213](src/htmldrawer.ts#L213) | One `<img>`/`<canvas>` per tile (`_drawTile` [305](src/htmldrawer.ts#L305)); no rotation; the DOM-based fallback |
-| Canvas 2D | [`CanvasDrawer` canvasdrawer.ts:74](src/canvasdrawer.ts#L74) | [160](src/canvasdrawer.ts#L160) | `_drawTiles` [322](src/canvasdrawer.ts#L322) draws each image, through a "sketch" canvas when it needs opacity or compositing; clipping and cropping polygons (`_setClip` [739](src/canvasdrawer.ts#L739)); rotation and flip ([1016](src/canvasdrawer.ts#L1016), [1054](src/canvasdrawer.ts#L1054)); sub-pixel rounding (`determineSubPixelRoundingRule` [1153](src/canvasdrawer.ts#L1153)) |
-| WebGL | [`WebGLDrawer` webgldrawer.ts:751](src/webgldrawer.ts#L751) | [1386](src/webgldrawer.ts#L1386) → `_draw` [1139](src/webgldrawer.ts#L1139) | Tiles are textures (`internalCacheCreate` [1868](src/webgldrawer.ts#L1868)) drawn in two passes; the first pass draws batches of tiles, one texture unit each, as many as the GPU allows ([579](src/webgldrawer.ts#L579)). Images that need 2-D canvas effects go through `_applyContext2dPipeline` [1521](src/webgldrawer.ts#L1521). Lost contexts are recovered (`_recreateContext` [1720](src/webgldrawer.ts#L1720)), or it falls back to a `CanvasDrawer` (`_fallbackToCanvasDrawer` [1815](src/webgldrawer.ts#L1815)) |
+| Canvas 2D | [`CanvasDrawer` canvasdrawer.ts:74](src/canvasdrawer.ts#L74) | [160](src/canvasdrawer.ts#L160) | `_drawTiles` [322](src/canvasdrawer.ts#L322) draws each image, through a "sketch" canvas when it needs opacity or compositing; clipping and cropping polygons (`_setClip` [744](src/canvasdrawer.ts#L744)); rotation and flip ([1021](src/canvasdrawer.ts#L1021), [1059](src/canvasdrawer.ts#L1059)); sub-pixel rounding (`determineSubPixelRoundingRule` [1158](src/canvasdrawer.ts#L1158)) |
+| WebGL | [`WebGLDrawer` webgldrawer.ts:751](src/webgldrawer.ts#L751) | [1387](src/webgldrawer.ts#L1387) → `_draw` [1139](src/webgldrawer.ts#L1139) | Tiles are textures (`internalCacheCreate` [1869](src/webgldrawer.ts#L1869)) drawn in two passes; the first pass draws batches of tiles, one texture unit each, as many as the GPU allows ([579](src/webgldrawer.ts#L579)). Images that need 2-D canvas effects go through `_applyContext2dPipeline` [1522](src/webgldrawer.ts#L1522). Lost contexts are recovered (`_recreateContext` [1721](src/webgldrawer.ts#L1721)), or it falls back to a `CanvasDrawer` (`_fallbackToCanvasDrawer` [1816](src/webgldrawer.ts#L1816)) |
 
 `WebglContextManager` ([src/webgldrawer.ts:131](src/webgldrawer.ts#L131)) owns the GL state:
 - the shader programs (`_makeFirstPassShaderProgram` [506](src/webgldrawer.ts#L506), `_makeSecondPassShaderProgram`
